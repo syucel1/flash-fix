@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · TuringFix Design</title>
+<link rel="stylesheet" href="{{prefix}}style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{prefix}}index.html"><span class="logo">TF</span> TuringFix <span class="muted">design</span></a>
+  <span class="crumb">{{section}} / {{title}}</span>
+  <button class="navtoggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle navigation">☰</button>
+</header>
+<div class="layout">
+  <aside class="sidebar">{{nav}}</aside>
+  <main>
+    {{body}}
+    <footer class="pager">{{prev}}{{next}}</footer>
+  </main>
+</div>
+</body>
+</html>

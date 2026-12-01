@@ -1,0 +1,39 @@
+# Navigation order for the design site and PDF.
+# '## Title' starts a sidebar section; other lines are page paths relative to docs/design.
+
+## Overview
+00-index.md
+01-vision-and-goals.md
+02-requirements.md
+03-fix-standards-support.md
+
+## Architecture
+04-architecture-overview.md
+05-core-runtime.md
+18-build-and-repository-layout.md
+
+## Protocol
+06-dictionary-and-codegen.md
+07-tagvalue-codec.md
+08-session-layer.md
+09-persistence-and-recovery.md
+10-binary-stack-sbe-sofh-fixp.md
+
+## Platform
+11-transport-and-io.md
+12-security.md
+13-configuration.md
+14-application-api.md
+15-observability-and-metrics.md
+
+## Quality
+16-testing-and-compliance.md
+17-performance-engineering.md
+
+## Delivery
+roadmap/implementation-roadmap.md
+adr/README.md
+
+## Appendix
+appendix/glossary.md
+appendix/references.md

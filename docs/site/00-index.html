@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TuringFix Design · TuringFix Design</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="logo">TF</span> TuringFix <span class="muted">design</span></a>
+  <span class="crumb">Overview / TuringFix Design</span>
+  <button class="navtoggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle navigation">☰</button>
+</header>
+<div class="layout">
+  <aside class="sidebar"><h4>Overview</h4><ul>
+<li class="current"><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul>
+<h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul>
+<h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul>
+<h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul>
+<h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul>
+<h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+</ul>
+<h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></aside>
+  <main>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#turingfix-design" id="toc-turingfix-design">TuringFix
+Design</a>
+<ul>
+<li><a href="#how-to-read-these-documents"
+id="toc-how-to-read-these-documents">How to read these
+documents</a></li>
+<li><a href="#document-set" id="toc-document-set">Document set</a></li>
+<li><a href="#design-commit-plan" id="toc-design-commit-plan">Design
+commit plan</a></li>
+<li><a href="#building-these-documents"
+id="toc-building-these-documents">Building these documents</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="turingfix-design">TuringFix Design</h1>
+<blockquote>
+<p><strong>TuringFix — FIX at machine speed.</strong> A low-latency FIX
+engine in modern C++. It is fully compliant with the FIX standards a
+QuickFIX user expects, and it adds the FIX Trading Community's binary
+stack (SBE, SOFH, FIXP) for smaller, faster messages.</p>
+</blockquote>
+<p>This is the design documentation for TuringFix. It is written
+<strong>before</strong> any code and evolves in small, reviewable
+commits. Every requirement, decision and test target is numbered, so the
+implementation can trace back to it.</p>
+<h2 id="how-to-read-these-documents">How to read these documents</h2>
+<table>
+<thead>
+<tr class="header">
+<th>If you want to…</th>
+<th>Start with</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Understand why the project exists</td>
+<td><a href="01-vision-and-goals.html">Vision and Goals</a></td>
+</tr>
+<tr class="even">
+<td>See exactly which FIX specifications are supported</td>
+<td><a href="03-fix-standards-support.html">FIX Standards Support
+Matrix</a></td>
+</tr>
+<tr class="odd">
+<td>Get the big picture of the engine</td>
+<td><a href="04-architecture-overview.html">Architecture Overview</a></td>
+</tr>
+<tr class="even">
+<td>Know how a message is parsed or built</td>
+<td><a href="07-tagvalue-codec.html">Tagvalue Codec</a>, <a
+href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack</a></td>
+</tr>
+<tr class="odd">
+<td>Review session correctness</td>
+<td><a href="08-session-layer.html">Session Layer</a>, <a
+href="09-persistence-and-recovery.html">Persistence and Recovery</a></td>
+</tr>
+<tr class="even">
+<td>Write an application on TuringFix</td>
+<td><a href="14-application-api.html">Application API</a>, <a
+href="13-configuration.html">Configuration</a></td>
+</tr>
+<tr class="odd">
+<td>Know how quality and speed are proven</td>
+<td><a href="16-testing-and-compliance.html">Testing and Compliance</a>,
+<a href="17-performance-engineering.html">Performance Engineering</a></td>
+</tr>
+<tr class="even">
+<td>See the delivery plan</td>
+<td><a href="roadmap/implementation-roadmap.html">Implementation
+Roadmap</a></td>
+</tr>
+<tr class="odd">
+<td>Understand a past decision</td>
+<td><a href="adr/README.html">Architecture Decision Records</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="document-set">Document set</h2>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Document</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>01</td>
+<td><a href="01-vision-and-goals.html">Vision and Goals</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>02</td>
+<td><a href="02-requirements.html">Requirements</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>03</td>
+<td><a href="03-fix-standards-support.html">FIX Standards Support
+Matrix</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>04</td>
+<td><a href="04-architecture-overview.html">Architecture Overview</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>05</td>
+<td><a href="05-core-runtime.html">Core Runtime</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>06</td>
+<td><a href="06-dictionary-and-codegen.html">Dictionaries and Code
+Generation</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>07</td>
+<td><a href="07-tagvalue-codec.html">Tagvalue Codec</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>08</td>
+<td><a href="08-session-layer.html">Session Layer</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>09</td>
+<td><a href="09-persistence-and-recovery.html">Persistence and
+Recovery</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH
+and FIXP</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td><a href="11-transport-and-io.html">Transport and I/O</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td><a href="12-security.html">Security</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td><a href="13-configuration.html">Configuration</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td><a href="14-application-api.html">Application API</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td><a href="15-observability-and-metrics.html">Observability and
+Metrics</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>16</td>
+<td><a href="16-testing-and-compliance.html">Testing and
+Compliance</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>17</td>
+<td><a href="17-performance-engineering.html">Performance Engineering and
+Benchmarks</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>18</td>
+<td><a href="18-build-and-repository-layout.html">Build, Packaging and
+Repository Layout</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="odd">
+<td>—</td>
+<td><a href="roadmap/implementation-roadmap.html">Implementation
+Roadmap</a></td>
+<td>skeleton</td>
+</tr>
+<tr class="even">
+<td>—</td>
+<td><a href="adr/README.html">Architecture Decision Records</a></td>
+<td>process defined</td>
+</tr>
+<tr class="odd">
+<td>—</td>
+<td><a href="appendix/glossary.html">Glossary</a>, <a
+href="appendix/references.html">References</a></td>
+<td>skeleton</td>
+</tr>
+</tbody>
+</table>
+<h2 id="design-commit-plan">Design commit plan</h2>
+<p>The design is delivered in eight commits. Commit 1 lays out the
+skeleton, and each of the next seven fills in and refines one area.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Commit</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Skeleton: document tree, outlines, ADR process, documentation build
+(HTML site and PDF)</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Vision, requirements, FIX standards support matrix, glossary</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Architecture overview, core runtime, build and repository layout,
+foundational ADRs</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Dictionaries and code generation, tagvalue codec</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Session layer, persistence and recovery</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Binary stack (SBE, SOFH, FIXP), transport and I/O, security</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Configuration, application API, observability and metrics</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Testing and compliance, performance engineering, implementation
+roadmap, references</td>
+</tr>
+</tbody>
+</table>
+<h2 id="building-these-documents">Building these documents</h2>
+<p>The Markdown under <code>docs/design/</code> is the source of truth.
+The HTML site (<code>docs/site/</code>) and the PDF
+(<code>docs/pdf/TuringFix-Design.pdf</code>) are generated from it:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> tools/docs/build_docs.py          <span class="co"># site + PDF</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> tools/docs/build_docs.py <span class="at">--no-pdf</span> <span class="co"># site only</span></span></code></pre></div>
+<p>You need pandoc 3.x, the Mermaid CLI
+(<code>npm i -g @mermaid-js/mermaid-cli</code>) and Google Chrome or
+Chromium. Open <code>docs/site/index.html</code> in a browser for the
+navigable version.</p>
+</article>
+
+    <footer class="pager"><span></span><a class="next" href="01-vision-and-goals.html">Vision and Goals →</a></footer>
+  </main>
+</div>
+</body>
+</html>
