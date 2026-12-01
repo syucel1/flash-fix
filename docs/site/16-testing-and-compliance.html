@@ -66,15 +66,32 @@ id="toc-testing-and-compliance">Testing and Compliance</a>
 <li><a href="#test-pyramid" id="toc-test-pyramid">Test pyramid</a></li>
 <li><a href="#unit-tests" id="toc-unit-tests">Unit tests</a></li>
 <li><a href="#property-and-fuzz-tests"
-id="toc-property-and-fuzz-tests">Property and fuzz tests</a></li>
-<li><a href="#acceptance-tests" id="toc-acceptance-tests">Acceptance
+id="toc-property-and-fuzz-tests">Property and fuzz tests</a>
+<ul>
+<li><a href="#properties-examples"
+id="toc-properties-examples">Properties (examples)</a></li>
+<li><a href="#fuzz-targets" id="toc-fuzz-targets">Fuzz targets</a></li>
+</ul></li>
+<li><a href="#conformance" id="toc-conformance">Conformance</a>
+<ul>
+<li><a href="#iso-3531-3-session-test-cases"
+id="toc-iso-3531-3-session-test-cases">ISO 3531-3 session test
+cases</a></li>
+<li><a href="#quickfix-acceptance-suite"
+id="toc-quickfix-acceptance-suite">QuickFIX acceptance suite</a></li>
+<li><a href="#fixp-and-sbe-scenarios"
+id="toc-fixp-and-sbe-scenarios">FIXP and SBE scenarios</a></li>
+<li><a href="#model-checking-the-session-state-machine"
+id="toc-model-checking-the-session-state-machine">Model checking the
+session state machine</a></li>
+</ul></li>
+<li><a href="#integration-tests" id="toc-integration-tests">Integration
 tests</a></li>
-<li><a href="#iso-3531-3-conformance"
-id="toc-iso-3531-3-conformance">ISO 3531-3 conformance</a></li>
 <li><a href="#interop-tests" id="toc-interop-tests">Interop
 tests</a></li>
-<li><a href="#coverage-policy" id="toc-coverage-policy">Coverage
-policy</a></li>
+<li><a href="#coverage-policy-nfr-tst-01"
+id="toc-coverage-policy-nfr-tst-01">Coverage policy
+(NFR-TST-01)</a></li>
 <li><a href="#ci" id="toc-ci">CI</a></li>
 </ul></li>
 </ul>
@@ -82,26 +99,380 @@ policy</a></li>
 <article class="content">
 <h1 id="testing-and-compliance">Testing and Compliance</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 8)<br />
+<strong>Satisfies:</strong> G5, G6, NFR-TST-01..03, NFR-REL-01..03,
+traceability rules in <a
+href="02-requirements.html#traceability">Requirements</a></p>
 </blockquote>
-<p>How correctness and FIX compliance are proven.</p>
+<p>"Fully compliant" and "extensively tested" are claims. This page
+makes them checkable: every layer has a defined test strategy, a
+coverage gate and a CI job.</p>
 <h2 id="test-pyramid">Test pyramid</h2>
-<p><em>TBD.</em></p>
+<figure class="diagram"><img src="diagrams/mmd-a7e89568e098cb0a.svg" alt="diagram"></figure>
+
+<table>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Framework</th>
+<th>Runs</th>
+<th>Approx. share of test code</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Unit</td>
+<td>GoogleTest + GoogleMock</td>
+<td>Every commit</td>
+<td>45%</td>
+</tr>
+<tr class="even">
+<td>Property</td>
+<td>In-house generators on GoogleTest (<code>TFX_PROPERTY</code>),
+seeded and reproducible</td>
+<td>Every commit (short), nightly (long)</td>
+<td>15%</td>
+</tr>
+<tr class="odd">
+<td>Fuzz</td>
+<td>libFuzzer (+ ASan/UBSan), seed corpora in repo</td>
+<td>Every commit (60 s per target), nightly (hours)</td>
+<td>5%</td>
+</tr>
+<tr class="even">
+<td>Conformance</td>
+<td>Scenario runner over sans-I/O state machines</td>
+<td>Every commit</td>
+<td>15%</td>
+</tr>
+<tr class="odd">
+<td>Integration</td>
+<td>Real sockets on loopback, temp directories, fault injection</td>
+<td>Every commit</td>
+<td>12%</td>
+</tr>
+<tr class="even">
+<td>Interop</td>
+<td>Docker peers (QuickFIX/J, QuickFIX C++)</td>
+<td>Nightly + release</td>
+<td>3%</td>
+</tr>
+<tr class="odd">
+<td>Soak / chaos</td>
+<td><code>tfxsim</code> swarms with random faults</td>
+<td>Nightly (1 h), weekly (72 h)</td>
+<td>5%</td>
+</tr>
+</tbody>
+</table>
 <h2 id="unit-tests">Unit tests</h2>
-<p><em>TBD.</em></p>
+<ul>
+<li>One test file per source file, in a tree that mirrors
+<code>src/</code>. Tests are tagged with requirement IDs:
+<code>TFX_REQ("FR-COD-03")</code> registers the test in the traceability
+report.</li>
+<li><strong>Allocation assertions:</strong> hot-path tests wrap the code
+under test in <code>TFX_ASSERT_NO_ALLOC { … }</code>, which fails if the
+per-thread allocation counter moves (NFR-DET-01).</li>
+<li><strong>Clock control:</strong> all time-dependent code takes time
+as input. Tests use <code>ManualClock</code>; there are no sleeps in
+unit tests.</li>
+<li><strong>Golden files</strong> for generated code, the pretty
+printer, IR snapshots and log formats live in
+<code>tests/golden/</code>, with an <code>--update-golden</code>
+flag.</li>
+</ul>
 <h2 id="property-and-fuzz-tests">Property and fuzz tests</h2>
-<p><em>TBD.</em></p>
-<h2 id="acceptance-tests">Acceptance tests</h2>
-<p><em>TBD.</em></p>
-<h2 id="iso-3531-3-conformance">ISO 3531-3 conformance</h2>
-<p><em>TBD.</em></p>
+<h3 id="properties-examples">Properties (examples)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Generator</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>decode(encode(m)) == m</code> for every generated message
+type</td>
+<td>Random message trees from the dictionary (respecting presence,
+groups and types)</td>
+</tr>
+<tr class="even">
+<td>SIMD tokenizer output == scalar tokenizer output</td>
+<td>Random valid and invalid byte strings</td>
+</tr>
+<tr class="odd">
+<td>Generated-code validation == runtime-dictionary validation</td>
+<td>Random messages with injected violations</td>
+</tr>
+<tr class="even">
+<td>Framer is fragmentation-invariant (any split of a stream yields the
+same messages)</td>
+<td>Random streams × random split points</td>
+</tr>
+<tr class="odd">
+<td><code>Decimal</code> parse/format round-trip; ordering consistent
+with exact rationals</td>
+<td>Random mantissa and exponent</td>
+</tr>
+<tr class="even">
+<td>Journal recovery returns exactly the appended prefix after
+truncation at any byte</td>
+<td>Random append sequences × random crash point</td>
+</tr>
+<tr class="odd">
+<td>SBE encode → tagvalue rendering → SBE encode is stable</td>
+<td>Random SBE messages</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fuzz-targets">Fuzz targets</h3>
+<p><code>fuzz_framer</code>, <code>fuzz_tokenizer</code>,
+<code>fuzz_structurer_validator</code> (with FIX 4.4 and 5.0 SP2
+dictionaries), <code>fuzz_sofh</code>, <code>fuzz_sbe_decoder</code>
+(generated), <code>fuzz_fix_session</code> (event sequences into the
+FSM), <code>fuzz_fixp_session</code>, <code>fuzz_settings_parser</code>,
+<code>fuzz_dictionary_loader</code>,
+<code>fuzz_journal_recovery</code>.</p>
+<ul>
+<li>Seed corpora include real-world messages from every bundled
+dictionary's example set, plus all conformance scenario messages.</li>
+<li>Crashes, sanitizer findings and timeouts fail CI. Minimised
+reproducers are added to <code>tests/regression/</code>.</li>
+<li>Corpora are kept in a separate artefact store and grow nightly.
+Coverage-guided fuzzing campaigns run before every release.</li>
+</ul>
+<h2 id="conformance">Conformance</h2>
+<h3 id="iso-3531-3-session-test-cases">ISO 3531-3 session test
+cases</h3>
+<p>The FIX session layer test cases (published by the FIX Trading
+Community and standardised as ISO 3531-3:2022) define mandatory and
+optional scenarios: logon variants, sequence handling, resends, gap
+fill, heartbeats, test requests, rejects and logout. Each is encoded as
+a <strong>scenario script</strong> run directly against the sans-I/O
+<code>FixSession</code>:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/conformance/iso3531-3/2b_msgseqnum_higher_than_expected.yaml</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">id</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;2.b&quot;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">title</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;Receive message with MsgSeqNum higher than expected&quot;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">profile</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">FIX</span><span class="fl">.4.2</span><span class="kw">,</span><span class="at"> FIX</span><span class="fl">.4.4</span><span class="kw">,</span><span class="at"> FIXT</span><span class="fl">.1.1</span><span class="kw">]</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">setup</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="at"> </span><span class="fu">role</span><span class="kw">:</span><span class="at"> acceptor</span><span class="kw">,</span><span class="at"> </span><span class="fu">logged_on</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">,</span><span class="at"> </span><span class="fu">next_target_seq</span><span class="kw">:</span><span class="at"> </span><span class="dv">5</span><span class="at"> </span><span class="kw">}</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">steps</span><span class="kw">:</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">receive</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="at"> </span><span class="fu">35</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;D&quot;</span><span class="kw">,</span><span class="at"> </span><span class="fu">34</span><span class="kw">:</span><span class="at"> </span><span class="dv">7</span><span class="at"> </span><span class="kw">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">expect_send</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="at"> </span><span class="fu">35</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;2&quot;</span><span class="kw">,</span><span class="at"> </span><span class="fu">7</span><span class="kw">:</span><span class="at"> </span><span class="dv">5</span><span class="kw">,</span><span class="at"> </span><span class="fu">16</span><span class="kw">:</span><span class="at"> </span><span class="dv">0</span><span class="at"> </span><span class="kw">}</span><span class="co">   # 16=999999 under FIX.4.0/4.1 profiles</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">expect_state</span><span class="kw">:</span><span class="at"> Resending</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">receive</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="at"> </span><span class="fu">35</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;4&quot;</span><span class="kw">,</span><span class="at"> </span><span class="fu">34</span><span class="kw">:</span><span class="at"> </span><span class="dv">5</span><span class="kw">,</span><span class="at"> </span><span class="fu">123</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;Y&quot;</span><span class="kw">,</span><span class="at"> </span><span class="fu">36</span><span class="kw">:</span><span class="at"> </span><span class="dv">7</span><span class="kw">,</span><span class="at"> </span><span class="fu">43</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;Y&quot;</span><span class="at"> </span><span class="kw">}</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">expect_deliver</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="at"> </span><span class="fu">35</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;D&quot;</span><span class="kw">,</span><span class="at"> </span><span class="fu">34</span><span class="kw">:</span><span class="at"> </span><span class="dv">7</span><span class="at"> </span><span class="kw">}</span><span class="co">       # held message released after gap fill</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">expect_state</span><span class="kw">:</span><span class="at"> Active</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">requirements</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">FR-SES</span><span class="dv">-04</span><span class="kw">]</span></span></code></pre></div>
+<ul>
+<li>Every mandatory case is implemented. Optional cases are implemented
+when the feature exists, and are otherwise listed as "not applicable"
+with the reason.</li>
+<li>The same scripts run in <strong>live mode</strong> too: the runner
+drives a real <code>Engine</code> over loopback sockets through
+<code>tfxsim</code>, verifying that the transport and journal
+integration preserve the behaviour.</li>
+<li>A generated <strong>conformance report</strong> (HTML, published
+with each release) lists every case, its result and the TuringFix
+version.</li>
+</ul>
+<h3 id="quickfix-acceptance-suite">QuickFIX acceptance suite</h3>
+<p>QuickFIX ships a large set of <code>.def</code> acceptance scenarios
+(shared by its C++, Java, .NET and Go implementations) that exercise
+session behaviour per FIX version. TuringFix includes a
+<strong><code>.def</code> runner</strong> that replays them against
+TuringFix as the server-under-test, with the same pass/fail semantics.
+This is the most direct evidence of QuickFIX parity (G1). Scenarios that
+encode QuickFIX-specific (non-normative) behaviour are tagged and
+documented where TuringFix intentionally differs.</p>
+<h3 id="fixp-and-sbe-scenarios">FIXP and SBE scenarios</h3>
+<ul>
+<li>FIXP: negotiation and establishment (success and each reject code),
+implicit sequencing, retransmission (recoverable), NotApplied
+(idempotent), keep-alive timeout, re-establish on a new connection with
+the same UUID, terminate and finish.</li>
+<li>SBE: the reference schemas and examples from the FIX SBE repository
+decode and encode byte-identically. Schema-extension tests check that
+older decoders read newer messages and vice versa.</li>
+</ul>
+<h3 id="model-checking-the-session-state-machine">Model checking the
+session state machine</h3>
+<p>Because the session FSM is pure, a bounded <strong>exhaustive
+explorer</strong> (<code>tests/model/</code>) enumerates all event
+sequences up to depth N (N≈8, with a small alphabet: in-order message,
+gap, duplicate, PossDup, ResendRequest, GapFill, Reset, timer,
+disconnect) and checks invariants after every step:</p>
+<ul>
+<li>No sequence number is delivered to the application twice without
+PossDup.</li>
+<li><code>next_target_seq</code> never decreases, except via
+SequenceReset-Reset or a reset logon.</li>
+<li>Every ResendRequest range is eventually satisfied or the session
+disconnects.</li>
+<li>The outbound sequence is strictly increasing on the wire; resends
+carry PossDupFlag=Y.</li>
+</ul>
+<h2 id="integration-tests">Integration tests</h2>
+<ul>
+<li>Multi-session engines (initiator ↔︎ acceptor over loopback) with
+every protocol combination.</li>
+<li><strong>Crash recovery:</strong> a child process is killed with
+<code>SIGKILL</code> at random points mid-stream; on restart, sequence
+numbers and resends are verified (NFR-REL-01).</li>
+<li><strong>Fault injection</strong> at the transport layer
+(<code>FaultyTransport</code>): partial reads and writes, delays,
+resets, duplicated or reordered segments across reconnects.</li>
+<li><strong>Schedule tests</strong> with an accelerated simulated wall
+clock across DST transitions and weekly windows.</li>
+</ul>
 <h2 id="interop-tests">Interop tests</h2>
-<p><em>TBD.</em></p>
-<h2 id="coverage-policy">Coverage policy</h2>
-<p><em>TBD.</em></p>
+<p>Docker-based peers run in CI (nightly and on release):</p>
+<table>
+<thead>
+<tr class="header">
+<th>Peer</th>
+<th>Versions</th>
+<th>Scenarios</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>QuickFIX/J (latest release)</td>
+<td>FIX 4.2, 4.4, FIXT/5.0 SP2</td>
+<td>Logon, order flow, gaps both ways, resend with PossDup, reset,
+TLS</td>
+</tr>
+<tr class="even">
+<td>QuickFIX C++</td>
+<td>FIX 4.2, 4.4</td>
+<td>Same</td>
+</tr>
+<tr class="odd">
+<td>TuringFix ↔︎ TuringFix</td>
+<td>FIXP-SBE</td>
+<td>Full FIXP scenario set</td>
+</tr>
+<tr class="even">
+<td>Artio (optional)</td>
+<td>FIXP generic</td>
+<td>Cross-implementation FIXP sanity</td>
+</tr>
+</tbody>
+</table>
+<h2 id="coverage-policy-nfr-tst-01">Coverage policy (NFR-TST-01)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Module</th>
+<th>Line</th>
+<th>Branch</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>core</code>, <code>tagvalue</code>, <code>sbe</code>,
+<code>store</code></td>
+<td>≥ 90%</td>
+<td>≥ 80%</td>
+<td>Enforced per module</td>
+</tr>
+<tr class="even">
+<td><code>session</code>, <code>fixp</code></td>
+<td>≥ 95%</td>
+<td>≥ 90%</td>
+<td>Pure FSMs; conformance + model checking make this practical</td>
+</tr>
+<tr class="odd">
+<td><code>net</code>, <code>engine</code>, <code>obs</code></td>
+<td>≥ 80%</td>
+<td>≥ 70%</td>
+<td>Platform branches excluded per OS</td>
+</tr>
+<tr class="even">
+<td>Generated code</td>
+<td>—</td>
+<td>—</td>
+<td>Excluded; its generator is covered instead</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Measured with Clang source-based coverage (<code>llvm-cov</code>) on
+the <code>coverage</code> preset. A coverage drop of more than 0.5% on a
+touched module fails the pull request.</li>
+<li>Nightly <strong>mutation testing</strong> (Mull) on
+<code>session</code> and <code>tagvalue</code> reports the
+surviving-mutant ratio as a quality signal (not a gate).</li>
+</ul>
 <h2 id="ci">CI</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Job</th>
+<th>Trigger</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>build-matrix</code></td>
+<td>PR, push</td>
+<td>GCC 12/14, Clang 16/18 (Linux x86-64), Clang on aarch64, MSVC 2022
+(Windows)</td>
+</tr>
+<tr class="even">
+<td><code>test</code></td>
+<td>PR, push</td>
+<td>Unit + property (short) + conformance + integration</td>
+</tr>
+<tr class="odd">
+<td><code>sanitizers</code></td>
+<td>PR, push</td>
+<td>ASan+UBSan, TSan (engine and queues)</td>
+</tr>
+<tr class="even">
+<td><code>fuzz-smoke</code></td>
+<td>PR, push</td>
+<td>60 s per fuzz target</td>
+</tr>
+<tr class="odd">
+<td><code>coverage</code></td>
+<td>PR, push</td>
+<td>Coverage report + gates</td>
+</tr>
+<tr class="even">
+<td><code>lint</code></td>
+<td>PR, push</td>
+<td>clang-format, clang-tidy, header self-containment, dependency
+rules</td>
+</tr>
+<tr class="odd">
+<td><code>bench-gate</code></td>
+<td>PR (label) / nightly</td>
+<td>Micro-benchmarks on a dedicated runner; &gt; 5% regression fails (<a
+href="17-performance-engineering.html#regression-gates-nfr-tst-03">Performance
+Engineering</a>)</td>
+</tr>
+<tr class="even">
+<td><code>interop</code></td>
+<td>nightly</td>
+<td>Docker QuickFIX peers</td>
+</tr>
+<tr class="odd">
+<td><code>fuzz-long</code>, <code>soak</code></td>
+<td>nightly / weekly</td>
+<td>Long fuzzing campaigns, 1 h / 72 h soak</td>
+</tr>
+<tr class="even">
+<td><code>release</code></td>
+<td>tag</td>
+<td>All of the above + conformance report + benchmark report + SBOM</td>
+</tr>
+</tbody>
+</table>
 </article>
 
     <footer class="pager"><a class="prev" href="15-observability-and-metrics.html">← Observability and Metrics</a><a class="next" href="17-performance-engineering.html">Performance Engineering and Benchmarks →</a></footer>

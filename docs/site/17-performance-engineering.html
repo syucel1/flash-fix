@@ -65,14 +65,24 @@ id="toc-performance-engineering-and-benchmarks">Performance Engineering
 and Benchmarks</a>
 <ul>
 <li><a href="#targets" id="toc-targets">Targets</a></li>
-<li><a href="#latency-budget" id="toc-latency-budget">Latency
-budget</a></li>
+<li><a
+href="#latency-budget-inbound-executionreport--application--outbound-order-tagvalue-bypass"
+id="toc-latency-budget-inbound-executionreport--application--outbound-order-tagvalue-bypass">Latency
+budget (inbound ExecutionReport → application → outbound order,
+tagvalue, bypass)</a></li>
 <li><a href="#techniques" id="toc-techniques">Techniques</a></li>
 <li><a href="#benchmark-suite" id="toc-benchmark-suite">Benchmark
-suite</a></li>
+suite</a>
+<ul>
+<li><a href="#cross-engine-comparison"
+id="toc-cross-engine-comparison">Cross-engine comparison</a></li>
+</ul></li>
 <li><a href="#methodology" id="toc-methodology">Methodology</a></li>
-<li><a href="#regression-gates" id="toc-regression-gates">Regression
-gates</a></li>
+<li><a href="#regression-gates-nfr-tst-03"
+id="toc-regression-gates-nfr-tst-03">Regression gates
+(NFR-TST-03)</a></li>
+<li><a href="#profiling-toolkit" id="toc-profiling-toolkit">Profiling
+toolkit</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -80,22 +90,287 @@ gates</a></li>
 <h1 id="performance-engineering-and-benchmarks">Performance Engineering
 and Benchmarks</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 8)<br />
+<strong>Satisfies:</strong> G2, G3, NFR-LAT-01..03, NFR-THR-01..02,
+NFR-TST-03</p>
 </blockquote>
-<p>Latency budget, techniques and how performance is measured.</p>
 <h2 id="targets">Targets</h2>
-<p><em>TBD.</em></p>
-<h2 id="latency-budget">Latency budget</h2>
-<p><em>TBD.</em></p>
+<p>From <a href="01-vision-and-goals.html#success-metrics">Vision and
+Goals</a>, restated with the benchmark that proves each one:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Target</th>
+<th>Value</th>
+<th>Benchmark</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tagvalue decode + validate, ExecutionReport ~200 B</td>
+<td>≤ 150 ns</td>
+<td><code>bench/codec/decode_exec_report</code></td>
+</tr>
+<tr class="even">
+<td>Tagvalue encode from template, NewOrderSingle</td>
+<td>≤ 80 ns</td>
+<td><code>bench/codec/encode_nos_template</code></td>
+</tr>
+<tr class="odd">
+<td>SBE decode, NewOrderSingle</td>
+<td>≤ 25 ns</td>
+<td><code>bench/sbe/decode_nos</code></td>
+</tr>
+<tr class="even">
+<td>Application-to-wire p50 / p99, kernel TCP</td>
+<td>≤ 1.5 µs / ≤ 4 µs</td>
+<td><code>bench/e2e/client_latency --transport=epoll</code></td>
+</tr>
+<tr class="odd">
+<td>Application-to-wire p50 / p99, kernel bypass</td>
+<td>≤ 500 ns / ≤ 2 µs</td>
+<td><code>bench/e2e/client_latency --transport=onload|tcpdirect</code></td>
+</tr>
+<tr class="even">
+<td>Round trip (ping-pong) p50, loopback</td>
+<td>≤ 5 µs (kernel), ≤ 2 µs (bypass)</td>
+<td><code>bench/e2e/rtt</code></td>
+</tr>
+<tr class="odd">
+<td>Throughput, one session</td>
+<td>≥ 1 M msg/s</td>
+<td><code>bench/e2e/server_throughput</code></td>
+</tr>
+<tr class="even">
+<td>Steady-state tail</td>
+<td>p99.9 ≤ 3 × p50</td>
+<td>all e2e benchmarks</td>
+</tr>
+<tr class="odd">
+<td>Allocations after warm-up</td>
+<td>0</td>
+<td>e2e benchmarks run with the allocation counter</td>
+</tr>
+</tbody>
+</table>
+<h2
+id="latency-budget-inbound-executionreport--application--outbound-order-tagvalue-bypass">Latency
+budget (inbound ExecutionReport → application → outbound order,
+tagvalue, bypass)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>Budget</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NIC → user space (Onload/TCPDirect receive)</td>
+<td>~300–600 ns (hardware and stack dependent)</td>
+</tr>
+<tr class="even">
+<td>Framing + checksum</td>
+<td>15 ns</td>
+</tr>
+<tr class="odd">
+<td>Tokenize + structure + validate</td>
+<td>115 ns</td>
+</tr>
+<tr class="even">
+<td>Session checks (sequence, CompIDs, PossDup)</td>
+<td>15 ns</td>
+</tr>
+<tr class="odd">
+<td>Dispatch to handler</td>
+<td>5 ns</td>
+</tr>
+<tr class="even">
+<td><em>Application logic</em></td>
+<td><em>user's</em></td>
+</tr>
+<tr class="odd">
+<td>Encode from template + stamp header + checksum</td>
+<td>60 ns</td>
+</tr>
+<tr class="even">
+<td>Journal append (memcpy + CRC)</td>
+<td>40 ns</td>
+</tr>
+<tr class="odd">
+<td>User space → NIC (bypass send)</td>
+<td>~200–400 ns</td>
+</tr>
+<tr class="even">
+<td><strong>TuringFix's own share</strong></td>
+<td><strong>≈ 250 ns</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The engine's share must stay well below the network stack's. Beyond
+that point, further gains come from the transport (bypass, NIC tuning),
+not from the codec.</p>
 <h2 id="techniques">Techniques</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Area</th>
+<th>Technique</th>
+<th>Where documented</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Memory</td>
+<td>Pre-sized pools and arenas, no hot-path allocation, huge pages, NUMA
+first-touch</td>
+<td><a href="05-core-runtime.html#memory-model">Core Runtime</a></td>
+</tr>
+<tr class="even">
+<td>Buffers</td>
+<td>Mirrored rings: zero-copy receive and encode-in-place send</td>
+<td><a href="05-core-runtime.html#buffers">Core Runtime</a></td>
+</tr>
+<tr class="odd">
+<td>Parsing</td>
+<td>SIMD delimiter scan, SWAR integers, length-skip for data fields,
+tiny hash index</td>
+<td><a href="07-tagvalue-codec.html#parsing">Tagvalue Codec</a></td>
+</tr>
+<tr class="even">
+<td>Validation</td>
+<td>Precomputed bitmaps, bitset required-check, lazy type checks
+(opt.)</td>
+<td><a href="07-tagvalue-codec.html#validation">Tagvalue Codec</a></td>
+</tr>
+<tr class="odd">
+<td>Encoding</td>
+<td>Right-aligned header gap, incremental checksum, templates, cached
+timestamp prefix</td>
+<td><a href="07-tagvalue-codec.html#serialisation">Tagvalue Codec</a></td>
+</tr>
+<tr class="even">
+<td>Threading</td>
+<td>Shard-per-core run-to-completion, single-writer state, lock-free
+rings</td>
+<td><a href="adr/0002-shard-per-core-threading.html">ADR-0002</a></td>
+</tr>
+<tr class="odd">
+<td>Time</td>
+<td>One TSC read per loop iteration, cached wall clock</td>
+<td><a href="05-core-runtime.html#clocks-and-timestamps">Core
+Runtime</a></td>
+</tr>
+<tr class="even">
+<td>Persistence</td>
+<td>mmap journal, memcpy append, ahead-of-time segment mapping</td>
+<td><a
+href="09-persistence-and-recovery.html#journal-format-default-store">Persistence</a></td>
+</tr>
+<tr class="odd">
+<td>Observability</td>
+<td>Binary records to SPSC rings, deferred formatting</td>
+<td><a href="15-observability-and-metrics.html">Observability</a></td>
+</tr>
+<tr class="even">
+<td>I/O</td>
+<td>Busy polling, kernel bypass, write coalescing, kTLS</td>
+<td><a href="11-transport-and-io.html">Transport</a></td>
+</tr>
+<tr class="odd">
+<td>Binary stack</td>
+<td>SBE fixed offsets, FIXP minimal headers</td>
+<td><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack</a></td>
+</tr>
+<tr class="even">
+<td>Code</td>
+<td>Static polymorphism, <code>noexcept</code>, no exceptions, LTO, PGO
+builds for release</td>
+<td><a href="18-build-and-repository-layout.html">Build</a></td>
+</tr>
+</tbody>
+</table>
 <h2 id="benchmark-suite">Benchmark suite</h2>
-<p><em>TBD.</em></p>
+<pre><code>bench/
+├── micro/            Google Benchmark: decimal, timestamps, SWAR, rings, pools, CRC
+├── codec/            decode/encode per message type × size × validation level × SIMD flavour
+├── sbe/              SBE encode/decode, SOFH framing
+├── session/          FSM throughput (events/s), resend generation, gap handling
+├── store/            journal append, recovery time vs journal size
+└── e2e/              tfxbench scenarios over real sockets
+    ├── client_latency      application-to-wire (Coreware-compatible methodology)
+    ├── server_throughput   single session, loopback, 1 M messages
+    ├── rtt                 ping-pong between two engines
+    ├── fanout              N sessions per shard, scaling with shards
+    └── resend_storm        large gap recovery under load</code></pre>
+<h3 id="cross-engine-comparison">Cross-engine comparison</h3>
+<p><code>bench/compare/</code> contains adapters running the
+<strong>same scenario</strong> on QuickFIX C++, Fix8, llfix and
+TuringFix, mirroring the published methodology of the open
+fix-engine-benchmarks project:</p>
+<ul>
+<li>NewOrderSingle with a 2-entry repeating group, validation
+<strong>on</strong>, 1 M messages.</li>
+<li>Client latency: RDTSCP timestamp before <code>send</code> → after
+the syscall returns (application-to-wire).</li>
+<li>Server throughput: a single loopback session; rate measured from the
+first to the last message.</li>
+<li>Results are published as full percentile tables (p50 … p99.99, max)
+plus raw <code>.hgrm</code> files, with the exact hardware, kernel,
+compiler, flags and tuning.</li>
+</ul>
 <h2 id="methodology">Methodology</h2>
-<p><em>TBD.</em></p>
-<h2 id="regression-gates">Regression gates</h2>
-<p><em>TBD.</em></p>
+<p>Benchmarks are only as good as their methodology. Rules:</p>
+<ol type="1">
+<li><strong>Hardware and OS disclosure</strong> in every report: CPU
+model and microcode, frequency policy, kernel, NIC, BIOS settings
+(C-states, turbo, SMT), compiler and flags.</li>
+<li><strong>Isolation:</strong>
+<code>isolcpus</code>/<code>nohz_full</code>/<code>rcu_nocbs</code> on
+benchmark cores, IRQ affinity away from them, fixed CPU frequency
+(performance governor, turbo either fixed on or off, and stated), SMT
+off for latency runs.</li>
+<li><strong>Warm-up</strong> (≥ 100 k messages) excluded from results.
+Steady-state runs of ≥ 1 M samples.</li>
+<li><strong>Coordinated omission correction:</strong> load generators
+send on a fixed schedule and measure from the <em>intended</em> send
+time, so stalls are not hidden (Gil Tene's guidance; HdrHistogram's
+<code>recordValueWithExpectedInterval</code>).</li>
+<li><strong>Distributions, not averages:</strong> report p50, p90, p99,
+p99.9, p99.99 and max, plus histograms. Averages are never quoted
+alone.</li>
+<li><strong>Repetition:</strong> each configuration runs ≥ 5 times.
+Report the median run and the spread. Any run differing by &gt; 10% is
+investigated.</li>
+<li><strong>Same harness for every engine</strong> in comparisons. No
+vendor-supplied numbers are mixed into TuringFix tables.</li>
+<li><strong>Hardware counters</strong> (instructions, cycles, cache
+misses, branch misses per message, via <code>perf stat</code> / libpfm4)
+are recorded for codec benchmarks, to explain changes rather than just
+detect them.</li>
+</ol>
+<h2 id="regression-gates-nfr-tst-03">Regression gates (NFR-TST-03)</h2>
+<ul>
+<li>A dedicated, isolated CI runner executes the <code>micro</code>,
+<code>codec</code>, <code>sbe</code> and <code>session</code> suites on
+every labelled PR and nightly on <code>main</code>.</li>
+<li>Each tracked benchmark's median over 10 repetitions is compared with
+a rolling baseline. A regression &gt; 5% fails the job, unless the PR
+carries an approved <code>perf-accepted</code> label with a
+justification.</li>
+<li>e2e latency suites run nightly on lab hardware. Trends are charted
+and published with each release.</li>
+<li>Instruction count per message (deterministic, unaffected by noise)
+is a second, tighter gate for codec benchmarks (&gt; 2% increase is
+flagged).</li>
+</ul>
+<h2 id="profiling-toolkit">Profiling toolkit</h2>
+<p><code>perf record/annotate</code>, <code>perf c2c</code> (false
+sharing), Intel VTune / AMD uProf (top-down microarchitecture analysis),
+<code>llvm-mca</code> for hot loops, <code>bpftrace</code> for
+kernel-side latency, and NIC hardware timestamps for wire-to-wire
+validation. Each optimisation PR includes before/after counters from at
+least one of these.</p>
 </article>
 
     <footer class="pager"><a class="prev" href="16-testing-and-compliance.html">← Testing and Compliance</a><a class="next" href="roadmap/implementation-roadmap.html">Implementation Roadmap →</a></footer>

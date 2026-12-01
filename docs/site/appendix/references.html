@@ -64,26 +64,260 @@
 <ul>
 <li><a href="#fix-standards" id="toc-fix-standards">FIX
 standards</a></li>
-<li><a href="#engines-and-libraries"
-id="toc-engines-and-libraries">Engines and libraries</a></li>
-<li><a href="#papers-and-articles" id="toc-papers-and-articles">Papers
-and articles</a></li>
+<li><a href="#engines-and-libraries-studied"
+id="toc-engines-and-libraries-studied">Engines and libraries
+studied</a></li>
+<li><a href="#papers-talks-and-articles"
+id="toc-papers-talks-and-articles">Papers, talks and articles</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="references">References</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 8)</p>
 </blockquote>
-<p>Standards, papers and projects the design draws on.</p>
 <h2 id="fix-standards">FIX standards</h2>
-<p><em>TBD.</em></p>
-<h2 id="engines-and-libraries">Engines and libraries</h2>
-<p><em>TBD.</em></p>
-<h2 id="papers-and-articles">Papers and articles</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FIX Technical Standards overview (session, encodings, framing,
+security, Orchestra)</td>
+<td><a
+href="https://fixtrading.org/?p=57503">https://fixtrading.org/?p=57503</a></td>
+</tr>
+<tr class="even">
+<td>FIX TagValue Encoding (ISO 3531-1:2022)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57547">https://www.fixtrading.org/?p=57547</a>
+· <a
+href="https://www.iso.org/standard/81510.html">https://www.iso.org/standard/81510.html</a></td>
+</tr>
+<tr class="odd">
+<td>FIX Session Layer (ISO 3531-2)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57539">https://www.fixtrading.org/?p=57539</a></td>
+</tr>
+<tr class="even">
+<td>FIX Session Layer Test Cases (ISO 3531-3:2022)</td>
+<td><a
+href="https://www.fixtrading.org/?p=59109">https://www.fixtrading.org/?p=59109</a>
+· <a
+href="https://www.iso.org/standard/81512.html">https://www.iso.org/standard/81512.html</a></td>
+</tr>
+<tr class="odd">
+<td>Simple Binary Encoding (SBE) 1.0 / 2.0 RC2; ISO/IEC SBE (2025)</td>
+<td><a
+href="https://www.fixtrading.org/standards/sbe/">https://www.fixtrading.org/standards/sbe/</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fix-simple-binary-encoding">https://github.com/FIXTradingCommunity/fix-simple-binary-encoding</a></td>
+</tr>
+<tr class="even">
+<td>FIX Performance Session Layer (FIXP) 1.1</td>
+<td><a
+href="https://www.fixtrading.org/standards/fixp">https://www.fixtrading.org/standards/fixp</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fixp-specification">https://github.com/FIXTradingCommunity/fixp-specification</a></td>
+</tr>
+<tr class="odd">
+<td>Simple Open Framing Header (SOFH)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57543">https://www.fixtrading.org/?p=57543</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fix-simple-open-framing-header">https://github.com/FIXTradingCommunity/fix-simple-open-framing-header</a></td>
+</tr>
+<tr class="even">
+<td>FIX-over-TLS (FIXS)</td>
+<td><a
+href="https://www.fixtrading.org/standards/fixs/">https://www.fixtrading.org/standards/fixs/</a></td>
+</tr>
+<tr class="odd">
+<td>FIX Orchestra 1.0 (1.1 RC2)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57523">https://www.fixtrading.org/?p=57523</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fix-orchestra">https://github.com/FIXTradingCommunity/fix-orchestra</a></td>
+</tr>
+<tr class="even">
+<td>FIX Latest (application layer)</td>
+<td><a
+href="https://fixtrading.org/?p=57503">https://fixtrading.org/?p=57503</a>
+(links to the FIX Latest online specification)</td>
+</tr>
+<tr class="odd">
+<td>FAST 1.1</td>
+<td><a
+href="https://www.fixtrading.org/?p=12536">https://www.fixtrading.org/?p=12536</a></td>
+</tr>
+<tr class="even">
+<td>FIXimate (field and message browser)</td>
+<td><a
+href="https://fiximate.fixtrading.org/">https://fiximate.fixtrading.org/</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="engines-and-libraries-studied">Engines and libraries
+studied</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Project</th>
+<th>Relevance</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>QuickFIX (C++), QuickFIX/J, QuickFIX/n, QuickFIX/Go</td>
+<td>Feature-parity reference; settings vocabulary; acceptance suite</td>
+<td><a
+href="https://github.com/quickfix/quickfix">https://github.com/quickfix/quickfix</a>
+· <a
+href="https://github.com/quickfix-j/quickfixj">https://github.com/quickfix-j/quickfixj</a>
+· <a
+href="https://github.com/connamara/quickfixn">https://github.com/connamara/quickfixn</a>
+· <a
+href="https://github.com/quickfixgo/quickfix">https://github.com/quickfixgo/quickfix</a></td>
+</tr>
+<tr class="even">
+<td>Artio</td>
+<td>Engine/library split over Aeron; zero-allocation Java;
+FIXP/iLink3</td>
+<td><a
+href="https://github.com/real-logic/artio">https://github.com/real-logic/artio</a></td>
+</tr>
+<tr class="odd">
+<td>Fix8</td>
+<td>Schema-compiled C++ codecs; published encode/decode figures</td>
+<td><a
+href="https://github.com/fix8/fix8">https://github.com/fix8/fix8</a> ·
+<a
+href="http://fix8.org/performance.html">http://fix8.org/performance.html</a></td>
+</tr>
+<tr class="even">
+<td>hffix</td>
+<td>Header-only zero-copy C++ parser design</td>
+<td><a
+href="https://github.com/jamesdbrock/hffix">https://github.com/jamesdbrock/hffix</a></td>
+</tr>
+<tr class="odd">
+<td>llfix and fix-engine-benchmarks</td>
+<td>Reproducible cross-engine latency methodology</td>
+<td><a
+href="https://github.com/CorewareLtd/fix-engine-benchmarks">https://github.com/CorewareLtd/fix-engine-benchmarks</a></td>
+</tr>
+<tr class="even">
+<td>NexusFix</td>
+<td>C++23 SIMD/zero-copy parsing results</td>
+<td><a
+href="https://github.com/StratCraftsAI/NexusFix">https://github.com/StratCraftsAI/NexusFix</a></td>
+</tr>
+<tr class="odd">
+<td>SwiftFIX</td>
+<td>AVX2 stream splitting; per-message hardware counters</td>
+<td><a
+href="https://github.com/jtl06/SwiftFIX">https://github.com/jtl06/SwiftFIX</a></td>
+</tr>
+<tr class="even">
+<td>Philadelphia</td>
+<td>JVM engine: lazy parsing, send templates</td>
+<td><a
+href="https://github.com/paritytrading/philadelphia">https://github.com/paritytrading/philadelphia</a></td>
+</tr>
+<tr class="odd">
+<td>FerrumFIX / HotFIX</td>
+<td>Rust FIX layering (OSI-style separation)</td>
+<td><a
+href="https://github.com/ferrumfix/ferrumfix">https://github.com/ferrumfix/ferrumfix</a>
+· <a href="https://docs.rs/hotfix">https://docs.rs/hotfix</a></td>
+</tr>
+<tr class="even">
+<td>Simple Binary Encoding (Real Logic)</td>
+<td>Reference SBE implementation and codegen approach</td>
+<td><a
+href="https://github.com/real-logic/simple-binary-encoding">https://github.com/real-logic/simple-binary-encoding</a></td>
+</tr>
+<tr class="odd">
+<td>Aeron / Agrona</td>
+<td>Lock-free rings, back-pressure, design principles</td>
+<td><a
+href="https://github.com/real-logic/aeron">https://github.com/real-logic/aeron</a></td>
+</tr>
+<tr class="even">
+<td>OnixS FIX Engine performance comparisons</td>
+<td>Commercial reference numbers vs QuickFIX</td>
+<td><a
+href="https://help.onixs.biz/kb/onixs-fix-engine-c-vs-quickfix-c-performance-comparison">https://help.onixs.biz/kb/onixs-fix-engine-c-vs-quickfix-c-performance-comparison</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="papers-talks-and-articles">Papers, talks and articles</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Reference</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>M. Thompson et al., <em>Disruptor: High performance alternative to
+bounded queues for exchanging data between concurrent threads</em>
+(LMAX, 2011)</td>
+<td>Ring design, single-writer principle, cache-line padding</td>
+</tr>
+<tr class="even">
+<td>G. Langdale, D. Lemire, <em>Parsing Gigabytes of JSON per
+Second</em> (VLDB Journal, 2019), arXiv:1902.08318</td>
+<td>SIMD structural-character scanning applied to
+SOH/<code>=</code></td>
+</tr>
+<tr class="odd">
+<td>D. Lemire et al., SWAR and fast integer parsing techniques
+(lemire.me blog)</td>
+<td>Branch-free tag and integer parsing</td>
+</tr>
+<tr class="even">
+<td>G. Tene, <em>How NOT to Measure Latency</em> (talk) and
+HdrHistogram</td>
+<td>Coordinated omission; percentile reporting</td>
+</tr>
+<tr class="odd">
+<td>J. Axboe, <em>Efficient IO with io_uring</em> (2019)</td>
+<td>io_uring backend</td>
+</tr>
+<tr class="even">
+<td>Linux kernel documentation: <em>Kernel TLS</em>
+(<code>Documentation/networking/tls.rst</code>)</td>
+<td>kTLS offload for FIXS</td>
+</tr>
+<tr class="odd">
+<td>Aeron Design Principles (wiki)</td>
+<td>Lock-free, non-blocking, single-writer, back-pressure</td>
+</tr>
+<tr class="even">
+<td>Seastar shared-nothing design (ScyllaDB)</td>
+<td>Shard-per-core architecture</td>
+</tr>
+<tr class="odd">
+<td>A-Team Insight, high-performance FIX messaging consortium
+benchmarks</td>
+<td>Historical commercial vs open-source latency gap</td>
+</tr>
+<tr class="even">
+<td>TuringFix research note 01: <em>Open-source FIX engine
+landscape</em> (project docs)</td>
+<td>Survey of engines, metrics and standards that motivated this
+design</td>
+</tr>
+</tbody>
+</table>
 </article>
 
     <footer class="pager"><a class="prev" href="../appendix/glossary.html">← Glossary</a><span></span></footer>

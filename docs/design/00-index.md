@@ -38,12 +38,12 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 13 | [Configuration](13-configuration.md) | draft v1 |
 | 14 | [Application API](14-application-api.md) | draft v1 |
 | 15 | [Observability and Metrics](15-observability-and-metrics.md) | draft v1 |
-| 16 | [Testing and Compliance](16-testing-and-compliance.md) | skeleton |
-| 17 | [Performance Engineering and Benchmarks](17-performance-engineering.md) | skeleton |
+| 16 | [Testing and Compliance](16-testing-and-compliance.md) | draft v1 |
+| 17 | [Performance Engineering and Benchmarks](17-performance-engineering.md) | draft v1 |
 | 18 | [Build, Packaging and Repository Layout](18-build-and-repository-layout.md) | draft v1 |
-| — | [Implementation Roadmap](roadmap/implementation-roadmap.md) | skeleton |
+| — | [Implementation Roadmap](roadmap/implementation-roadmap.md) | draft v1 |
 | — | [Architecture Decision Records](adr/README.md) | 6 ADRs |
-| — | [Glossary](appendix/glossary.md) · [References](appendix/references.md) | draft v1 · skeleton |
+| — | [Glossary](appendix/glossary.md) · [References](appendix/references.md) | draft v1 |
 
 ## Design commit plan
 
@@ -59,6 +59,10 @@ The design is delivered in eight commits. Commit 1 lays out the skeleton, and ea
 | 6 | Binary stack (SBE, SOFH, FIXP), transport and I/O, security |
 | 7 | Configuration, application API, observability and metrics |
 | 8 | Testing and compliance, performance engineering, implementation roadmap, references |
+
+## Design status
+
+All design documents are at **draft v1**: complete enough to start implementation milestone M1. They will keep evolving through review and implementation. Changes to accepted decisions go through new ADRs, and changes to requirements keep their IDs stable.
 
 ## Building these documents
 
