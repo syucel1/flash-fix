@@ -30,8 +30,8 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 05 | [Core Runtime](05-core-runtime.md) | draft v1 |
 | 06 | [Dictionaries and Code Generation](06-dictionary-and-codegen.md) | draft v1 |
 | 07 | [Tagvalue Codec](07-tagvalue-codec.md) | draft v1 |
-| 08 | [Session Layer](08-session-layer.md) | skeleton |
-| 09 | [Persistence and Recovery](09-persistence-and-recovery.md) | skeleton |
+| 08 | [Session Layer](08-session-layer.md) | draft v1 |
+| 09 | [Persistence and Recovery](09-persistence-and-recovery.md) | draft v1 |
 | 10 | [Binary Stack: SBE, SOFH and FIXP](10-binary-stack-sbe-sofh-fixp.md) | skeleton |
 | 11 | [Transport and I/O](11-transport-and-io.md) | skeleton |
 | 12 | [Security](12-security.md) | skeleton |
