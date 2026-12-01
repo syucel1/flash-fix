@@ -23,9 +23,9 @@ This is the design documentation for TuringFix. It is written **before** any cod
 
 | # | Document | Status |
 |---|---|---|
-| 01 | [Vision and Goals](01-vision-and-goals.md) | skeleton |
-| 02 | [Requirements](02-requirements.md) | skeleton |
-| 03 | [FIX Standards Support Matrix](03-fix-standards-support.md) | skeleton |
+| 01 | [Vision and Goals](01-vision-and-goals.md) | draft v1 |
+| 02 | [Requirements](02-requirements.md) | draft v1 |
+| 03 | [FIX Standards Support Matrix](03-fix-standards-support.md) | draft v1 |
 | 04 | [Architecture Overview](04-architecture-overview.md) | skeleton |
 | 05 | [Core Runtime](05-core-runtime.md) | skeleton |
 | 06 | [Dictionaries and Code Generation](06-dictionary-and-codegen.md) | skeleton |
@@ -43,7 +43,7 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 18 | [Build, Packaging and Repository Layout](18-build-and-repository-layout.md) | skeleton |
 | — | [Implementation Roadmap](roadmap/implementation-roadmap.md) | skeleton |
 | — | [Architecture Decision Records](adr/README.md) | process defined |
-| — | [Glossary](appendix/glossary.md), [References](appendix/references.md) | skeleton |
+| — | [Glossary](appendix/glossary.md) · [References](appendix/references.md) | draft v1 · skeleton |
 
 ## Design commit plan
 

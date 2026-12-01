@@ -75,26 +75,324 @@ principles</a></li>
 <article class="content">
 <h1 id="vision-and-goals">Vision and Goals</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 2)</p>
 </blockquote>
-<p>Why TuringFix exists, what it must achieve and how success is
-measured.</p>
 <h2 id="problem-statement">Problem statement</h2>
-<p><em>TBD.</em></p>
+<p>FIX is the common language of electronic trading. Almost every
+buy-side firm, broker, exchange and venue speaks it, usually through one
+of two kinds of engine:</p>
+<ol type="1">
+<li><strong>Open-source engines, led by QuickFIX</strong> (C++, Java,
+.NET, Go). They are complete, well understood and free, but they were
+designed in an era of object-per-field messages, string maps and
+lock-protected shared state. Published benchmarks consistently put
+QuickFIX C++ at roughly <strong>5–10 µs</strong> application-to-wire
+latency and a few hundred thousand messages per second per session.
+Commercial engines on the same hardware are often <strong>10×
+faster</strong>.</li>
+<li><strong>Commercial low-latency engines</strong> (OnixS, B2BITS FIX
+Antenna, Chronicle FIX and others). They are fast but closed and
+licensed per deployment, and each comes with its own proprietary
+API.</li>
+</ol>
+<p>Between them there is a gap: <strong>no open, QuickFIX-complete
+engine that is designed from the ground up for low latency</strong>, and
+that also speaks the FIX Trading Community's modern high-performance
+standards (SBE, SOFH, FIXP) natively rather than through venue-specific
+add-ons.</p>
+<p>Newer open-source projects show that the speed is reachable (llfix,
+NexusFix, hffix, Artio, Philadelphia). But each covers only part of the
+problem: a parser without a session layer, a JVM-only gateway, a subset
+of message types, or an engine without a public compliance story.</p>
 <h2 id="vision">Vision</h2>
-<p><em>TBD.</em></p>
+<blockquote>
+<p><strong>TuringFix is the FIX engine you would choose even if you
+didn't need it to be fast, and the one you must choose when you
+do.</strong></p>
+</blockquote>
+<p>TuringFix is:</p>
+<ul>
+<li><strong>Complete.</strong> Every FIX version and session profile
+QuickFIX supports, with the same configuration vocabulary, so a QuickFIX
+user can migrate in days.</li>
+<li><strong>Fast by construction.</strong> No allocation, no locks and
+no copies on the hot path, with predictable tail latency rather than
+just a good median.</li>
+<li><strong>Modern in standards.</strong> One schema drives both classic
+tagvalue and the binary stack (SBE + SOFH + FIXP). Applications are
+written once and run on either.</li>
+<li><strong>Provably correct.</strong> Compliance is demonstrated by an
+executable conformance suite (ISO 3531-3 session test cases plus the
+QuickFIX acceptance scenarios), run in CI on every commit.</li>
+<li><strong>Measured, not claimed.</strong> A public, reproducible
+benchmark harness compares TuringFix with QuickFIX and other engines and
+publishes full latency distributions.</li>
+</ul>
 <h2 id="goals">Goals</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Goal</th>
+<th>How we will know</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>G1</td>
+<td><strong>QuickFIX feature parity</strong> for the session layer,
+application versions, validation, persistence and configuration</td>
+<td>Parity checklist in <a href="03-fix-standards-support.html">FIX
+Standards Support Matrix</a> is 100% green</td>
+</tr>
+<tr class="even">
+<td>G2</td>
+<td><strong>≥10× lower latency than QuickFIX C++</strong>
+application-to-wire, on the same hardware and message</td>
+<td>Benchmark suite <code>bench/e2e</code>, p50 and p99</td>
+</tr>
+<tr class="odd">
+<td>G3</td>
+<td><strong>Deterministic tail</strong>: p99.9 within 3× of p50 under
+steady load</td>
+<td>HdrHistogram output, coordinated-omission-corrected</td>
+</tr>
+<tr class="even">
+<td>G4</td>
+<td><strong>Smaller messages without leaving the standards</strong>:
+native SBE/SOFH/FIXP, generated from the same schema as tagvalue</td>
+<td>Wire-size report per message type; FIXP conformance scenarios</td>
+</tr>
+<tr class="odd">
+<td>G5</td>
+<td><strong>Provable compliance</strong>: all mandatory ISO 3531-3 test
+cases and the QuickFIX acceptance suite pass</td>
+<td>CI conformance job</td>
+</tr>
+<tr class="even">
+<td>G6</td>
+<td><strong>High assurance</strong>: ≥90% line and ≥80% branch coverage
+on core modules; continuous fuzzing of every decoder</td>
+<td>Coverage report; fuzz corpus growth</td>
+</tr>
+<tr class="odd">
+<td>G7</td>
+<td><strong>Easy adoption</strong>: QuickFIX-compatible settings files
+and a migration shim for the <code>Application</code> interface</td>
+<td>Example apps ported from QuickFIX with minimal diff</td>
+</tr>
+<tr class="even">
+<td>G8</td>
+<td><strong>Operable in production</strong>: binary journal, admin
+interface, metrics, log decoder</td>
+<td>Operations runbook exercised in soak tests</td>
+</tr>
+</tbody>
+</table>
 <h2 id="non-goals">Non-goals</h2>
-<p><em>TBD.</em></p>
+<p>These are out of scope for 1.0. Some may return as post-1.0 features
+(see the <a href="roadmap/implementation-roadmap.html">Implementation
+Roadmap</a>).</p>
+<ul>
+<li><strong>An order management system, matching engine or algo
+framework.</strong> TuringFix moves FIX messages; business logic belongs
+to the application.</li>
+<li><strong>A FIX router or hub with a rules engine</strong>
+(FIXEdge-style). Possible later as a separate product built on the
+engine.</li>
+<li><strong>FIXML, FIX JSON, GPB or ASN.1 encodings on the hot
+path.</strong> Possibly offered later for tooling and post-trade use;
+not latency-critical.</li>
+<li><strong>FAST market-data decoding.</strong> Legacy, and largely
+replaced by SBE at major venues. Post-1.0 candidate.</li>
+<li><strong>FPGA offload.</strong> The design keeps the session layer
+separable so offload stays possible, but it is not built.</li>
+<li><strong>Language bindings</strong> (Python, Java, .NET). Post-1.0,
+through a C ABI.</li>
+<li><strong>Guaranteed binary compatibility with QuickFIX's C++
+API.</strong> We provide a source-level migration shim, not ABI
+compatibility.</li>
+</ul>
 <h2 id="success-metrics">Success metrics</h2>
-<p><em>TBD.</em></p>
+<p>Headline targets for the 1.0 release, measured with the methodology
+in <a href="17-performance-engineering.html">Performance
+Engineering</a>:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Metric</th>
+<th>Target</th>
+<th>Reference point</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tagvalue decode, ExecutionReport (~200 bytes), single core</td>
+<td><strong>≤ 150 ns</strong></td>
+<td>QuickFIX ≈ 730 ns; NexusFix ≈ 246 ns</td>
+</tr>
+<tr class="even">
+<td>Tagvalue encode, NewOrderSingle from template</td>
+<td><strong>≤ 80 ns</strong></td>
+<td>Fix8 ≈ 1.2 µs</td>
+</tr>
+<tr class="odd">
+<td>SBE decode, NewOrderSingle</td>
+<td><strong>≤ 25 ns</strong></td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Application-to-wire latency, kernel TCP</td>
+<td>p50 <strong>≤ 1.5 µs</strong>, p99 <strong>≤ 4 µs</strong></td>
+<td>QuickFIX p50 ≈ 7.3 µs (Onload)</td>
+</tr>
+<tr class="odd">
+<td>Application-to-wire latency, kernel bypass</td>
+<td>p50 <strong>≤ 500 ns</strong>, p99 <strong>≤ 2 µs</strong></td>
+<td>llfix p50 ≈ 0.57 µs</td>
+</tr>
+<tr class="even">
+<td>Hot-path heap allocations after warm-up</td>
+<td><strong>0</strong></td>
+<td>Verified by allocation-counting tests</td>
+</tr>
+<tr class="odd">
+<td>Throughput, one session, loopback</td>
+<td><strong>≥ 1 M msg/s</strong></td>
+<td>QuickFIX ≈ 0.2 M msg/s</td>
+</tr>
+<tr class="even">
+<td>ISO 3531-3 mandatory test cases</td>
+<td><strong>100% pass</strong></td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>Line / branch coverage (core libraries)</td>
+<td><strong>≥ 90% / ≥ 80%</strong></td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Code size at 1.0</td>
+<td><strong>≈ 40K lines</strong> (source + tests + tools)</td>
+<td>See roadmap budget</td>
+</tr>
+</tbody>
+</table>
+<p>These targets are hypotheses to be validated. If a target proves
+unrealistic, the design records the measured reason in an ADR and
+revises it. Targets are never silently dropped.</p>
 <h2 id="positioning-against-existing-engines">Positioning against
 existing engines</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th></th>
+<th>QuickFIX</th>
+<th>Artio</th>
+<th>Fix8</th>
+<th>llfix / NexusFix</th>
+<th>Commercial C++</th>
+<th><strong>TuringFix</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Language</td>
+<td>C++ / Java / .NET / Go</td>
+<td>Java</td>
+<td>C++</td>
+<td>C++</td>
+<td>C++</td>
+<td><strong>C++20</strong></td>
+</tr>
+<tr class="even">
+<td>FIX 4.0–5.0 SP2 + FIXT</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>partial</td>
+<td>✓</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="odd">
+<td>SBE + FIXP</td>
+<td>✗</td>
+<td>✓ (venue-specific)</td>
+<td>✗</td>
+<td>✗</td>
+<td>add-on</td>
+<td><strong>✓ (schema-driven)</strong></td>
+</tr>
+<tr class="even">
+<td>Orchestra input</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>some</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="odd">
+<td>Zero-allocation hot path</td>
+<td>✗</td>
+<td>✓</td>
+<td>partial</td>
+<td>✓</td>
+<td>✓</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="even">
+<td>Executable conformance suite</td>
+<td>acceptance tests</td>
+<td>partial</td>
+<td>partial</td>
+<td>✗</td>
+<td>private</td>
+<td><strong>ISO 3531-3 + acceptance</strong></td>
+</tr>
+<tr class="odd">
+<td>Public reproducible benchmarks</td>
+<td>✗</td>
+<td>partial</td>
+<td>✓</td>
+<td>✓</td>
+<td>vendor-run</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="even">
+<td>Licence</td>
+<td>BSD-style</td>
+<td>Apache-2.0</td>
+<td>LGPL</td>
+<td>MIT / other</td>
+<td>commercial</td>
+<td><strong>Apache-2.0 (proposed)</strong></td>
+</tr>
+</tbody>
+</table>
 <h2 id="guiding-principles">Guiding principles</h2>
-<p><em>TBD.</em></p>
+<ol type="1">
+<li><strong>Standards first.</strong> When we want something faster or
+smaller, we look for the FIX standard that already does it (SBE, FIXP,
+SOFH, Orchestra) before inventing anything.</li>
+<li><strong>Pay only for what you use.</strong> Validation depth,
+persistence and logging are configurable per session, and their costs
+are documented.</li>
+<li><strong>The hot path is sacred.</strong> No allocation, no locks, no
+syscalls except the I/O itself, no exceptions, no virtual dispatch in
+tight loops. Anything else is moved off-thread.</li>
+<li><strong>Correctness is executable.</strong> A requirement without a
+test does not exist. Every session rule in the spec maps to a
+conformance scenario.</li>
+<li><strong>Measure everything; trust nothing.</strong> Every
+performance claim links to a benchmark, its hardware and its raw
+histogram.</li>
+<li><strong>Boring interfaces, clever internals.</strong> The public API
+should feel familiar to a QuickFIX developer; the cleverness lives
+beneath it.</li>
+<li><strong>Small, reviewable steps.</strong> Design and implementation
+land in small commits, each building, tested and documented.</li>
+</ol>
 </article>
 
     <footer class="pager"><a class="prev" href="00-index.html">← TuringFix Design</a><a class="next" href="02-requirements.html">Requirements →</a></footer>

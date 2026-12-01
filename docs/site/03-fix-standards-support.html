@@ -64,11 +64,9 @@ id="toc-session-layer-profiles">Session layer profiles</a></li>
 <li><a href="#encodings" id="toc-encodings">Encodings</a></li>
 <li><a href="#framing-and-security"
 id="toc-framing-and-security">Framing and security</a></li>
-<li><a href="#metadata-dictionaries-orchestra"
-id="toc-metadata-dictionaries-orchestra">Metadata (dictionaries,
-Orchestra)</a></li>
-<li><a href="#explicitly-unsupported"
-id="toc-explicitly-unsupported">Explicitly unsupported</a></li>
+<li><a href="#metadata" id="toc-metadata">Metadata</a></li>
+<li><a href="#explicitly-unsupported-10"
+id="toc-explicitly-unsupported-10">Explicitly unsupported (1.0)</a></li>
 <li><a href="#quickfix-parity-checklist"
 id="toc-quickfix-parity-checklist">QuickFIX parity checklist</a></li>
 </ul></li>
@@ -77,26 +75,497 @@ id="toc-quickfix-parity-checklist">QuickFIX parity checklist</a></li>
 <article class="content">
 <h1 id="fix-standards-support-matrix">FIX Standards Support Matrix</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 2)</p>
 </blockquote>
-<p>Every FIX standard TuringFix supports, at which version and from
-which milestone.</p>
+<p>This page is the contract for "fully compliant". It lists every FIX
+standard TuringFix supports, the version, the level of support and the
+milestone that delivers it. Anything not listed is unsupported.</p>
+<p><strong>Support levels</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>Level</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Full</strong></td>
+<td>Every normative requirement implemented and covered by conformance
+tests</td>
+</tr>
+<tr class="even">
+<td><strong>Core</strong></td>
+<td>Everything used in practice for trading sessions; documented gaps
+listed</td>
+</tr>
+<tr class="odd">
+<td><strong>Read</strong></td>
+<td>Decode / import only</td>
+</tr>
+<tr class="even">
+<td><strong>Planned</strong></td>
+<td>Post-1.0 roadmap item</td>
+</tr>
+</tbody>
+</table>
 <h2 id="application-layer-versions">Application layer versions</h2>
-<p><em>TBD.</em></p>
+<p>TuringFix ships dictionaries for every application version QuickFIX
+ships, plus FIX Latest from Orchestra.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Version</th>
+<th>BeginString / ApplVerID(1128)</th>
+<th>Session transport</th>
+<th>Dictionary source</th>
+<th>Level</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FIX 4.0</td>
+<td><code>FIX.4.0</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 4.1</td>
+<td><code>FIX.4.1</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX 4.2</td>
+<td><code>FIX.4.2</code></td>
+<td>FIX.4.2 profile</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 4.3</td>
+<td><code>FIX.4.3</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX 4.4</td>
+<td><code>FIX.4.4</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 5.0</td>
+<td>ApplVerID <code>7</code></td>
+<td>FIXT.1.1</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX 5.0 SP1</td>
+<td>ApplVerID <code>8</code></td>
+<td>FIXT.1.1</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 5.0 SP2 (+ EPs)</td>
+<td>ApplVerID <code>9</code></td>
+<td>FIXT.1.1</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX Latest</td>
+<td>ApplVerID <code>10</code> (FIX50SP2 + EPs)</td>
+<td>FIXT.1.1 or FIXP</td>
+<td>Orchestra XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>Custom dialects</td>
+<td>any</td>
+<td>any</td>
+<td>XML or Orchestra overlay</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+</tbody>
+</table>
+<p>Notes:</p>
+<ul>
+<li><strong>Per-message ApplVerID</strong>: FIXT sessions may carry
+ApplVerID(1128) on individual messages, overriding
+DefaultApplVerID(1137). TuringFix selects the dictionary per message, as
+QuickFIX does.</li>
+<li><strong>Extension Packs</strong>: FIX Latest is consumed as
+published (with EPs applied). Users can pin a specific EP level by
+pinning the Orchestra file.</li>
+</ul>
 <h2 id="session-layer-profiles">Session layer profiles</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version / profile</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FIX Session Layer (ISO 3531-2)</td>
+<td>FIX.4.2 profile</td>
+<td>Full</td>
+<td>Legacy rules (e.g. no NextExpectedMsgSeqNum)</td>
+<td>M4</td>
+</tr>
+<tr class="even">
+<td>FIX Session Layer</td>
+<td>FIX4 profile (4.0–4.4)</td>
+<td>Full</td>
+<td>4.0/4.1 quirks handled by profile flags</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>FIX Session Layer</td>
+<td>FIXT profile (FIXT.1.1)</td>
+<td>Full</td>
+<td>Transport/application split, DefaultApplVerID</td>
+<td>M4</td>
+</tr>
+<tr class="even">
+<td>FIX Session Layer</td>
+<td>LFIXT (lightweight FIXT)</td>
+<td>Core</td>
+<td>Subset profile; enabled by configuration</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>Session Layer Test Cases (ISO 3531-3)</td>
+<td>all mandatory, plus optional cases where the feature exists</td>
+<td>Full</td>
+<td>Executable scenario suite</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>FIX Performance Session Layer (FIXP)</td>
+<td>1.1, point-to-point TCP</td>
+<td>Full</td>
+<td>Recoverable, Idempotent, Unsequenced, None flows</td>
+<td>M7</td>
+</tr>
+<tr class="odd">
+<td>FIXP</td>
+<td>Multicast</td>
+<td>Planned</td>
+<td>—</td>
+<td>post-1.0</td>
+</tr>
+<tr class="even">
+<td>FIXP over WebSocket</td>
+<td>1.1 guideline</td>
+<td>Planned</td>
+<td>—</td>
+<td>post-1.0</td>
+</tr>
+</tbody>
+</table>
 <h2 id="encodings">Encodings</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tagvalue (ISO 3531-1)</td>
+<td>current</td>
+<td>Full</td>
+<td>Default encoding; ISO-8859-1 single-byte with <code>data</code>
+fields for binary or multibyte content; MessageEncoding(347) with
+Encoded* fields</td>
+<td>M2</td>
+</tr>
+<tr class="even">
+<td>Simple Binary Encoding (SBE)</td>
+<td>1.0 Technical Standard; 2.0 RC2</td>
+<td>Full</td>
+<td>Little- and big-endian schemas; schema extension; ISO/IEC SBE
+standard</td>
+<td>M7</td>
+</tr>
+<tr class="odd">
+<td>FAST</td>
+<td>1.1 / 1.x.1</td>
+<td>Planned</td>
+<td>Market-data legacy</td>
+<td>post-1.0</td>
+</tr>
+<tr class="even">
+<td>FIXML</td>
+<td>4.4 / 5.0 SP2 schemas</td>
+<td>Planned</td>
+<td>Post-trade tooling</td>
+<td>post-1.0</td>
+</tr>
+<tr class="odd">
+<td>FIX JSON encoding</td>
+<td>1.0</td>
+<td>Read (tools only)</td>
+<td>Log viewer and debug export</td>
+<td>M9</td>
+</tr>
+<tr class="even">
+<td>Google Protocol Buffers</td>
+<td>RC / Draft</td>
+<td>Not planned</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>ASN.1</td>
+<td>—</td>
+<td>Not planned</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
 <h2 id="framing-and-security">Framing and security</h2>
-<p><em>TBD.</em></p>
-<h2 id="metadata-dictionaries-orchestra">Metadata (dictionaries,
-Orchestra)</h2>
-<p><em>TBD.</em></p>
-<h2 id="explicitly-unsupported">Explicitly unsupported</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Simple Open Framing Header (SOFH)</td>
+<td>1.0</td>
+<td>Full</td>
+<td>6-octet header (4-byte length including header, 2-byte encoding
+type, big-endian); SBE LE encoding type <code>0xEB50</code>, BE
+<code>0x5BE0</code>; other registered codes recognised</td>
+<td>M7</td>
+</tr>
+<tr class="even">
+<td>FIX-over-TLS (FIXS)</td>
+<td>1.0</td>
+<td>Full</td>
+<td>TLS 1.2 minimum, TLS 1.3 preferred; cipher policy per FIXS
+recommendations; mutual TLS</td>
+<td>M8</td>
+</tr>
+</tbody>
+</table>
+<h2 id="metadata">Metadata</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>QuickFIX XML data dictionary</td>
+<td>de-facto</td>
+<td>Full</td>
+<td>Same element names and semantics as QuickFIX (<code>fields</code>,
+<code>messages</code>, <code>components</code>, <code>group</code>,
+<code>required</code>)</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX Orchestra</td>
+<td>1.0 Technical Standard; 1.1 RC2 elements read where present</td>
+<td>Core</td>
+<td>Messages, components, groups, fields, code sets, datatypes,
+presence. Score DSL conditional rules and workflows are imported but
+<strong>not enforced at runtime</strong> in 1.0</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX Repository (Unified/legacy)</td>
+<td>2010 edition</td>
+<td>Read</td>
+<td>Converted to IR via the Orchestra or QuickFIX path</td>
+<td>M3</td>
+</tr>
+</tbody>
+</table>
+<h2 id="explicitly-unsupported-10">Explicitly unsupported (1.0)</h2>
+<ul>
+<li>FIX 2.7 and 3.0 (pre-4.0 versions are not used in production
+today).</li>
+<li>FIXatdl (algorithm UI definitions): out of scope for an engine.</li>
+<li>FIX MMT, application-level semantics beyond validation (order state
+machines, trade flagging logic).</li>
+<li>Orchestra workflow execution and conditional-rule enforcement
+(planned post-1.0 as optional "rules of engagement" validation).</li>
+<li>FPGA offload.</li>
+</ul>
 <h2 id="quickfix-parity-checklist">QuickFIX parity checklist</h2>
-<p><em>TBD.</em></p>
+<p>Feature-by-feature parity with QuickFIX C++ 1.15 (the reference for
+"QuickFIX-like"). This list is the acceptance contract for goal
+<strong>G1</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Area</th>
+<th>QuickFIX feature</th>
+<th>TuringFix</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Versions</td>
+<td>FIX 4.0–4.4, 5.0, 5.0 SP1, 5.0 SP2, FIXT 1.1</td>
+<td>✓ plus FIX Latest</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>Roles</td>
+<td>SocketInitiator, SocketAcceptor, threaded variants</td>
+<td>✓ <code>Initiator</code>, <code>Acceptor</code> on shards (threading
+by configuration)</td>
+<td>M5</td>
+</tr>
+<tr class="odd">
+<td>Application</td>
+<td>onCreate / onLogon / onLogout / toAdmin / fromAdmin / toApp /
+fromApp</td>
+<td>✓ same seven callbacks</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>Exceptions</td>
+<td>DoNotSend, RejectLogon, FieldNotFound, IncorrectTagValue,
+UnsupportedMessageType …</td>
+<td>✓ as return codes (no exceptions on the hot path); compat shim maps
+to exceptions</td>
+<td>M5 / M9</td>
+</tr>
+<tr class="odd">
+<td>Message cracker</td>
+<td><code>MessageCracker</code></td>
+<td>✓ generated dispatcher</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>Validation</td>
+<td>UseDataDictionary, ValidateFieldsOutOfOrder,
+ValidateFieldsHaveValues, ValidateUserDefinedFields,
+AllowUnknownMsgFields, ValidateLengthAndChecksum, CheckCompID</td>
+<td>✓ same keys</td>
+<td>M2 / M4</td>
+</tr>
+<tr class="odd">
+<td>Schedules</td>
+<td>StartTime/EndTime, StartDay/EndDay, TimeZone, NonStopSession,
+LogonTime/LogoutTime</td>
+<td>✓</td>
+<td>M4</td>
+</tr>
+<tr class="even">
+<td>Sequence handling</td>
+<td>ResetOnLogon/Logout/Disconnect, RefreshOnLogon,
+SendRedundantResendRequests, SendNextExpectedMsgSeqNum</td>
+<td>✓</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>Latency check</td>
+<td>CheckLatency, MaxLatency</td>
+<td>✓</td>
+<td>M4</td>
+</tr>
+<tr class="even">
+<td>Timestamps</td>
+<td>TimestampPrecision (0/3/6/9)</td>
+<td>✓</td>
+<td>M2</td>
+</tr>
+<tr class="odd">
+<td>Stores</td>
+<td>Memory, File, MySQL/PostgreSQL/ODBC</td>
+<td>✓ Memory, mmap journal; DB via plug-in interface (post-1.0
+adapters)</td>
+<td>M6</td>
+</tr>
+<tr class="even">
+<td>Logs</td>
+<td>Screen, File, DB logs</td>
+<td>✓ binary journal + text decoder, screen log</td>
+<td>M6 / M9</td>
+</tr>
+<tr class="odd">
+<td>SSL</td>
+<td>OpenSSL</td>
+<td>✓ FIXS (OpenSSL 3)</td>
+<td>M8</td>
+</tr>
+<tr class="even">
+<td>Proxy / failover</td>
+<td>SocketConnectHost<n>/Port<n></td>
+<td>✓</td>
+<td>M5</td>
+</tr>
+<tr class="odd">
+<td>Dynamic sessions</td>
+<td>Acceptor templates</td>
+<td>✓ (should)</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>Settings file</td>
+<td><code>.cfg</code> [DEFAULT]/[SESSION]</td>
+<td>✓ same format and keys</td>
+<td>M5</td>
+</tr>
+<tr class="odd">
+<td>Acceptance tests</td>
+<td><code>.def</code> scenario files</td>
+<td>✓ imported and run</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>Bindings</td>
+<td>Python, Ruby</td>
+<td>post-1.0 via C ABI</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
 </article>
 
     <footer class="pager"><a class="prev" href="02-requirements.html">← Requirements</a><a class="next" href="04-architecture-overview.html">Architecture Overview →</a></footer>

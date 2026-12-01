@@ -54,21 +54,188 @@
     <nav class="page-toc" aria-label="On this page">
 <div class="page-toc-title">On this page</div>
 <ul>
-<li><a href="#glossary" id="toc-glossary">Glossary</a>
-<ul>
-<li><a href="#terms" id="toc-terms">Terms</a></li>
-</ul></li>
+<li><a href="#glossary" id="toc-glossary">Glossary</a></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="glossary">Glossary</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 2); extended as
+later documents add terms.</p>
 </blockquote>
-<p>Terms used throughout the design.</p>
-<h2 id="terms">Terms</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Acceptor</strong></td>
+<td>The side of a FIX session that listens for connections and responds
+to Logon; usually the sell side or venue.</td>
+</tr>
+<tr class="even">
+<td><strong>Admin message</strong></td>
+<td>A session-level message: Logon, Logout, Heartbeat, TestRequest,
+ResendRequest, Reject, SequenceReset.</td>
+</tr>
+<tr class="odd">
+<td><strong>ApplVerID</strong></td>
+<td>Tag 1128. Identifies the application-layer FIX version of a message
+on a FIXT 1.1 session. DefaultApplVerID (1137) sets the session
+default.</td>
+</tr>
+<tr class="even">
+<td><strong>Application-to-wire latency</strong></td>
+<td>Time from the application calling <code>send</code> to the last byte
+being handed to the NIC (or kernel). The headline latency metric.</td>
+</tr>
+<tr class="odd">
+<td><strong>BeginString</strong></td>
+<td>Tag 8. First field of every tagvalue message; identifies the session
+protocol version (e.g. <code>FIX.4.4</code>,
+<code>FIXT.1.1</code>).</td>
+</tr>
+<tr class="even">
+<td><strong>BodyLength / CheckSum</strong></td>
+<td>Tags 9 and 10. Byte count of the message body, and modulo-256 sum of
+all bytes before tag 10. Used for framing and integrity.</td>
+</tr>
+<tr class="odd">
+<td><strong>Busy polling</strong></td>
+<td>Spinning on a socket or queue instead of blocking, trading CPU for
+latency.</td>
+</tr>
+<tr class="even">
+<td><strong>Coordinated omission</strong></td>
+<td>A benchmarking error where a slow response delays the next request,
+hiding queueing delay. Corrected by measuring from the intended send
+time.</td>
+</tr>
+<tr class="odd">
+<td><strong>Data dictionary</strong></td>
+<td>Metadata describing fields, messages, components and groups for a
+FIX version; drives validation and code generation.</td>
+</tr>
+<tr class="even">
+<td><strong>Dialect</strong></td>
+<td>A counterparty-specific variant of FIX: custom fields, messages,
+enums or usage rules.</td>
+</tr>
+<tr class="odd">
+<td><strong>FIXP</strong></td>
+<td>FIX Performance Session Layer: a lightweight, encoding-independent
+session protocol with selectable delivery guarantees per flow.</td>
+</tr>
+<tr class="even">
+<td><strong>FIXS</strong></td>
+<td>FIX-over-TLS: the FIX standard for securing sessions with TLS.</td>
+</tr>
+<tr class="odd">
+<td><strong>FIXT</strong></td>
+<td>FIX Transport 1.1: the session layer separated from application
+versions (used with FIX 5.0+).</td>
+</tr>
+<tr class="even">
+<td><strong>Flow (FIXP)</strong></td>
+<td>One direction of a FIXP session, typed as Recoverable, Idempotent,
+Unsequenced or None.</td>
+</tr>
+<tr class="odd">
+<td><strong>Gap fill</strong></td>
+<td>A SequenceReset(4) with GapFillFlag(123)=Y, telling the peer to skip
+sequence numbers that will not be resent (typically admin
+messages).</td>
+</tr>
+<tr class="even">
+<td><strong>Hot path</strong></td>
+<td>Code executed per message on the latency-critical thread. Subject to
+the no-alloc, no-lock, no-syscall rules.</td>
+</tr>
+<tr class="odd">
+<td><strong>Initiator</strong></td>
+<td>The side of a FIX session that connects and sends the first Logon;
+usually the buy side.</td>
+</tr>
+<tr class="even">
+<td><strong>IR</strong></td>
+<td>Internal Representation: TuringFix's normalised in-memory model of a
+dictionary, produced from QuickFIX XML or Orchestra.</td>
+</tr>
+<tr class="odd">
+<td><strong>Journal</strong></td>
+<td>TuringFix's append-only memory-mapped log of outbound messages and
+session events, used for resends and recovery.</td>
+</tr>
+<tr class="even">
+<td><strong>Kernel bypass</strong></td>
+<td>Networking that avoids the OS kernel on the data path (e.g.
+Solarflare Onload, TCPDirect, ef_vi, DPDK).</td>
+</tr>
+<tr class="odd">
+<td><strong>Orchestra</strong></td>
+<td>FIX Orchestra: the standard for machine-readable rules of engagement
+(messages, fields, code sets, workflows).</td>
+</tr>
+<tr class="even">
+<td><strong>PossDupFlag</strong></td>
+<td>Tag 43. Marks a message as a possible duplicate (resent). Must carry
+OrigSendingTime(122).</td>
+</tr>
+<tr class="odd">
+<td><strong>Repeating group</strong></td>
+<td>A counted sequence of field sets, introduced by a NumInGroup field
+and delimited by its first field.</td>
+</tr>
+<tr class="even">
+<td><strong>SBE</strong></td>
+<td>Simple Binary Encoding: the FIX binary encoding with fixed field
+offsets and schema-driven layout.</td>
+</tr>
+<tr class="odd">
+<td><strong>Sequence number</strong></td>
+<td>MsgSeqNum (34). Per-direction counter used to detect loss and
+duplication.</td>
+</tr>
+<tr class="even">
+<td><strong>Session ID</strong></td>
+<td>The identity of a FIX session: BeginString + SenderCompID +
+TargetCompID (+ optional sub/location IDs and qualifier).</td>
+</tr>
+<tr class="odd">
+<td><strong>Shard</strong></td>
+<td>A TuringFix execution unit: one thread that owns a set of sessions
+and their sockets, run to completion.</td>
+</tr>
+<tr class="even">
+<td><strong>SOFH</strong></td>
+<td>Simple Open Framing Header: a 6-byte header giving message length
+and encoding type.</td>
+</tr>
+<tr class="odd">
+<td><strong>SOH</strong></td>
+<td>Start-of-header byte (<code>0x01</code>): the field delimiter in
+tagvalue encoding.</td>
+</tr>
+<tr class="even">
+<td><strong>Tagvalue</strong></td>
+<td>The classic FIX ASCII encoding <code>tag=value&lt;SOH&gt;</code>,
+standardised as ISO 3531-1.</td>
+</tr>
+<tr class="odd">
+<td><strong>Template (outbound)</strong></td>
+<td>A pre-serialised message in which only variable fields are patched
+before sending.</td>
+</tr>
+<tr class="even">
+<td><strong>Zero-copy view</strong></td>
+<td>An object referring to fields inside the receive buffer instead of
+copying them.</td>
+</tr>
+</tbody>
+</table>
 </article>
 
     <footer class="pager"><a class="prev" href="../adr/README.html">← Architecture Decision Records</a><a class="next" href="../appendix/references.html">References →</a></footer>
