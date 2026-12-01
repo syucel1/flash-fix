@@ -35,9 +35,9 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 10 | [Binary Stack: SBE, SOFH and FIXP](10-binary-stack-sbe-sofh-fixp.md) | draft v1 |
 | 11 | [Transport and I/O](11-transport-and-io.md) | draft v1 |
 | 12 | [Security](12-security.md) | draft v1 |
-| 13 | [Configuration](13-configuration.md) | skeleton |
-| 14 | [Application API](14-application-api.md) | skeleton |
-| 15 | [Observability and Metrics](15-observability-and-metrics.md) | skeleton |
+| 13 | [Configuration](13-configuration.md) | draft v1 |
+| 14 | [Application API](14-application-api.md) | draft v1 |
+| 15 | [Observability and Metrics](15-observability-and-metrics.md) | draft v1 |
 | 16 | [Testing and Compliance](16-testing-and-compliance.md) | skeleton |
 | 17 | [Performance Engineering and Benchmarks](17-performance-engineering.md) | skeleton |
 | 18 | [Build, Packaging and Repository Layout](18-build-and-repository-layout.md) | draft v1 |
