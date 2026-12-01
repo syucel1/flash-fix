@@ -64,14 +64,38 @@
 id="toc-dictionaries-and-code-generation">Dictionaries and Code
 Generation</a>
 <ul>
-<li><a href="#inputs" id="toc-inputs">Inputs</a></li>
+<li><a href="#inputs" id="toc-inputs">Inputs</a>
+<ul>
+<li><a href="#quickfix-xml-dictionaries-fr-dic-01"
+id="toc-quickfix-xml-dictionaries-fr-dic-01">QuickFIX XML dictionaries
+(FR-DIC-01)</a></li>
+<li><a href="#fix-orchestra-fr-dic-02"
+id="toc-fix-orchestra-fr-dic-02">FIX Orchestra (FR-DIC-02)</a></li>
+<li><a href="#dialect-overlays-fr-dic-05"
+id="toc-dialect-overlays-fr-dic-05">Dialect overlays
+(FR-DIC-05)</a></li>
+</ul></li>
 <li><a href="#internal-representation-ir"
-id="toc-internal-representation-ir">Internal representation
-(IR)</a></li>
+id="toc-internal-representation-ir">Internal representation (IR)</a>
+<ul>
+<li><a href="#derived-indices-computed-once"
+id="toc-derived-indices-computed-once">Derived indices (computed
+once)</a></li>
+<li><a href="#validation-of-the-ir-itself"
+id="toc-validation-of-the-ir-itself">Validation of the IR
+itself</a></li>
+</ul></li>
 <li><a href="#generated-artefacts"
-id="toc-generated-artefacts">Generated artefacts</a></li>
-<li><a href="#runtime-dictionaries"
-id="toc-runtime-dictionaries">Runtime dictionaries</a></li>
+id="toc-generated-artefacts">Generated artefacts</a>
+<ul>
+<li><a href="#generated-view-example"
+id="toc-generated-view-example">Generated view example</a></li>
+<li><a href="#generator-design" id="toc-generator-design">Generator
+design</a></li>
+</ul></li>
+<li><a href="#runtime-dictionaries-fr-dic-07"
+id="toc-runtime-dictionaries-fr-dic-07">Runtime dictionaries
+(FR-DIC-07)</a></li>
 <li><a href="#custom-dialects" id="toc-custom-dialects">Custom
 dialects</a></li>
 </ul></li>
@@ -81,20 +105,329 @@ dialects</a></li>
 <h1 id="dictionaries-and-code-generation">Dictionaries and Code
 Generation</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 4)<br />
+<strong>Satisfies:</strong> FR-DIC-01..07, FR-API-05, ADR-0003</p>
 </blockquote>
-<p>How FIX metadata is loaded, normalised and turned into C++ code.</p>
+<p>Everything TuringFix knows about FIX messages comes from
+machine-readable metadata. This page describes how that metadata is
+loaded, normalised into one <strong>Internal Representation
+(IR)</strong>, and turned into both generated C++ code and runtime
+dictionaries.</p>
+<figure class="diagram"><img src="diagrams/mmd-37cc05fbca71bbbd.svg" alt="diagram"></figure>
+
 <h2 id="inputs">Inputs</h2>
-<p><em>TBD.</em></p>
+<h3 id="quickfix-xml-dictionaries-fr-dic-01">QuickFIX XML dictionaries
+(FR-DIC-01)</h3>
+<p>The de-facto format, with elements
+<code>&lt;fix major minor servicepack type&gt;</code>,
+<code>&lt;header&gt;</code>, <code>&lt;trailer&gt;</code>,
+<code>&lt;messages&gt;</code>, <code>&lt;components&gt;</code>,
+<code>&lt;fields&gt;</code>. TuringFix accepts the same files QuickFIX
+ships (<code>FIX40.xml</code> … <code>FIX50SP2.xml</code>,
+<code>FIXT11.xml</code>) without modification. Rules carried over:</p>
+<ul>
+<li><code>required="Y"</code> on fields, components and groups.</li>
+<li>A <code>&lt;group&gt;</code>'s <strong>first child is the delimiter
+field</strong>. Its order is significant.</li>
+<li><code>&lt;value enum description&gt;</code> define code sets. Fields
+without values accept any value of the type.</li>
+<li>FIX 5.0+ splits the transport dictionary (FIXT11) from the
+application dictionary. Both are loaded and linked by ApplVerID.</li>
+</ul>
+<h3 id="fix-orchestra-fr-dic-02">FIX Orchestra (FR-DIC-02)</h3>
+<p>Orchestra 1.0 repositories (for example the FIX Latest file published
+by the FIX Trading Community) provide richer metadata. TuringFix
+imports:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Orchestra element</th>
+<th>IR mapping</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>fixr:datatypes</code></td>
+<td>IR datatypes, including the mapping to SBE primitive types</td>
+</tr>
+<tr class="even">
+<td><code>fixr:codeSets</code> / <code>fixr:code</code></td>
+<td>Enum (code set) with names, values, sort order and pedigree</td>
+</tr>
+<tr class="odd">
+<td><code>fixr:fields</code></td>
+<td>Field (id = tag, name, type or code set, length constraints)</td>
+</tr>
+<tr class="even">
+<td><code>fixr:components</code></td>
+<td>Component (ordered members, presence)</td>
+</tr>
+<tr class="odd">
+<td><code>fixr:groups</code></td>
+<td>Group (numInGroup id, members)</td>
+</tr>
+<tr class="even">
+<td><code>fixr:messages</code> / <code>fixr:structure</code></td>
+<td>Message structure per scenario</td>
+</tr>
+<tr class="odd">
+<td><code>presence</code> (<code>required</code>, <code>optional</code>,
+<code>forbidden</code>, <code>ignored</code>,
+<code>constant</code>)</td>
+<td>Presence; <code>constant</code> becomes a template constant</td>
+</tr>
+<tr class="even">
+<td><code>fixr:rule</code> with Score expressions</td>
+<td>Kept as text (<code>conditional_rules</code>), not enforced in
+1.0</td>
+</tr>
+<tr class="odd">
+<td><code>fixr:actors</code>, <code>fixr:flows</code>, workflows</td>
+<td>Kept for documentation only in 1.0</td>
+</tr>
+<tr class="even">
+<td><code>scenario</code> attribute</td>
+<td>Messages with non-base scenarios become distinct IR message variants
+(e.g. <code>ExecutionReport@Fill</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dialect-overlays-fr-dic-05">Dialect overlays (FR-DIC-05)</h3>
+<p>Counterparty specifics are expressed as an <strong>overlay</strong>
+applied on top of a base dictionary, instead of forking a 10,000-line
+XML file:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode xml"><code class="sourceCode xml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- spec/dialects/acme-broker.overlay.xml --&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>&lt;<span class="kw">overlay</span><span class="ot"> base=</span><span class="st">&quot;FIX.4.4&quot;</span><span class="ot"> name=</span><span class="st">&quot;acme&quot;</span>&gt;</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">field</span><span class="ot"> number=</span><span class="st">&quot;9001&quot;</span><span class="ot"> name=</span><span class="st">&quot;AcmeStrategyId&quot;</span><span class="ot"> type=</span><span class="st">&quot;STRING&quot;</span>/&gt;</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">field</span><span class="ot"> number=</span><span class="st">&quot;40&quot;</span><span class="ot"> name=</span><span class="st">&quot;OrdType&quot;</span>&gt;            <span class="co">&lt;!-- extend an enum --&gt;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">value</span><span class="ot"> enum=</span><span class="st">&quot;Z&quot;</span><span class="ot"> description=</span><span class="st">&quot;ACME_PEGGED&quot;</span>/&gt;</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">field</span>&gt;</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">message</span><span class="ot"> name=</span><span class="st">&quot;NewOrderSingle&quot;</span><span class="ot"> msgtype=</span><span class="st">&quot;D&quot;</span>&gt;</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">field</span><span class="ot"> name=</span><span class="st">&quot;AcmeStrategyId&quot;</span><span class="ot"> required=</span><span class="st">&quot;Y&quot;</span>/&gt;  <span class="co">&lt;!-- add --&gt;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">field</span><span class="ot"> name=</span><span class="st">&quot;Account&quot;</span><span class="ot"> required=</span><span class="st">&quot;Y&quot;</span>/&gt;         <span class="co">&lt;!-- tighten --&gt;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">field</span><span class="ot"> name=</span><span class="st">&quot;SettlType&quot;</span><span class="ot"> presence=</span><span class="st">&quot;forbidden&quot;</span>/&gt;</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">message</span>&gt;</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>&lt;/<span class="kw">overlay</span>&gt;</span></code></pre></div>
 <h2 id="internal-representation-ir">Internal representation (IR)</h2>
-<p><em>TBD.</em></p>
+<p>The IR is a compact, immutable, indexed model, built once at start-up
+or at code-generation time.</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>dict <span class="op">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Field     <span class="op">{</span> <span class="dt">uint32_t</span> tag<span class="op">;</span> NameId name<span class="op">;</span> DataType type<span class="op">;</span> CodeSetId codes<span class="op">;</span> <span class="dt">uint16_t</span> max_len<span class="op">;</span> FieldFlags flags<span class="op">;</span> <span class="op">};</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> CodeSet   <span class="op">{</span> NameId name<span class="op">;</span> DataType type<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Code<span class="op">&gt;</span> codes<span class="op">;</span> <span class="op">};</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Member    <span class="op">{</span> MemberKind kind<span class="op">;</span> <span class="dt">uint32_t</span> ref<span class="op">;</span> Presence presence<span class="op">;</span> <span class="op">};</span>   <span class="co">// field | component | group</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Group     <span class="op">{</span> <span class="dt">uint32_t</span> num_in_group_tag<span class="op">;</span> <span class="dt">uint32_t</span> delimiter_tag<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Member<span class="op">&gt;</span> members<span class="op">;</span> <span class="op">};</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Component <span class="op">{</span> NameId name<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Member<span class="op">&gt;</span> members<span class="op">;</span> <span class="op">};</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Message   <span class="op">{</span> MsgType type<span class="op">;</span> NameId name<span class="op">;</span> Category cat<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Member<span class="op">&gt;</span> members<span class="op">;</span> ScenarioId scenario<span class="op">;</span> <span class="op">};</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Dictionary <span class="op">{</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    VersionInfo version<span class="op">;</span>          <span class="co">// BeginString, ApplVerID, EP, provenance</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Field<span class="op">&gt;</span> fields<span class="op">;</span>        <span class="co">// sorted by tag</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Message<span class="op">&gt;</span> messages<span class="op">;</span>    <span class="co">// sorted by MsgType</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">// derived indices, see below</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="derived-indices-computed-once">Derived indices (computed
+once)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Index</th>
+<th>Purpose</th>
+<th>Structure</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tag → Field</code></td>
+<td>Field lookup during validation</td>
+<td>Dense array for tags &lt; 10,000; sorted array + binary search
+above</td>
+</tr>
+<tr class="even">
+<td><code>MsgType → Message</code></td>
+<td>Dispatch</td>
+<td>Perfect hash over 1–3 char MsgTypes (FIX 5.0 SP2 has ~150)</td>
+</tr>
+<tr class="odd">
+<td><code>(Message, tag) → MemberInfo</code></td>
+<td>Required/allowed check, group entry</td>
+<td>Per-message flat tag bitmap + small hash for user-defined
+fields</td>
+</tr>
+<tr class="even">
+<td>Flattened required set per message</td>
+<td>Missing-required detection</td>
+<td>Bitset over member slot indices</td>
+</tr>
+<tr class="odd">
+<td>Group delimiter table</td>
+<td>Group parsing</td>
+<td>Per group: delimiter tag, allowed-tag bitmap, nested groups</td>
+</tr>
+</tbody>
+</table>
+<p>Header and trailer are modelled as components shared by every
+message. Components are <strong>flattened</strong> into messages for
+runtime checks (QuickFIX does the same), but kept nested in generated
+APIs for readability.</p>
+<h3 id="validation-of-the-ir-itself">Validation of the IR itself</h3>
+<p>Loaders reject inconsistent dictionaries with a precise error and
+location. Checks include: duplicate tags or names; groups without a
+delimiter; a field used in a group before the delimiter; unknown type
+names; enum values that do not match the field type; and conflicting
+overlays. These checks run in <code>tfxgen</code> at build time, so a
+bad dialect fails the build rather than production.</p>
 <h2 id="generated-artefacts">Generated artefacts</h2>
-<p><em>TBD.</em></p>
-<h2 id="runtime-dictionaries">Runtime dictionaries</h2>
-<p><em>TBD.</em></p>
+<p><code>tfxgen</code> emits one header-only library per dictionary
+(<code>tfx_gen_fix44</code>, …) into the build tree.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Artefact</th>
+<th>Example</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Field tags</td>
+<td><code>fix44::tag::ClOrdID = 11</code></td>
+<td>Constants</td>
+</tr>
+<tr class="even">
+<td>Field traits</td>
+<td><code>FieldTraits&lt;fix44::tag::Price&gt;</code> →
+<code>Decimal</code></td>
+<td>Compile-time type mapping</td>
+</tr>
+<tr class="odd">
+<td>Enums</td>
+<td><code>enum class fix44::Side : char { Buy='1', Sell='2', … }</code>
+with <code>to_string</code>/<code>parse</code></td>
+<td>Type-safe values</td>
+</tr>
+<tr class="even">
+<td>Message views</td>
+<td><code>fix44::NewOrderSingleView v{msg}; v.cl_ord_id(); v.price();</code></td>
+<td>Zero-copy typed read access</td>
+</tr>
+<tr class="odd">
+<td>Group views</td>
+<td><code>for (auto party : v.parties()) party.party_id();</code></td>
+<td>Iteration without allocation</td>
+</tr>
+<tr class="even">
+<td>Builders</td>
+<td><code>fix44::NewOrderSingleBuilder b{writer}; b.cl_ord_id(id).side(Side::Buy)…</code></td>
+<td>Typed construction into a <code>MessageWriter</code></td>
+</tr>
+<tr class="odd">
+<td>Templates</td>
+<td><code>fix44::NewOrderSingleTemplate</code> with pre-rendered
+constant fields</td>
+<td>Fastest send path (see <a
+href="07-tagvalue-codec.html#templates">Tagvalue Codec</a>)</td>
+</tr>
+<tr class="even">
+<td>Dispatcher</td>
+<td><code>fix44::Dispatcher&lt;Handler&gt;</code> →
+<code>handler.on(NewOrderSingleView)</code></td>
+<td>Generated "message cracker" (FR-API-05)</td>
+</tr>
+<tr class="odd">
+<td>Static validator tables</td>
+<td><code>constexpr</code> bitmaps per message</td>
+<td>Validation without a runtime dictionary</td>
+</tr>
+<tr class="even">
+<td>SBE schema</td>
+<td><code>fix44.sbe.xml</code></td>
+<td>Binary stack (see <a href="10-binary-stack-sbe-sofh-fixp.html">Binary
+Stack</a>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="generated-view-example">Generated view example</h3>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Generated (abridged): include/turingfix/gen/fix44/new_order_single.hpp</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>fix44 <span class="op">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> NewOrderSingleView <span class="op">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span><span class="op">:</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">explicit</span> NewOrderSingleView<span class="op">(</span><span class="at">const</span> tv<span class="op">::</span>MessageView<span class="op">&amp;</span> m<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">:</span> <span class="va">m_</span><span class="op">(</span>m<span class="op">)</span> <span class="op">{}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> <span class="bu">std::</span>string_view  cl_ord_id<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> <span class="va">m_</span><span class="op">.</span>get_string<span class="op">(</span>tag<span class="op">::</span>ClOrdID<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> Side              side<span class="op">()</span>      <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> Side<span class="op">{</span><span class="va">m_</span><span class="op">.</span>get_char<span class="op">(</span>tag<span class="op">::</span>Side<span class="op">)};</span> <span class="op">}</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> <span class="bu">std::</span>optional<span class="op">&lt;</span>Decimal<span class="op">&gt;</span> price<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> <span class="va">m_</span><span class="op">.</span>find_decimal<span class="op">(</span>tag<span class="op">::</span>Price<span class="op">);</span> <span class="op">}</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> PartiesGroupView  parties<span class="op">()</span>   <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> PartiesGroupView<span class="op">{</span><span class="va">m_</span><span class="op">,</span> <span class="dv">453</span><span class="op">};</span> <span class="op">}</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">// … one accessor per field; required fields return values, optional fields return std::optional</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="kw">private</span><span class="op">:</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">const</span> tv<span class="op">::</span>MessageView<span class="op">&amp;</span> <span class="va">m_</span><span class="op">;</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Required fields return plain values because validation has already
+guaranteed their presence. Optional fields return
+<code>std::optional</code>, which costs no allocation.</p>
+<h3 id="generator-design">Generator design</h3>
+<ul>
+<li>Implemented in C++ in <code>tools/tfxgen</code>, reusing the IR
+loaders. One code path means generation and runtime can never
+disagree.</li>
+<li>Templates for output are plain C++ string builders (no template
+engine dependency).</li>
+<li>Output is <strong>deterministic</strong> (sorted, stable formatting)
+so generated code diffs are reviewable and builds are reproducible.</li>
+<li>CMake integration:
+<code>tfx_generate(TARGET my_dialect DICTIONARY spec/FIX44.xml OVERLAYS spec/dialects/acme.overlay.xml NAMESPACE acme)</code>.</li>
+<li>Build-time cost control: the <code>TFX_FIX_VERSIONS</code> option
+restricts which standard dictionaries are generated.</li>
+</ul>
+<h2 id="runtime-dictionaries-fr-dic-07">Runtime dictionaries
+(FR-DIC-07)</h2>
+<p>Generic tools (log decoder, simulator, admin console) and dynamically
+configured sessions need validation without generated code. The IR is
+serialised to a compact binary <code>.tfxd</code> file: a
+memory-mappable, position-independent image of the IR plus indices. It
+loads in microseconds and is checked by version and hash. Validation
+runs from the same table layout the generated code uses, so generated
+and runtime validation are <strong>behaviourally identical</strong>. A
+property test compares them on random messages.</p>
 <h2 id="custom-dialects">Custom dialects</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Need</th>
+<th>Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Add user-defined fields (tag ≥ 5000)</td>
+<td>Overlay <code>&lt;field&gt;</code></td>
+</tr>
+<tr class="even">
+<td>Extend or restrict enums</td>
+<td>Overlay <code>&lt;value&gt;</code>, <code>restrict="Y"</code></td>
+</tr>
+<tr class="odd">
+<td>Add or tighten fields in a message</td>
+<td>Overlay <code>&lt;message&gt;</code> with <code>required</code> /
+<code>presence</code></td>
+</tr>
+<tr class="even">
+<td>Add a whole new message type</td>
+<td>Overlay <code>&lt;message msgtype="U1"&gt;</code></td>
+</tr>
+<tr class="odd">
+<td>Venue with an Orchestra file</td>
+<td>Load the venue Orchestra directly; overlays still apply</td>
+</tr>
+<tr class="even">
+<td>Tolerate unknown fields at runtime</td>
+<td>Session settings <code>AllowUnknownMsgFields</code>,
+<code>ValidateUserDefinedFields</code> (QuickFIX semantics)</td>
+</tr>
+</tbody>
+</table>
 </article>
 
     <footer class="pager"><a class="prev" href="18-build-and-repository-layout.html">← Build, Packaging and Repository Layout</a><a class="next" href="07-tagvalue-codec.html">Tagvalue Codec →</a></footer>

@@ -65,37 +65,495 @@
 <li><a href="#wire-format-recap" id="toc-wire-format-recap">Wire format
 recap</a></li>
 <li><a href="#framing" id="toc-framing">Framing</a></li>
-<li><a href="#parsing" id="toc-parsing">Parsing</a></li>
+<li><a href="#parsing" id="toc-parsing">Parsing</a>
+<ul>
+<li><a href="#tokenizer" id="toc-tokenizer">Tokenizer</a></li>
+<li><a href="#structure-and-lookup"
+id="toc-structure-and-lookup">Structure and lookup</a></li>
+<li><a href="#message-view" id="toc-message-view">Message view</a></li>
+</ul></li>
 <li><a href="#validation" id="toc-validation">Validation</a></li>
-<li><a href="#serialisation"
-id="toc-serialisation">Serialisation</a></li>
+<li><a href="#serialisation" id="toc-serialisation">Serialisation</a>
+<ul>
+<li><a href="#messagewriter"
+id="toc-messagewriter">MessageWriter</a></li>
+<li><a href="#templates" id="toc-templates">Templates</a></li>
+<li><a href="#resends" id="toc-resends">Resends</a></li>
+</ul></li>
 <li><a href="#data-types" id="toc-data-types">Data types</a></li>
-<li><a href="#performance-techniques"
-id="toc-performance-techniques">Performance techniques</a></li>
+<li><a href="#performance-techniques-and-budget"
+id="toc-performance-techniques-and-budget">Performance techniques and
+budget</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="tagvalue-codec">Tagvalue Codec</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 4)<br />
+<strong>Satisfies:</strong> FR-COD-01..10, NFR-LAT-01, NFR-DET-01,
+NFR-SEC-01, NFR-REL-02</p>
 </blockquote>
-<p>Parsing and serialising classic FIX tag=value messages.</p>
+<p>The tagvalue codec (<code>tfx_tagvalue</code>) turns bytes into
+validated, zero-copy message views and builds outbound messages directly
+into the send buffer. It is the most latency-critical code in TuringFix.
+The budget is <strong>≤ 150 ns</strong> to decode and validate a
+~200-byte ExecutionReport (NFR-LAT-01).</p>
 <h2 id="wire-format-recap">Wire format recap</h2>
-<p><em>TBD.</em></p>
+<pre><code>8=FIX.4.4␁9=148␁35=8␁49=BROKER␁56=CLIENT␁34=1201␁52=20261201-22:31:00.123456␁ … ␁10=087␁
+└── BeginString ─┘└ BodyLength ┘└──────────────── body (BodyLength bytes) ────────────┘└ CheckSum ┘</code></pre>
+<ul>
+<li>Fields are <code>tag=value</code> followed by SOH
+(<code>0x01</code>, shown as <code>␁</code>). Tags are positive integers
+without leading zeros.</li>
+<li>The first three fields are always BeginString(8), BodyLength(9) and
+MsgType(35). The last field is always CheckSum(10).</li>
+<li><strong>BodyLength</strong> is the byte count from the first byte
+after the SOH that ends field 9, up to and including the SOH before
+<code>10=</code>.</li>
+<li><strong>CheckSum</strong> is the sum of every byte before
+<code>10=</code>, modulo 256, rendered as exactly three digits.</li>
+<li><code>data</code> fields (e.g. RawData(96), XmlData(213),
+EncodedText(355)) are preceded by a Length field and <strong>may contain
+SOH</strong>. They cannot be found by delimiter scanning alone.</li>
+<li>Text is ISO-8859-1 by default. MessageEncoding(347) declares the
+encoding of <code>Encoded*</code> fields.</li>
+</ul>
 <h2 id="framing">Framing</h2>
-<p><em>TBD.</em></p>
+<p>The <strong>framer</strong> finds message boundaries in the
+connection's receive ring (FR-COD-01). It works on a contiguous span
+thanks to the mirrored ring (see <a
+href="05-core-runtime.html#receive-buffer">Core Runtime</a>).</p>
+<figure class="diagram"><img src="diagrams/mmd-1a62d514ec9293a0.svg" alt="diagram"></figure>
+
+<p>Rules:</p>
+<ul>
+<li><strong>Garbled messages are dropped silently</strong> and do not
+advance the expected inbound sequence number, as the session
+specification requires. They are counted and logged with a hex excerpt
+for diagnosis.</li>
+<li><code>MaxMessageSize</code> (default 64 KiB, configurable) is
+enforced <strong>as soon as BodyLength is parsed</strong>, before
+waiting for the body. This prevents memory exhaustion from a hostile
+peer (NFR-SEC-01).</li>
+<li><strong>Checksum</strong> is computed with SIMD horizontal byte sums
+(<code>_mm256_sad_epu8</code> on AVX2, <code>vaddlvq_u8</code> on NEON):
+about 1 cycle per 32 bytes. <code>ValidateLengthAndChecksum=N</code>
+(QuickFIX key) skips the comparison but never the length parse.</li>
+<li>The framer emits each complete message as a span. Several messages
+can be framed from one <code>recv()</code> (batching) before any are
+processed.</li>
+</ul>
 <h2 id="parsing">Parsing</h2>
-<p><em>TBD.</em></p>
+<p>Parsing is split into three passes, and each later pass runs only if
+needed:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Pass</th>
+<th>Work</th>
+<th>Needs dictionary</th>
+<th>Always?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. <strong>Tokenize</strong></td>
+<td>SIMD scan for <code>=</code> and SOH; build the flat field array;
+parse tag integers; skip <code>data</code> payloads</td>
+<td>Only the set of Length→data tag pairs</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>2. <strong>Structure</strong></td>
+<td>Mark header/body/trailer boundaries; resolve repeating groups into
+spans; build the top-level lookup index</td>
+<td>Yes (group tables)</td>
+<td>Yes (header-only for unknown MsgTypes)</td>
+</tr>
+<tr class="odd">
+<td>3. <strong>Validate</strong></td>
+<td>Required fields, types, enums, order, duplicates, group counts</td>
+<td>Yes</td>
+<td>Configurable</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tokenizer">Tokenizer</h3>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> FieldRef <span class="op">{</span>              <span class="co">// 12 bytes, 5 per cache line</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> tag<span class="op">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> value_offset<span class="op">;</span>     <span class="co">// from message start</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> value_length<span class="op">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span></code></pre></div>
+<p>Algorithm, per 64-byte block (AVX-512) or two 32-byte halves
+(AVX2):</p>
+<ol type="1">
+<li>Compare the block against <code>'='</code> and <code>0x01</code>,
+giving two 64-bit masks.</li>
+<li>Iterate the SOH mask with <code>tzcnt</code>/<code>blsr</code>. Each
+SOH closes a field whose <code>=</code> is the first set bit in the
+<code>=</code> mask after the previous SOH.</li>
+<li>Parse the tag (1–6 digits) with <strong>SWAR</strong>: load 8 bytes,
+subtract <code>'0'</code>, multiply-and-shift to combine digits. This is
+branch-free for the common 1–4 digit tags.</li>
+<li>If the tag is in the <strong>length-tag set</strong> (a 128-bit
+bitmap for tags &lt; 128, a sorted array above), remember its value.
+When the paired data tag follows, jump the cursor by the declared
+length, ignoring SOH and <code>=</code> bits inside the payload, and
+resume SIMD scanning from the new position.</li>
+<li>A scalar fallback handles the tail and non-SIMD targets. The SIMD
+implementation is chosen once at start-up from CPUID or HWCAP
+(NFR-POR-03).</li>
+</ol>
+<p>Malformed input produces a precise <code>Error</code> (tag missing
+<code>=</code>, empty tag, tag with leading zero, value with SOH for a
+non-data field, and so on), which the session maps to a Reject with the
+right SessionRejectReason (see <a
+href="#validation">Validation</a>).</p>
+<p>The field array is an <code>InlineVector&lt;FieldRef, 128&gt;</code>
+inside a per-connection decode context. Messages with more fields (large
+market-data snapshots, allocation instructions) spill into a slab from
+the shard's <code>SlabPool</code>, which is pre-reserved and never
+<code>malloc</code>ed.</p>
+<h3 id="structure-and-lookup">Structure and lookup</h3>
+<ul>
+<li>The header ends at the first tag that is not a header field. The
+trailer starts at tag 93 (SignatureLength), 89 (Signature) or 10. Header
+fields appearing in the body are an ordering violation (reason 14).</li>
+<li><strong>Groups:</strong> when a NumInGroup tag defined for the
+message (or an enclosing group) is seen, the structurer consumes
+entries. Each entry starts with the delimiter tag and continues while
+tags belong to the group's allowed-tag bitmap. The result is a
+<code>GroupSpan{num_in_group_index, first_field, end_field, entry_starts[]}</code>.
+Nested groups recurse with an explicit stack (max depth 8,
+configurable).</li>
+<li><strong>Top-level lookup index:</strong> a tiny open-addressed hash
+(load factor ≤ 0.5, power-of-two size, keyed by tag) built over
+top-level fields only. Group interiors are excluded, so a top-level
+<code>find(448)</code> never returns a party ID from inside a group. For
+messages with ≤ 12 top-level fields, lookups use a linear SIMD compare
+over the tag column instead.</li>
+<li><strong>No-dictionary mode</strong>
+(<code>UseDataDictionary=N</code>): groups are not resolved. Lookups
+return the first occurrence of a tag, matching QuickFIX behaviour.</li>
+</ul>
+<h3 id="message-view">Message view</h3>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>tv <span class="op">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> MessageView <span class="op">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span><span class="op">:</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> <span class="bu">std::</span>byte<span class="op">&gt;</span> raw<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span>             <span class="co">// whole message bytes</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    MsgType               <span class="dt">msg_type</span><span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    SeqNum                seq_num<span class="op">()</span>  <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span>             <span class="co">// pre-extracted header fields</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>string_view      begin_string<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">bool</span>                  has<span class="op">(</span>Tag t<span class="op">)</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>string_view      get_string<span class="op">(</span>Tag t<span class="op">)</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span>      <span class="co">// precondition: present (validated)</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    Expected<span class="op">&lt;</span><span class="dt">int64_t</span><span class="op">&gt;</span>     get_int<span class="op">(</span>Tag t<span class="op">)</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    Expected<span class="op">&lt;</span>Decimal<span class="op">&gt;</span>     get_decimal<span class="op">(</span>Tag t<span class="op">)</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>optional<span class="op">&lt;</span><span class="bu">std::</span>string_view<span class="op">&gt;</span> find<span class="op">(</span>Tag t<span class="op">)</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    GroupView             group<span class="op">(</span>Tag num_in_group<span class="op">)</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    FieldIterator         begin<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span>                <span class="co">// wire order, including groups</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Lifetime: valid until the callback that received it returns.</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Header fields the session layer always needs (34, 43, 49, 56, 52, 97,
+122, 115, 128, 1128) are extracted during structuring into fixed slots,
+so session checks never hash.</p>
 <h2 id="validation">Validation</h2>
-<p><em>TBD.</em></p>
+<p>Validation follows QuickFIX semantics and settings exactly, so
+migrated configurations behave the same (FR-COD-05). Each check maps to
+the SessionRejectReason(373) the session layer will send.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>Setting (QuickFIX key)</th>
+<th>Reject reason (373)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tag not a positive integer</td>
+<td>always</td>
+<td>0 Invalid tag number</td>
+</tr>
+<tr class="even">
+<td>Required tag missing</td>
+<td><code>UseDataDictionary</code></td>
+<td>1 Required tag missing</td>
+</tr>
+<tr class="odd">
+<td>Tag not defined for this message type</td>
+<td><code>AllowUnknownMsgFields=N</code></td>
+<td>2 Tag not defined for this message type</td>
+</tr>
+<tr class="even">
+<td>Undefined tag (not in dictionary)</td>
+<td><code>ValidateUserDefinedFields</code> (≥5000) / always
+(&lt;5000)</td>
+<td>3 Undefined tag</td>
+</tr>
+<tr class="odd">
+<td>Tag present with empty value</td>
+<td><code>ValidateFieldsHaveValues</code></td>
+<td>4 Tag specified without a value</td>
+</tr>
+<tr class="even">
+<td>Value not in enum / out of range</td>
+<td><code>UseDataDictionary</code></td>
+<td>5 Value is incorrect (out of range) for this tag</td>
+</tr>
+<tr class="odd">
+<td>Value not parseable as type</td>
+<td><code>UseDataDictionary</code></td>
+<td>6 Incorrect data format for value</td>
+</tr>
+<tr class="even">
+<td>CompID mismatch</td>
+<td><code>CheckCompID</code></td>
+<td>9 CompID problem</td>
+</tr>
+<tr class="odd">
+<td>SendingTime outside MaxLatency</td>
+<td><code>CheckLatency</code>, <code>MaxLatency</code></td>
+<td>10 SendingTime accuracy problem</td>
+</tr>
+<tr class="even">
+<td>Unknown MsgType</td>
+<td>always</td>
+<td>11 Invalid MsgType</td>
+</tr>
+<tr class="odd">
+<td>Duplicate tag (outside groups)</td>
+<td><code>UseDataDictionary</code></td>
+<td>13 Tag appears more than once</td>
+</tr>
+<tr class="even">
+<td>Header/body/trailer order</td>
+<td><code>ValidateFieldsOutOfOrder</code></td>
+<td>14 Tag specified out of required order</td>
+</tr>
+<tr class="odd">
+<td>Group entry order / delimiter</td>
+<td><code>UseDataDictionary</code></td>
+<td>15 Repeating group fields out of order</td>
+</tr>
+<tr class="even">
+<td>NumInGroup ≠ entries</td>
+<td><code>UseDataDictionary</code></td>
+<td>16 Incorrect NumInGroup count for repeating group</td>
+</tr>
+<tr class="odd">
+<td>SOH inside non-data value</td>
+<td>always</td>
+<td>17 Non "data" value includes field delimiter</td>
+</tr>
+<tr class="even">
+<td>Unsupported ApplVerID</td>
+<td>FIXT sessions</td>
+<td>18 Invalid/unsupported application version</td>
+</tr>
+</tbody>
+</table>
+<p>Implementation:</p>
+<ul>
+<li>Validation is <strong>table-driven</strong> from precomputed
+per-message bitmaps: allowed tags, required slots, and enum tables (a
+256-bit bitmap for single-char enums, a perfect hash for string
+enums).</li>
+<li>Required-field checking is a bitset AND/compare: set bits during
+structuring, then compare against the message's required mask.</li>
+<li>Type checks are <strong>lazy where safe</strong>. Fields the session
+does not read are type-checked during validation only if
+<code>TFX.ValidateTypes=full</code> (the default for QuickFIX parity).
+<code>TFX.ValidateTypes=accessed</code> defers checks to first access,
+which is useful for pass-through routers.</li>
+<li>The first violation stops validation, matching the single reason a
+Reject can carry. In diagnostic mode all violations are collected for
+logs.</li>
+</ul>
 <h2 id="serialisation">Serialisation</h2>
-<p><em>TBD.</em></p>
+<h3 id="messagewriter">MessageWriter</h3>
+<p><code>MessageWriter</code> writes directly into the connection's send
+ring.</p>
+<ol type="1">
+<li><strong>Reserve a header gap.</strong> BodyLength is unknown until
+the body is written, so the writer reserves
+<code>len("8=FIX.4.4␁9=") + 7</code> bytes, then writes the body (35,
+header fields, application fields) straight after the gap.</li>
+<li><strong>Close.</strong> When the body is complete, its length is
+known. The writer renders <code>8=…␁9=&lt;n&gt;␁</code>
+<strong>right-aligned</strong> into the gap so it ends exactly where the
+body starts. No <code>memmove</code> is needed; the message simply
+starts a few bytes into the gap.</li>
+<li><strong>CheckSum</strong> is accumulated incrementally: every write
+adds its bytes' sum. Constant segments have precomputed sums. The header
+prefix sum is added at close, then <code>10=ddd␁</code> is
+appended.</li>
+<li>The resulting span is journaled and written. Unused gap bytes are
+skipped by the transport, which writes from the message start.</li>
+</ol>
+<p>Number formatting uses two-digit lookup tables (integers) and a
+specialised <code>Decimal</code> formatter (mantissa digits plus decimal
+point placement, with no trailing zeros unless the field's precision
+requires them).</p>
+<h3 id="templates">Templates</h3>
+<p>Most outbound flow repeats the same shape: an order entry app sends
+NewOrderSingles that differ in a handful of fields. A
+<strong>template</strong> pre-renders everything constant once:</p>
+<pre><code>[const: &quot;35=D␁49=CLIENT␁56=BROKER␁&quot;] [slot 34] [slot 52] [const: &quot;1=ACC1␁21=1␁&quot;] [slot 11] [slot 54] [slot 38] [slot 44] [const: &quot;40=2␁59=0␁&quot;] [slot 60]</code></pre>
+<p>Rendering is a sequence of <code>memcpy</code>s of constant segments
+(with precomputed checksum contributions) interleaved with formatted
+slots. Generated <code>…Template</code> classes expose typed setters for
+slots. Target: <strong>≤ 80 ns</strong> for a NewOrderSingle (FR-COD-06,
+see <a href="01-vision-and-goals.html#success-metrics">Vision</a>).</p>
+<p>Fixed-width slot mode (<code>TFX.FixedWidthSlots=Y</code>, off by
+default) zero-pads integer slots (for example MsgSeqNum) so the message
+can be patched in place without re-rendering. Leading zeros are valid
+for FIX <code>int</code>, but some counterparties reject them, hence
+opt-in.</p>
+<h3 id="resends">Resends</h3>
+<p>On a ResendRequest the journal supplies the original bytes. The
+writer re-stamps only PossDupFlag(43)=Y, OrigSendingTime(122) (the old
+52) and a new SendingTime(52). It recomputes BodyLength and CheckSum
+with a single pass, without re-encoding the body.</p>
 <h2 id="data-types">Data types</h2>
-<p><em>TBD.</em></p>
-<h2 id="performance-techniques">Performance techniques</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>FIX type</th>
+<th>Wire form</th>
+<th>C++ representation</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>int, Length, SeqNum, NumInGroup, TagNum, DayOfMonth</td>
+<td><code>-?[0-9]+</code></td>
+<td><code>int64_t</code> / <code>uint32_t</code></td>
+<td>SWAR parse; overflow is reason 6</td>
+</tr>
+<tr class="even">
+<td>float, Qty, Price, PriceOffset, Amt, Percentage</td>
+<td><code>-?[0-9]*(\.[0-9]*)?</code></td>
+<td><code>tfx::Decimal</code> (64-bit mantissa + exponent)</td>
+<td>Exact; never <code>double</code> on the wire path (FR-COD-08)</td>
+</tr>
+<tr class="odd">
+<td>char</td>
+<td>one byte</td>
+<td><code>char</code> / generated enum</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Boolean</td>
+<td><code>Y</code> / <code>N</code></td>
+<td><code>bool</code></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>String, Country, Currency, Exchange, Language</td>
+<td>bytes without SOH</td>
+<td><code>std::string_view</code></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>MultipleCharValue, MultipleStringValue</td>
+<td>space-separated</td>
+<td>iterator over <code>string_view</code></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>MonthYear</td>
+<td>`YYYYMM[DD</td>
+<td>wN]`</td>
+<td><code>MonthYear</code></td>
+</tr>
+<tr class="even">
+<td>UTCTimestamp</td>
+<td><code>YYYYMMDD-HH:MM:SS[.sss[sss[sss[sss]]]]</code></td>
+<td><code>UtcTimestamp</code> (ns since epoch, int64)</td>
+<td>Parses up to picoseconds and truncates to ns (FR-COD-09)</td>
+</tr>
+<tr class="odd">
+<td>UTCTimeOnly, UTCDateOnly, LocalMktDate, LocalMktTime</td>
+<td>per spec</td>
+<td><code>TimeOfDay</code>, <code>Date</code></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>TZTimeOnly, TZTimestamp</td>
+<td>with <code>Z</code> or <code>±hh[:mm]</code></td>
+<td><code>TzTimestamp</code></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>data, XMLData</td>
+<td>raw bytes (length-prefixed)</td>
+<td><code>std::span&lt;const std::byte&gt;</code></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Pattern, Tenor, Reserved*</td>
+<td>per spec</td>
+<td><code>string_view</code> + helpers</td>
+<td>Tenor parser (<code>D5</code>, <code>M3</code>,
+<code>Y1</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="performance-techniques-and-budget">Performance techniques and
+budget</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Stage (ExecutionReport, ~200 B, ~25 fields)</th>
+<th>Budget</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Framing + checksum</td>
+<td>15 ns</td>
+<td>SIMD byte-sum; BodyLength SWAR parse</td>
+</tr>
+<tr class="even">
+<td>Tokenize</td>
+<td>50 ns</td>
+<td>64-byte SIMD masks, <code>tzcnt</code> iteration, SWAR tags</td>
+</tr>
+<tr class="odd">
+<td>Structure + index</td>
+<td>25 ns</td>
+<td>Bitmap membership, tiny hash, header slots</td>
+</tr>
+<tr class="even">
+<td>Validate (full)</td>
+<td>40 ns</td>
+<td>Bitset required check, enum bitmaps</td>
+</tr>
+<tr class="odd">
+<td><strong>Total decode</strong></td>
+<td><strong>≤ 130–150 ns</strong></td>
+<td>Measured in <code>bench/codec_decode</code></td>
+</tr>
+</tbody>
+</table>
+<p>Other rules:</p>
+<ul>
+<li>No <code>std::string</code>, <code>std::map</code> or virtual calls
+in the codec. Policies (validation level, SIMD flavour) are template
+parameters or a single function-pointer table resolved at start-up.</li>
+<li>Branch hints only where benchmarks justify them. The fuzz corpus
+doubles as a "pathological input" benchmark, so slow paths stay
+bounded.</li>
+<li>Each optimisation has a scalar reference implementation, and the two
+are compared by property tests on millions of random messages (<a
+href="16-testing-and-compliance.html">Testing and Compliance</a>).</li>
+</ul>
 </article>
 
     <footer class="pager"><a class="prev" href="06-dictionary-and-codegen.html">← Dictionaries and Code Generation</a><a class="next" href="08-session-layer.html">Session Layer →</a></footer>

@@ -28,8 +28,8 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 03 | [FIX Standards Support Matrix](03-fix-standards-support.md) | draft v1 |
 | 04 | [Architecture Overview](04-architecture-overview.md) | draft v1 |
 | 05 | [Core Runtime](05-core-runtime.md) | draft v1 |
-| 06 | [Dictionaries and Code Generation](06-dictionary-and-codegen.md) | skeleton |
-| 07 | [Tagvalue Codec](07-tagvalue-codec.md) | skeleton |
+| 06 | [Dictionaries and Code Generation](06-dictionary-and-codegen.md) | draft v1 |
+| 07 | [Tagvalue Codec](07-tagvalue-codec.md) | draft v1 |
 | 08 | [Session Layer](08-session-layer.md) | skeleton |
 | 09 | [Persistence and Recovery](09-persistence-and-recovery.md) | skeleton |
 | 10 | [Binary Stack: SBE, SOFH and FIXP](10-binary-stack-sbe-sofh-fixp.md) | skeleton |
