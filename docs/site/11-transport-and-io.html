@@ -69,34 +69,238 @@ id="toc-transport-abstraction">Transport abstraction</a></li>
 backends</a></li>
 <li><a href="#windows-backend" id="toc-windows-backend">Windows
 backend</a></li>
-<li><a href="#kernel-bypass" id="toc-kernel-bypass">Kernel
-bypass</a></li>
+<li><a href="#socket-configuration" id="toc-socket-configuration">Socket
+configuration</a></li>
 <li><a href="#connection-management"
-id="toc-connection-management">Connection management</a></li>
-<li><a href="#back-pressure"
-id="toc-back-pressure">Back-pressure</a></li>
+id="toc-connection-management">Connection management</a>
+<ul>
+<li><a href="#initiators" id="toc-initiators">Initiators</a></li>
+<li><a href="#acceptors" id="toc-acceptors">Acceptors</a></li>
+</ul></li>
+<li><a href="#write-path-and-back-pressure"
+id="toc-write-path-and-back-pressure">Write path and
+back-pressure</a></li>
+<li><a href="#kernel-bypass-considerations"
+id="toc-kernel-bypass-considerations">Kernel-bypass
+considerations</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="transport-and-io">Transport and I/O</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 6)<br />
+<strong>Satisfies:</strong> FR-TRN-01..05, FR-SES-08, NFR-LAT-02,
+NFR-POR-02</p>
 </blockquote>
-<p>Sockets, event loops and kernel-bypass options.</p>
 <h2 id="transport-abstraction">Transport abstraction</h2>
-<p><em>TBD.</em></p>
+<p>The transport layer (<code>tfx_transport</code>) moves bytes between
+sockets and the per-connection rings. It knows nothing about FIX. Each
+shard owns one <strong>reactor</strong>, chosen at start-up:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>net <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">template</span> <span class="op">&lt;</span><span class="kw">class</span> Backend<span class="op">&gt;</span>             <span class="co">// static polymorphism: no virtual calls per event</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Reactor <span class="op">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span><span class="op">:</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    Expected<span class="op">&lt;</span>ConnId<span class="op">&gt;</span> adopt<span class="op">(</span>Socket s<span class="op">,</span> ConnHandler<span class="op">&amp;</span> h<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span>      <span class="co">// after connect/accept hand-over</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  poll<span class="op">(</span>Timestamp now<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span>                               <span class="co">// returns work done</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    Expected<span class="op">&lt;</span><span class="dt">size_t</span><span class="op">&gt;</span> write<span class="op">(</span>ConnId c<span class="op">,</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> <span class="bu">std::</span>byte<span class="op">&gt;</span> bytes<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> close<span class="op">(</span>ConnId c<span class="op">,</span> CloseReason r<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> ConnHandler <span class="op">{</span>                  <span class="co">// implemented by the engine&#39;s connection object</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> RecvBuffer<span class="op">&amp;</span> recv_buffer<span class="op">()</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span>   <span class="co">// where to read into</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span> on_readable<span class="op">(</span><span class="dt">size_t</span> new_bytes<span class="op">,</span> Timestamp now<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span> on_writable<span class="op">(</span>Timestamp now<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span> on_closed<span class="op">(</span>CloseReason r<span class="op">,</span> Timestamp now<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The backend is a template parameter, so each shard's loop is compiled
+for exactly one backend. The handler is called once per I/O event (not
+per field), so its virtual call is negligible.</p>
 <h2 id="linux-backends">Linux backends</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Backend</th>
+<th>Mechanism</th>
+<th>Latency</th>
+<th>CPU</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>EpollBackend</code> (<strong>default</strong>)</td>
+<td><code>epoll_wait</code> edge-triggered; timeout 0 when busy-polling,
+otherwise up to the next timer</td>
+<td>Good</td>
+<td>Low to high, depending on idle strategy</td>
+<td>General use</td>
+</tr>
+<tr class="even">
+<td><code>BusyPollBackend</code></td>
+<td><code>epoll_wait(…, 0)</code> in a spin plus
+<code>SO_BUSY_POLL</code> / <code>SO_PREFER_BUSY_POLL</code> on
+sockets</td>
+<td>Better: avoids interrupt and wake-up latency</td>
+<td>One core per shard at 100%</td>
+<td>Dedicated, isolated cores</td>
+</tr>
+<tr class="odd">
+<td><code>IoUringBackend</code> (opt.,
+<code>TFX_WITH_IOURING</code>)</td>
+<td>Multishot recv into registered buffers, linked sends,
+<code>SQPOLL</code> optional</td>
+<td>Good, with fewer syscalls at high session counts</td>
+<td>Medium</td>
+<td>Many sessions per shard</td>
+</tr>
+<tr class="even">
+<td><code>TcpDirectBackend</code> (opt.,
+<code>TFX_WITH_TCPDIRECT</code>)</td>
+<td>Solarflare/AMD TCPDirect <code>zf_*</code> zero-copy API</td>
+<td>Best (sub-µs wire)</td>
+<td>One core per shard</td>
+<td>Co-located HFT</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Onload</strong> (Solarflare/AMD) accelerates the default
+epoll backend transparently via <code>LD_PRELOAD</code>. TuringFix's
+benchmark suite has an Onload profile, because that is how most firms
+deploy (FR-TRN-04).</p>
 <h2 id="windows-backend">Windows backend</h2>
-<p><em>TBD.</em></p>
-<h2 id="kernel-bypass">Kernel bypass</h2>
-<p><em>TBD.</em></p>
+<p><code>WsaPollBackend</code> uses <code>WSAPoll</code> on non-blocking
+sockets, plus a busy-poll variant. It is functionally complete and good
+for development and moderate-latency production, but it is
+<strong>not</strong> the performance reference (NFR-POR-02). An IOCP /
+Registered I/O (RIO) backend is a post-1.0 candidate.</p>
+<h2 id="socket-configuration">Socket configuration</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>SocketNodelay</code> (QuickFIX)</td>
+<td>Y</td>
+<td><code>TCP_NODELAY</code>: disable Nagle</td>
+</tr>
+<tr class="even">
+<td><code>SocketSendBufferSize</code>,
+<code>SocketReceiveBufferSize</code> (QuickFIX)</td>
+<td>OS default</td>
+<td><code>SO_SNDBUF</code> / <code>SO_RCVBUF</code></td>
+</tr>
+<tr class="odd">
+<td><code>TFX.TcpQuickAck</code></td>
+<td>Y (Linux)</td>
+<td><code>TCP_QUICKACK</code> re-armed after each read</td>
+</tr>
+<tr class="even">
+<td><code>TFX.BusyPollMicros</code></td>
+<td>0</td>
+<td><code>SO_BUSY_POLL</code> budget</td>
+</tr>
+<tr class="odd">
+<td><code>TFX.IpTos</code></td>
+<td>unset</td>
+<td>DSCP marking</td>
+</tr>
+<tr class="even">
+<td><code>TFX.TcpKeepAlive</code></td>
+<td>N</td>
+<td>OS keep-alive (FIX heartbeats already cover liveness)</td>
+</tr>
+<tr class="odd">
+<td><code>SocketConnectHost[&lt;n&gt;]</code>,
+<code>SocketConnectPort[&lt;n&gt;]</code> (QuickFIX)</td>
+<td>—</td>
+<td>Failover list for initiators</td>
+</tr>
+<tr class="even">
+<td><code>SocketConnectSourceHost</code>,
+<code>SocketConnectSourcePort</code> (QuickFIX)</td>
+<td>—</td>
+<td>Bind the local address (multi-homed hosts)</td>
+</tr>
+<tr class="odd">
+<td><code>SocketAcceptHost</code>, <code>SocketAcceptPort</code>
+(QuickFIX)</td>
+<td>—</td>
+<td>Acceptor listener</td>
+</tr>
+</tbody>
+</table>
 <h2 id="connection-management">Connection management</h2>
-<p><em>TBD.</em></p>
-<h2 id="back-pressure">Back-pressure</h2>
-<p><em>TBD.</em></p>
+<h3 id="initiators">Initiators</h3>
+<ol type="1">
+<li>When a session is in schedule and disconnected, the shard asks the
+<strong>service thread</strong> to resolve and connect. DNS and connect
+can block or take milliseconds, so they never run on a shard.</li>
+<li>The service thread performs a non-blocking connect (and the TLS
+handshake, if configured), then hands the connected socket to the owning
+shard through a control ring.</li>
+<li>On failure, the next address in the failover list is tried. After a
+full cycle, the reconnect timer is armed
+(<code>ReconnectInterval</code>, optional exponential back-off with
+jitter: <code>TFX.ReconnectBackoffMax</code>).</li>
+</ol>
+<h3 id="acceptors">Acceptors</h3>
+<ol type="1">
+<li>The listener runs on the service thread. On accept, it reads from
+the new socket until the first complete message (Logon) has arrived,
+with a <code>LogonTimeout</code> and a size cap.</li>
+<li>It identifies the session from the Logon's CompIDs (or dynamic
+session templates, FR-SES-11) and checks the source IP allowlist (<a
+href="12-security.html">Security</a>).</li>
+<li>It hands the socket <strong>and the bytes already read</strong> to
+the owning shard. The shard's session processes the Logon as if it had
+read it.</li>
+<li>Unknown sessions are rejected by closing the socket, without a FIX
+reply, as the specification recommends for unidentified
+counterparties.</li>
+</ol>
+<h2 id="write-path-and-back-pressure">Write path and back-pressure</h2>
+<ul>
+<li>Messages are encoded into the connection's <strong>send
+ring</strong>, journaled, then written with <code>send()</code> (or
+<code>writev()</code> when two non-adjacent segments must be sent, for
+example after a ring wrap without mirroring).</li>
+<li><strong>Write coalescing</strong> (<code>TFX.WriteCoalescing</code>,
+default <code>loop</code>): messages encoded during one loop iteration
+for the same connection go out in one <code>send()</code>. This saves
+syscalls under bursts. Setting <code>immediate</code> sends each message
+on its own for the lowest single-message latency.</li>
+<li><strong>Partial writes</strong> leave the tail in the send ring and
+arm writability. The session keeps encoding new messages behind it, up
+to the ring's high watermark.</li>
+<li><strong>High watermark reached</strong> → <code>send()</code>
+returns <code>Error::Backpressure</code> to the application, which may
+retry or drop. Resends pause until the ring drains below the low
+watermark.</li>
+<li><strong>Slow consumer detection.</strong> If the ring stays above
+the high watermark for longer than
+<code>TFX.SlowConsumerTimeoutMs</code>, the session is flagged (metric
+and event). By policy it either keeps going or disconnects
+(<code>TFX.SlowConsumerPolicy=flag|disconnect</code>).</li>
+</ul>
+<h2 id="kernel-bypass-considerations">Kernel-bypass considerations</h2>
+<ul>
+<li>The mirrored receive and send rings are compatible with Onload.
+TCPDirect provides its own zero-copy receive buffers. With TCPDirect the
+framer reads directly from the stack's buffers when a message is
+contiguous, and copies into the ring only when a message spans
+buffers.</li>
+<li>Timestamps for latency measurement can use NIC hardware timestamps
+(<code>SO_TIMESTAMPING</code>) where available. This lets benchmarks
+report true wire-to-wire latency, not just application-to-socket.</li>
+</ul>
 </article>
 
     <footer class="pager"><a class="prev" href="10-binary-stack-sbe-sofh-fixp.html">← Binary Stack: SBE, SOFH and FIXP</a><a class="next" href="12-security.html">Security →</a></footer>

@@ -32,9 +32,9 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 07 | [Tagvalue Codec](07-tagvalue-codec.md) | draft v1 |
 | 08 | [Session Layer](08-session-layer.md) | draft v1 |
 | 09 | [Persistence and Recovery](09-persistence-and-recovery.md) | draft v1 |
-| 10 | [Binary Stack: SBE, SOFH and FIXP](10-binary-stack-sbe-sofh-fixp.md) | skeleton |
-| 11 | [Transport and I/O](11-transport-and-io.md) | skeleton |
-| 12 | [Security](12-security.md) | skeleton |
+| 10 | [Binary Stack: SBE, SOFH and FIXP](10-binary-stack-sbe-sofh-fixp.md) | draft v1 |
+| 11 | [Transport and I/O](11-transport-and-io.md) | draft v1 |
+| 12 | [Security](12-security.md) | draft v1 |
 | 13 | [Configuration](13-configuration.md) | skeleton |
 | 14 | [Application API](14-application-api.md) | skeleton |
 | 15 | [Observability and Metrics](15-observability-and-metrics.md) | skeleton |

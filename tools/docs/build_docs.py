@@ -59,7 +59,10 @@ class Page:
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, check=True, text=True, capture_output=True, **kw)
+    r = subprocess.run(cmd, text=True, capture_output=True, **kw)
+    if r.returncode != 0:
+        sys.exit(f"command failed: {cmd[0]}\n{r.stderr[-2000:]}")
+    return r
 
 
 def read_toc() -> list[Page]:

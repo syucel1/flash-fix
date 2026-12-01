@@ -63,33 +63,246 @@
 <li><a href="#security" id="toc-security">Security</a>
 <ul>
 <li><a href="#threat-model" id="toc-threat-model">Threat model</a></li>
-<li><a href="#fixs--tls" id="toc-fixs--tls">FIXS / TLS</a></li>
-<li><a href="#authentication"
-id="toc-authentication">Authentication</a></li>
-<li><a href="#input-hardening" id="toc-input-hardening">Input
-hardening</a></li>
-<li><a href="#secrets-handling" id="toc-secrets-handling">Secrets
-handling</a></li>
+<li><a href="#fixs--tls-fr-trn-03" id="toc-fixs--tls-fr-trn-03">FIXS /
+TLS (FR-TRN-03)</a>
+<ul>
+<li><a href="#keeping-tls-off-the-critical-path"
+id="toc-keeping-tls-off-the-critical-path">Keeping TLS off the critical
+path</a></li>
+</ul></li>
+<li><a href="#authentication-fr-ses-10"
+id="toc-authentication-fr-ses-10">Authentication (FR-SES-10)</a></li>
+<li><a href="#input-hardening-nfr-sec-01-nfr-rel-02"
+id="toc-input-hardening-nfr-sec-01-nfr-rel-02">Input hardening
+(NFR-SEC-01, NFR-REL-02)</a></li>
+<li><a href="#secrets-handling-nfr-sec-02"
+id="toc-secrets-handling-nfr-sec-02">Secrets handling
+(NFR-SEC-02)</a></li>
+<li><a href="#operational-security"
+id="toc-operational-security">Operational security</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="security">Security</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 6)<br />
+<strong>Satisfies:</strong> FR-TRN-03, FR-SES-10, NFR-SEC-01..03,
+NFR-REL-02</p>
 </blockquote>
-<p>TLS (FIXS), authentication and hardening.</p>
 <h2 id="threat-model">Threat model</h2>
-<p><em>TBD.</em></p>
-<h2 id="fixs--tls">FIXS / TLS</h2>
-<p><em>TBD.</em></p>
-<h2 id="authentication">Authentication</h2>
-<p><em>TBD.</em></p>
-<h2 id="input-hardening">Input hardening</h2>
-<p><em>TBD.</em></p>
-<h2 id="secrets-handling">Secrets handling</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Threat</th>
+<th>Example</th>
+<th>Mitigations</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Malicious or buggy counterparty</td>
+<td>Oversized BodyLength, deeply nested groups, malformed numbers, SOH
+in values, endless resend requests</td>
+<td>Hard limits enforced before processing; fuzzed decoders; rate limits
+on admin messages; session-level rejects per spec</td>
+</tr>
+<tr class="even">
+<td>Network attacker (eavesdrop or tamper)</td>
+<td>Credentials or orders captured on shared networks</td>
+<td>FIXS (TLS 1.2+/1.3), mutual TLS, certificate pinning per
+session</td>
+</tr>
+<tr class="odd">
+<td>Impersonation</td>
+<td>Logon with another firm's CompIDs</td>
+<td>Source-IP allowlists, client certificates mapped to CompIDs, Logon
+credential hook</td>
+</tr>
+<tr class="even">
+<td>Local disclosure</td>
+<td>Passwords in logs, configs or core dumps</td>
+<td>Masked logging, secret references in config, journal files with
+restrictive permissions</td>
+</tr>
+<tr class="odd">
+<td>Resource exhaustion</td>
+<td>Connection floods to acceptors</td>
+<td>Accept-rate limits, unauthenticated-connection cap, LogonTimeout,
+per-IP limits</td>
+</tr>
+<tr class="even">
+<td>Supply chain</td>
+<td>Compromised dependency</td>
+<td>Minimal pinned dependencies with hashes (ADR-0006), SBOM,
+reproducible builds</td>
+</tr>
+</tbody>
+</table>
+<h2 id="fixs--tls-fr-trn-03">FIXS / TLS (FR-TRN-03)</h2>
+<p>TuringFix implements the FIX-over-TLS (FIXS) recommendations with
+<strong>OpenSSL 3</strong>:</p>
+<ul>
+<li><strong>Protocols:</strong> TLS 1.3 preferred, TLS 1.2 minimum. SSL
+and TLS ≤ 1.1 are disabled.</li>
+<li><strong>Ciphers:</strong> AEAD suites only (AES-GCM,
+ChaCha20-Poly1305), with ECDHE key exchange for TLS 1.2. Configurable
+via <code>TFX.TlsCipherSuites</code> /
+<code>TFX.TlsCiphers12</code>.</li>
+<li><strong>Authentication:</strong> server certificate verification
+against the configured CA bundle and hostname (initiator); optional
+client certificates (mutual TLS) with
+<code>TFX.TlsRequireClientCert=Y</code> on acceptors.</li>
+<li><strong>Identity binding:</strong>
+<code>TFX.TlsAllowedSubjects</code> maps certificate subject / SAN to
+the session's CompIDs, so a valid certificate for firm A cannot log on
+as firm B.</li>
+<li><strong>Settings compatibility:</strong> QuickFIX's SSL keys
+(<code>SocketUseSSL</code>, <code>SocketCertificateFile</code>,
+<code>SocketPrivateKeyFile</code>, <code>SocketCAFile</code>, …) are
+accepted and mapped.</li>
+</ul>
+<h3 id="keeping-tls-off-the-critical-path">Keeping TLS off the critical
+path</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Phase</th>
+<th>Where</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Handshake</td>
+<td>Service thread, before hand-over to the shard</td>
+<td>Expensive (asymmetric crypto); never on a shard</td>
+</tr>
+<tr class="even">
+<td>Record encryption/decryption, mode 1 (<strong>default on Linux ≥
+5.x</strong>)</td>
+<td><strong>Kernel TLS (kTLS)</strong>: after the handshake, keys are
+installed with <code>setsockopt(SOL_TLS, TLS_TX/TLS_RX)</code></td>
+<td>The shard keeps using plain <code>send</code>/<code>recv</code>; the
+kernel (or a NIC with TLS offload) does the AES-GCM. No user-space TLS
+state on the hot path</td>
+</tr>
+<tr class="odd">
+<td>Record encryption/decryption, mode 2 (fallback)</td>
+<td>OpenSSL with memory BIOs on the shard</td>
+<td>About 0.3–1 µs per small record with AES-NI; data still flows
+through the same rings</td>
+</tr>
+<tr class="even">
+<td>Renegotiation / key update</td>
+<td>Handled by OpenSSL or the kernel</td>
+<td>TLS 1.2 renegotiation disabled</td>
+</tr>
+</tbody>
+</table>
+<h2 id="authentication-fr-ses-10">Authentication (FR-SES-10)</h2>
+<ul>
+<li>Logon fields Username(553), Password(554), NewPassword(925),
+EncryptedPasswordMethod(1400), EncryptedPassword(1402) and
+EncryptedNewPassword(1404) are exposed to the application's
+<code>fromAdmin</code> (acceptor) and <code>toAdmin</code> (initiator)
+callbacks. The application validates or populates them.</li>
+<li>Built-in helpers: a constant-time compare, and a pluggable
+<code>Authenticator</code> interface for acceptors (for example a
+hashed-password file or an LDAP adapter post-1.0).</li>
+<li><strong>Source-IP allowlists</strong> per acceptor session:
+<code>TFX.AllowedRemoteAddresses=10.1.2.0/24,10.9.9.9</code>.</li>
+<li>FIXP: Credentials in Negotiate/Establish go through the same
+interface. Venue profiles can add signing (for example HMAC over
+selected fields).</li>
+</ul>
+<h2 id="input-hardening-nfr-sec-01-nfr-rel-02">Input hardening
+(NFR-SEC-01, NFR-REL-02)</h2>
+<p>Limits are checked <strong>before</strong> the corresponding work is
+done:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Limit</th>
+<th>Default</th>
+<th>Enforced in</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>MaxMessageSize</code></td>
+<td>64 KiB</td>
+<td>Framer (as soon as BodyLength / SOFH length is read)</td>
+</tr>
+<tr class="even">
+<td><code>TFX.MaxFieldsPerMessage</code></td>
+<td>2,048</td>
+<td>Tokenizer</td>
+</tr>
+<tr class="odd">
+<td><code>TFX.MaxGroupDepth</code></td>
+<td>8</td>
+<td>Structurer</td>
+</tr>
+<tr class="even">
+<td><code>TFX.MaxNumInGroup</code></td>
+<td>10,000</td>
+<td>Structurer (also bounded by the message size)</td>
+</tr>
+<tr class="odd">
+<td><code>TFX.MaxTagNumber</code></td>
+<td>99,999,999</td>
+<td>Tokenizer</td>
+</tr>
+<tr class="even">
+<td><code>TFX.MaxResendRange</code></td>
+<td>unlimited</td>
+<td>Session (cap abusive ResendRequests)</td>
+</tr>
+<tr class="odd">
+<td><code>TFX.AdminRateLimit</code></td>
+<td>100 msg/s</td>
+<td>Session (TestRequest / ResendRequest floods)</td>
+</tr>
+<tr class="even">
+<td><code>TFX.MaxUnauthenticatedConnections</code></td>
+<td>64</td>
+<td>Acceptor listener</td>
+</tr>
+</tbody>
+</table>
+<p>All decoders (tagvalue framer and tokenizer, structurer, validator,
+SOFH, SBE flyweights, FIXP state machine, settings parser, dictionary
+loaders) have libFuzzer targets running in CI and nightly (<a
+href="16-testing-and-compliance.html#property-and-fuzz-tests">Testing and
+Compliance</a>).</p>
+<h2 id="secrets-handling-nfr-sec-02">Secrets handling (NFR-SEC-02)</h2>
+<ul>
+<li><strong>Never logged.</strong> Tags 554, 925, 1402 and 1404, plus
+RawData(96) when inside a Logon, are masked (<code>554=****</code>) in
+every log output: text, binary journal decode, pretty printer and admin
+views. Masking happens at the formatter, so the binary journal keeps
+exact bytes for resend correctness. Journals are therefore protected by
+file permissions (<code>0600</code>) and optional at-rest encryption via
+the filesystem.</li>
+<li><strong>Config references instead of literals:</strong>
+<code>Password=${env:ACME_FIX_PW}</code> or
+<code>${file:/run/secrets/acme_pw}</code>. Literal passwords in config
+files trigger a start-up warning.</li>
+<li>Key material for TLS is loaded once and held only by OpenSSL or the
+kernel. TuringFix never copies private keys into its own buffers.</li>
+</ul>
+<h2 id="operational-security">Operational security</h2>
+<ul>
+<li>Admin interface bound to localhost (or a Unix socket) by default,
+with optional token auth. It is never exposed on the trading network (<a
+href="15-observability-and-metrics.html#admin-interface">Observability and
+Metrics</a>).</li>
+<li>Releases are signed and ship with an SPDX SBOM. CI runs dependency
+vulnerability scanning.</li>
+<li>A <code>SECURITY.md</code> defines the vulnerability disclosure
+process before the first public release.</li>
+</ul>
 </article>
 
     <footer class="pager"><a class="prev" href="11-transport-and-io.html">← Transport and I/O</a><a class="next" href="13-configuration.html">Configuration →</a></footer>

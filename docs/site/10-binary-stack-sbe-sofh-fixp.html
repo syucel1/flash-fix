@@ -67,11 +67,26 @@ FIXP</a>
 <li><a href="#why-a-binary-stack" id="toc-why-a-binary-stack">Why a
 binary stack</a></li>
 <li><a href="#sofh-framing" id="toc-sofh-framing">SOFH framing</a></li>
-<li><a href="#sbe-codec" id="toc-sbe-codec">SBE codec</a></li>
-<li><a href="#fixp-session" id="toc-fixp-session">FIXP session</a></li>
-<li><a href="#mapping-between-tagvalue-and-sbe"
-id="toc-mapping-between-tagvalue-and-sbe">Mapping between tagvalue and
-SBE</a></li>
+<li><a href="#sbe-codec" id="toc-sbe-codec">SBE codec</a>
+<ul>
+<li><a href="#model" id="toc-model">Model</a></li>
+<li><a href="#implementation"
+id="toc-implementation">Implementation</a></li>
+<li><a href="#mapping-fix-semantics-to-sbe-fr-dic-06"
+id="toc-mapping-fix-semantics-to-sbe-fr-dic-06">Mapping FIX semantics to
+SBE (FR-DIC-06)</a></li>
+<li><a href="#one-application-two-wire-stacks-fr-bin-05"
+id="toc-one-application-two-wire-stacks-fr-bin-05">One application, two
+wire stacks (FR-BIN-05)</a></li>
+</ul></li>
+<li><a href="#fixp-session" id="toc-fixp-session">FIXP session</a>
+<ul>
+<li><a href="#flow-types" id="toc-flow-types">Flow types</a></li>
+<li><a href="#session-messages-and-lifecycle"
+id="toc-session-messages-and-lifecycle">Session messages and
+lifecycle</a></li>
+<li><a href="#persistence" id="toc-persistence">Persistence</a></li>
+</ul></li>
 <li><a href="#venue-profiles" id="toc-venue-profiles">Venue
 profiles</a></li>
 </ul></li>
@@ -81,23 +96,410 @@ profiles</a></li>
 <h1 id="binary-stack-sbe-sofh-and-fixp">Binary Stack: SBE, SOFH and
 FIXP</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 6)<br />
+<strong>Satisfies:</strong> FR-BIN-01..06, FR-DIC-06, G4, ADR-0003</p>
 </blockquote>
-<p>The standards-based route to smaller and faster messages.</p>
 <h2 id="why-a-binary-stack">Why a binary stack</h2>
-<p><em>TBD.</em></p>
+<p>Tagvalue is fixed by ISO 3531-1. It is human-readable, but every
+field repeats its tag in ASCII, every number is text, and every field
+must be scanned to find the next. The FIX Trading Community's High
+Performance Working Group standardised three layers that keep FIX
+semantics but remove that overhead:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Standard</th>
+<th>Replaces</th>
+<th>Gain</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Encoding</td>
+<td><strong>SBE</strong> (Simple Binary Encoding; also an ISO/IEC
+standard since 2025)</td>
+<td>tagvalue</td>
+<td>Fixed offsets; native binary integers and decimals; no tags on the
+wire for fixed fields; decode is pointer arithmetic</td>
+</tr>
+<tr class="even">
+<td>Framing</td>
+<td><strong>SOFH</strong> (Simple Open Framing Header)</td>
+<td>8/9/10 framing</td>
+<td>6-byte header with length and encoding type; no checksum scan</td>
+</tr>
+<tr class="odd">
+<td>Session</td>
+<td><strong>FIXP</strong> (FIX Performance Session Layer)</td>
+<td>FIX session (FIXT)</td>
+<td>Lightweight; delivery guarantees chosen per flow; implicit sequence
+numbers</td>
+</tr>
+</tbody>
+</table>
+<p>This is how TuringFix makes messages <strong>smaller and faster while
+remaining fully standards-compliant</strong> (G4).</p>
+<p><strong>Illustrative size comparison</strong> (to be measured
+precisely in M7; layouts from the generated FIX 4.4 SBE schema):</p>
+<table>
+<thead>
+<tr class="header">
+<th>Message</th>
+<th>Tagvalue (typical)</th>
+<th>SBE (fixed block + framing)</th>
+<th>Approx. ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NewOrderSingle (ClOrdID, Account, Symbol, Side, TransactTime,
+OrderQty, OrdType, Price, TimeInForce)</td>
+<td>~170–200 B</td>
+<td>~80–90 B</td>
+<td>~2×</td>
+</tr>
+<tr class="even">
+<td>ExecutionReport (fill)</td>
+<td>~250–320 B</td>
+<td>~110–140 B</td>
+<td>~2–2.5×</td>
+</tr>
+<tr class="odd">
+<td>Heartbeat</td>
+<td>~60–70 B (full FIX header)</td>
+<td>10–14 B (FIXP Sequence)</td>
+<td>~5×</td>
+</tr>
+</tbody>
+</table>
+<p>Most of the saving on application messages comes from dropping tags,
+delimiters and ASCII numbers. On session messages it comes from FIXP's
+minimal headers (no CompIDs or SendingTime per message).</p>
 <h2 id="sofh-framing">SOFH framing</h2>
-<p><em>TBD.</em></p>
+<pre><code> 0               1               2               3
+ 0 1 2 3 4 5 6 7 0 1 2 3 4 5 6 7 0 1 2 3 4 5 6 7 0 1 2 3 4 5 6 7
++---------------------------------------------------------------+
+|              Message_Length (uint32, big-endian)              |  includes these 6 bytes
++-------------------------------+-------------------------------+
+|  Encoding_Type (uint16, BE)   |  message payload …            |
++-------------------------------+-------------------------------+</code></pre>
+<ul>
+<li>Encoding types recognised: SBE little-endian <code>0xEB50</code>,
+SBE big-endian <code>0x5BE0</code>, plus the other codes registered in
+the SOFH specification (tagvalue, FIXML, JSON, GPB, ASN.1). Unknown
+types are <strong>skipped</strong> using the length, as the standard
+requires. This lets one stream mix encodings (FR-BIN-01).</li>
+<li>The SOFH framer is about 10 lines of hot code: read 6 bytes,
+bounds-check against <code>MaxMessageSize</code>, emit a span.</li>
+<li>Some venues use non-standard framing headers (for example
+little-endian lengths, or a length that excludes the header). Venue
+profiles parameterise the framer (byte order, inclusive/exclusive
+length, header size) instead of forking it.</li>
+</ul>
 <h2 id="sbe-codec">SBE codec</h2>
-<p><em>TBD.</em></p>
+<h3 id="model">Model</h3>
+<p>An SBE message is a <strong>message header</strong>, a
+<strong>fixed-size root block</strong>, then zero or more
+<strong>repeating groups</strong> (each with its own fixed-size entry
+blocks, possibly nested), then <strong>variable-length data</strong>
+fields.</p>
+<pre><code>+---------------- message header (8 B) ----------------+
+| blockLength u16 | templateId u16 | schemaId u16 | version u16 |
++-------------------------------------------------------+
+| root block (blockLength bytes, fields at fixed offsets)|
++-------------------------------------------------------+
+| group: blockLength u16 | numInGroup u16 | entries …    |   (repeat per group)
++-------------------------------------------------------+
+| varData: length u16/u32 | bytes …                      |   (repeat per var field)
++-------------------------------------------------------+</code></pre>
+<h3 id="implementation">Implementation</h3>
+<ul>
+<li><strong>Generated flyweights.</strong> <code>tfxgen</code> emits,
+per message, a decoder and encoder class that wraps a
+<code>std::span&lt;std::byte&gt;</code>. Field accessors are inline
+loads and stores at constant offsets with explicit endianness. They
+compile to single <code>mov</code> instructions on little-endian
+hosts.</li>
+<li><strong>Schema evolution</strong> (SBE extension rules): decoders
+always advance by the <em>received</em> <code>blockLength</code> (not
+the compiled one), so newer senders with appended fields are readable.
+Fields added in later versions are presented as absent (null) when
+<code>version</code> is older. Groups and var-data added in SBE 2.0 at
+the end of a message or group are handled the same way (FR-BIN-02).</li>
+<li><strong>Null values</strong> use the SBE sentinels (for example
+<code>INT64_MIN</code> for optional int64 and <code>0</code> for an
+optional char), surfaced as <code>std::optional</code> in the generated
+API, mirroring the tagvalue views.</li>
+<li><strong>Bounds safety.</strong> Decoders validate
+<code>blockLength</code>, <code>numInGroup × entry blockLength</code>
+and var-data lengths against the frame size <strong>before</strong>
+exposing accessors. This is one check per group, not per field, and
+every decoder is fuzzed (NFR-REL-02).</li>
+<li><strong>Runtime schema mode.</strong> A schema loaded at runtime
+(from XML) drives a generic interpreter. It is used by tools and for
+logging unknown venues, not on the hot path.</li>
+</ul>
+<h3 id="mapping-fix-semantics-to-sbe-fr-dic-06">Mapping FIX semantics to
+SBE (FR-DIC-06)</h3>
+<p>For dictionaries that originate as tagvalue (FIX 4.4, FIX 5.0 SP2,
+dialects), <code>tfxgen</code> derives an SBE schema:</p>
+<table>
+<thead>
+<tr class="header">
+<th>FIX type</th>
+<th>SBE encoding</th>
+<th>Default layout rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>int, SeqNum, Length, NumInGroup</td>
+<td><code>int32</code> / <code>uint32</code></td>
+<td><code>uint32</code> for counts and sequence numbers</td>
+</tr>
+<tr class="even">
+<td>Price, Qty, Amt (Decimal)</td>
+<td><code>decimal64</code> composite (int64 mantissa + int8 exponent) or
+<code>decimal</code> with a constant exponent</td>
+<td>Constant exponent per field where the layout overlay sets one
+(faster, smaller)</td>
+</tr>
+<tr class="odd">
+<td>char / enum (single char)</td>
+<td><code>char</code> with <code>validValue</code>s</td>
+<td>Enum generated from the code set</td>
+</tr>
+<tr class="even">
+<td>String with a known max length (ClOrdID, Symbol)</td>
+<td>fixed <code>char[N]</code></td>
+<td>N from Orchestra length, or the overlay, default 20</td>
+</tr>
+<tr class="odd">
+<td>Unbounded String, Text</td>
+<td>varData (<code>varStringEncoding</code>)</td>
+<td>Placed after groups</td>
+</tr>
+<tr class="even">
+<td>UTCTimestamp</td>
+<td><code>uint64</code> nanoseconds since epoch (<code>time</code>
+composite, <code>unit=nanosecond</code>)</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Boolean</td>
+<td><code>uint8</code> enum (0/1)</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>MultipleCharValue</td>
+<td><code>set</code> (bitset) when the code set has ≤ 64 values</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>data</td>
+<td>varData</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Repeating group</td>
+<td>SBE group, entry fields ordered as the dictionary</td>
+<td><code>groupSizeEncoding</code> (u16/u16)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>SBE <code>id</code> = FIX tag number</strong> and
+<strong><code>semanticType</code> = FIX datatype</strong>, so tools can
+always translate SBE back to tagvalue for logs and debugging.</li>
+<li>Layout overrides (field order, fixed lengths, constant exponents,
+presence) live in <code>*.sbe-layout.yaml</code> next to the dictionary.
+Venue schemas (CME iLink 3, B3 BOE) are consumed as published and need
+no derivation.</li>
+</ul>
+<h3 id="one-application-two-wire-stacks-fr-bin-05">One application, two
+wire stacks (FR-BIN-05)</h3>
+<p>Generated code provides a <strong>wire-agnostic facade</strong> per
+message (<code>fix44::NewOrderSingle</code>) that both
+<code>tv::NewOrderSingleView</code> and
+<code>sbe::NewOrderSingleDecoder</code> satisfy (a C++20 concept).
+Application handlers are templates over the concept, or use the facade's
+type-erased variant, which costs one indirect call. Switching a session
+from <code>Protocol=FIX</code> to <code>Protocol=FIXP-SBE</code> is a
+configuration change.</p>
 <h2 id="fixp-session">FIXP session</h2>
-<p><em>TBD.</em></p>
-<h2 id="mapping-between-tagvalue-and-sbe">Mapping between tagvalue and
-SBE</h2>
-<p><em>TBD.</em></p>
+<p>FIXP (version 1.1) is implemented in <code>tfx_fixp</code> as a
+sans-I/O state machine, exactly like the <a
+href="08-session-layer.html#design-principle-a-sans-io-state-machine">FIX
+session layer</a>.</p>
+<h3 id="flow-types">Flow types</h3>
+<p>Each direction (flow) of a FIXP session declares one type:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Flow type</th>
+<th>Guarantee</th>
+<th>Sequence numbers</th>
+<th>Recovery</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Recoverable</strong></td>
+<td>Exactly once</td>
+<td>Yes</td>
+<td>RetransmitRequest / Retransmission</td>
+<td>Execution reports from a venue</td>
+</tr>
+<tr class="even">
+<td><strong>Idempotent</strong></td>
+<td>At most once</td>
+<td>Yes</td>
+<td>Gaps reported with NotApplied; the sender decides whether to
+resend</td>
+<td>Order entry towards a venue</td>
+</tr>
+<tr class="odd">
+<td><strong>Unsequenced</strong></td>
+<td>None at session level</td>
+<td>No</td>
+<td>Application's responsibility</td>
+<td>Market data, quotes</td>
+</tr>
+<tr class="even">
+<td><strong>None</strong></td>
+<td>No application messages in this direction</td>
+<td>—</td>
+<td>—</td>
+<td>One-way flows</td>
+</tr>
+</tbody>
+</table>
+<h3 id="session-messages-and-lifecycle">Session messages and
+lifecycle</h3>
+<figure class="diagram"><img src="diagrams/mmd-c3f92ca4a6f9fb21.svg" alt="diagram"></figure>
+
+<table>
+<thead>
+<tr class="header">
+<th>Message</th>
+<th>Direction</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Negotiate / NegotiationResponse / NegotiationReject</td>
+<td>C→S / S→C</td>
+<td>Create a logical session, declare flow types</td>
+</tr>
+<tr class="even">
+<td>Establish / EstablishmentAck / EstablishmentReject</td>
+<td>C→S / S→C</td>
+<td>Bind the session to this transport connection; agree keep-alive;
+announce NextSeqNo</td>
+</tr>
+<tr class="odd">
+<td>Sequence</td>
+<td>both</td>
+<td>Starts implicit sequencing; doubles as heartbeat</td>
+</tr>
+<tr class="even">
+<td>UnsequencedHeartbeat</td>
+<td>both</td>
+<td>Keep-alive for unsequenced flows</td>
+</tr>
+<tr class="odd">
+<td>RetransmitRequest / Retransmission / RetransmitReject</td>
+<td>both</td>
+<td>Recoverable-flow gap recovery</td>
+</tr>
+<tr class="even">
+<td>NotApplied</td>
+<td>S→C</td>
+<td>Idempotent-flow gap notification</td>
+</tr>
+<tr class="odd">
+<td>Context</td>
+<td>both</td>
+<td>Multiplexed sessions over one transport (optional)</td>
+</tr>
+<tr class="even">
+<td>FinishedSending / FinishedReceiving</td>
+<td>both</td>
+<td>Graceful end of a logical session</td>
+</tr>
+<tr class="odd">
+<td>Terminate</td>
+<td>both</td>
+<td>End this transport binding</td>
+</tr>
+</tbody>
+</table>
+<p>Key implementation points:</p>
+<ul>
+<li><strong>Implicit sequence numbers.</strong> After a
+<code>Sequence(NextSeqNo=n)</code>, each following application message
+is number n, n+1, … with no per-message sequence field. The receiver
+increments on each application message. The journal still stores
+explicit sequence numbers, so retransmissions are identical to the
+original sends.</li>
+<li><strong>Keep-alive.</strong> If nothing has been sent for
+<code>KeepaliveInterval</code>, send <code>Sequence</code> (or
+<code>UnsequencedHeartbeat</code>). If nothing has been received for the
+peer's interval × a multiplier, Terminate.</li>
+<li><strong>Timestamps</strong> in session messages are nanoseconds
+since epoch, from the cached wall clock.</li>
+<li><strong>Venue variations</strong> are handled by profiles. For
+example, some venues carry explicit sequence numbers in business
+messages instead of relying on implicit sequencing, or define additional
+session messages. Profiles adjust field mapping without changing the
+core state machine.</li>
+</ul>
+<h3 id="persistence">Persistence</h3>
+<p>FIXP flows reuse the <a
+href="09-persistence-and-recovery.html#journal-format-default-store">journal</a>
+unchanged: a recoverable outbound flow appends <code>OUT_MSG</code>
+records (SOFH+SBE bytes). The state page additionally stores the session
+UUID and the per-flow sequence numbers. An idempotent outbound flow
+journals too, so the application can inspect which orders a NotApplied
+range covers.</p>
 <h2 id="venue-profiles">Venue profiles</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Profile</th>
+<th>Stack</th>
+<th>Notes</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>fixp-generic</code></td>
+<td>SOFH + SBE + FIXP 1.1</td>
+<td>Standard behaviour; TuringFix-to-TuringFix and conformance
+tests</td>
+<td>M7</td>
+</tr>
+<tr class="even">
+<td><code>cme-ilink3</code></td>
+<td>SOFH (venue-flavoured) + SBE + FIXP variant</td>
+<td>HMAC-signed Negotiate/Establish; explicit sequence numbers in
+business messages</td>
+<td>post-1.0 (C)</td>
+</tr>
+<tr class="odd">
+<td><code>b3-boe</code></td>
+<td>SOFH + SBE + FIXP variant</td>
+<td>Binary EntryPoint</td>
+<td>post-1.0 (C)</td>
+</tr>
+</tbody>
+</table>
+<p>Profiles are data plus small hook functions (credentials signing,
+field mapping). They are never forks of the state machine.</p>
 </article>
 
     <footer class="pager"><a class="prev" href="09-persistence-and-recovery.html">← Persistence and Recovery</a><a class="next" href="11-transport-and-io.html">Transport and I/O →</a></footer>
