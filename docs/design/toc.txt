@@ -33,6 +33,12 @@
 ## Delivery
 roadmap/implementation-roadmap.md
 adr/README.md
+adr/0001-language-cpp20.md
+adr/0002-shard-per-core-threading.md
+adr/0003-one-schema-two-wire-stacks.md
+adr/0004-error-handling.md
+adr/0005-licence.md
+adr/0006-dependencies.md
 
 ## Appendix
 appendix/glossary.md

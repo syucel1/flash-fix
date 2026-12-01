@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-0001: Implement TuringFix in C++20 · TuringFix Design</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">TF</span> TuringFix <span class="muted">design</span></a>
+  <span class="crumb">Delivery / ADR-0001: Implement TuringFix in C++20</span>
+  <button class="navtoggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle navigation">☰</button>
+</header>
+<div class="layout">
+  <aside class="sidebar"><h4>Overview</h4><ul>
+<li><a href="../00-index.html">TuringFix Design</a></li>
+<li><a href="../01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="../02-requirements.html">Requirements</a></li>
+<li><a href="../03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul>
+<h4>Architecture</h4><ul>
+<li><a href="../04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="../05-core-runtime.html">Core Runtime</a></li>
+<li><a href="../18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul>
+<h4>Protocol</h4><ul>
+<li><a href="../06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="../07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="../08-session-layer.html">Session Layer</a></li>
+<li><a href="../09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="../10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul>
+<h4>Platform</h4><ul>
+<li><a href="../11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="../12-security.html">Security</a></li>
+<li><a href="../13-configuration.html">Configuration</a></li>
+<li><a href="../14-application-api.html">Application API</a></li>
+<li><a href="../15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul>
+<h4>Quality</h4><ul>
+<li><a href="../16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="../17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul>
+<h4>Delivery</h4><ul>
+<li><a href="../roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="../adr/README.html">Architecture Decision Records</a></li>
+<li class="current"><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="../adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="../adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+</ul>
+<h4>Appendix</h4><ul>
+<li><a href="../appendix/glossary.html">Glossary</a></li>
+<li><a href="../appendix/references.html">References</a></li>
+</ul></aside>
+  <main>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#adr-0001-implement-turingfix-in-c20"
+id="toc-adr-0001-implement-turingfix-in-c20">ADR-0001: Implement
+TuringFix in C++20</a>
+<ul>
+<li><a href="#context" id="toc-context">Context</a></li>
+<li><a href="#options-considered" id="toc-options-considered">Options
+considered</a></li>
+<li><a href="#decision" id="toc-decision">Decision</a></li>
+<li><a href="#consequences" id="toc-consequences">Consequences</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="adr-0001-implement-turingfix-in-c20">ADR-0001: Implement
+TuringFix in C++20</h1>
+<ul>
+<li><strong>Status:</strong> Accepted</li>
+<li><strong>Date:</strong> 2026-12-01</li>
+<li><strong>Drivers:</strong> NFR-LAT-01..02, NFR-DET-01..02,
+NFR-POR-01..03, G1, G7</li>
+</ul>
+<h2 id="context">Context</h2>
+<p>TuringFix must reach sub-microsecond, allocation-free hot paths and
+still be a complete, QuickFIX-class product that trading firms can
+adopt. The language choice fixes the latency ceiling, the contributor
+pool, the integration story with existing trading stacks, and how
+quickly a ~40K-line codebase can be built.</p>
+<h2 id="options-considered">Options considered</h2>
+<ol type="1">
+<li><strong>C++20.</strong>
+<ul>
+<li><em>Pros:</em> industry standard for low-latency trading; full
+control over memory layout, SIMD and kernel-bypass APIs (TCPDirect,
+ef_vi and DPDK are C APIs); QuickFIX users are mostly C++; mature
+tooling (sanitizers, libFuzzer, perf).</li>
+<li><em>Cons:</em> memory-safety risk, mitigated by sanitizers, fuzzing,
+bounds-checked views and a strict style guide.</li>
+</ul></li>
+<li><strong>Rust.</strong>
+<ul>
+<li><em>Pros:</em> memory safety with C-like speed; good SIMD and async
+ecosystem.</li>
+<li><em>Cons:</em> smaller pool of trading developers; most venue and
+kernel-bypass SDKs are C/C++; the FFI boundary for the large installed
+base of C++ trading apps adds friction; existing Rust FIX crates are
+early-stage, so there is little to build on.</li>
+</ul></li>
+<li><strong>Java (GC-free, Artio/Chronicle style).</strong>
+<ul>
+<li><em>Pros:</em> productive; proven by Artio and Chronicle.</li>
+<li><em>Cons:</em> that niche is already well served (Artio, QuickFIX/J,
+Chronicle); JIT warm-up and safepoints complicate tail latency; does not
+differentiate.</li>
+</ul></li>
+<li><strong>C++23 baseline.</strong>
+<ul>
+<li><em>Pros:</em> <code>std::expected</code>, <code>std::mdspan</code>,
+deducing <code>this</code>.</li>
+<li><em>Cons:</em> MSVC and older GCC support is still uneven for some
+firms' toolchains in 2026.</li>
+</ul></li>
+</ol>
+<h2 id="decision">Decision</h2>
+<p>Use <strong>C++20</strong> as the language baseline, with CMake.
+C++23 features (<code>std::expected</code>, <code>std::print</code>) may
+be used behind feature-test macros with in-house fallbacks. Rust remains
+an option for tools or future bindings.</p>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Safety comes from discipline and tooling: ASan, UBSan and TSan in
+CI, continuous fuzzing of every decoder, span-based bounds-checked APIs,
+and no raw owning pointers.</li>
+<li>A C ABI (<code>tfx_c.h</code>) is planned post-1.0 to enable Python,
+Java, .NET and Rust bindings.</li>
+<li>The baseline is revisited (new ADR) when C++23 is uniformly
+available on the supported compilers.</li>
+</ul>
+</article>
+
+    <footer class="pager"><a class="prev" href="../adr/README.html">← Architecture Decision Records</a><a class="next" href="../adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading →</a></footer>
+  </main>
+</div>
+</body>
+</html>

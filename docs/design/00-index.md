@@ -26,8 +26,8 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 01 | [Vision and Goals](01-vision-and-goals.md) | draft v1 |
 | 02 | [Requirements](02-requirements.md) | draft v1 |
 | 03 | [FIX Standards Support Matrix](03-fix-standards-support.md) | draft v1 |
-| 04 | [Architecture Overview](04-architecture-overview.md) | skeleton |
-| 05 | [Core Runtime](05-core-runtime.md) | skeleton |
+| 04 | [Architecture Overview](04-architecture-overview.md) | draft v1 |
+| 05 | [Core Runtime](05-core-runtime.md) | draft v1 |
 | 06 | [Dictionaries and Code Generation](06-dictionary-and-codegen.md) | skeleton |
 | 07 | [Tagvalue Codec](07-tagvalue-codec.md) | skeleton |
 | 08 | [Session Layer](08-session-layer.md) | skeleton |
@@ -40,9 +40,9 @@ This is the design documentation for TuringFix. It is written **before** any cod
 | 15 | [Observability and Metrics](15-observability-and-metrics.md) | skeleton |
 | 16 | [Testing and Compliance](16-testing-and-compliance.md) | skeleton |
 | 17 | [Performance Engineering and Benchmarks](17-performance-engineering.md) | skeleton |
-| 18 | [Build, Packaging and Repository Layout](18-build-and-repository-layout.md) | skeleton |
+| 18 | [Build, Packaging and Repository Layout](18-build-and-repository-layout.md) | draft v1 |
 | — | [Implementation Roadmap](roadmap/implementation-roadmap.md) | skeleton |
-| — | [Architecture Decision Records](adr/README.md) | process defined |
+| — | [Architecture Decision Records](adr/README.md) | 6 ADRs |
 | — | [Glossary](appendix/glossary.md) · [References](appendix/references.md) | draft v1 · skeleton |
 
 ## Design commit plan

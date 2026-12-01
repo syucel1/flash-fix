@@ -45,6 +45,12 @@
 <h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
 </ul>
 <h4>Appendix</h4><ul>
 <li><a href="appendix/glossary.html">Glossary</a></li>
@@ -56,38 +62,328 @@
 <ul>
 <li><a href="#core-runtime" id="toc-core-runtime">Core Runtime</a>
 <ul>
-<li><a href="#memory-model" id="toc-memory-model">Memory model</a></li>
-<li><a href="#buffers" id="toc-buffers">Buffers</a></li>
+<li><a href="#memory-model" id="toc-memory-model">Memory model</a>
+<ul>
+<li><a href="#rules" id="toc-rules">Rules</a></li>
+<li><a href="#building-blocks" id="toc-building-blocks">Building
+blocks</a></li>
+</ul></li>
+<li><a href="#buffers" id="toc-buffers">Buffers</a>
+<ul>
+<li><a href="#receive-buffer" id="toc-receive-buffer">Receive
+buffer</a></li>
+<li><a href="#send-buffer" id="toc-send-buffer">Send buffer</a></li>
+</ul></li>
 <li><a href="#clocks-and-timestamps"
 id="toc-clocks-and-timestamps">Clocks and timestamps</a></li>
 <li><a href="#queues" id="toc-queues">Queues</a></li>
 <li><a href="#reactor-and-threading"
-id="toc-reactor-and-threading">Reactor and threading</a></li>
+id="toc-reactor-and-threading">Reactor and threading</a>
+<ul>
+<li><a href="#shard-loop" id="toc-shard-loop">Shard loop</a></li>
+<li><a href="#idle-strategies" id="toc-idle-strategies">Idle
+strategies</a></li>
+<li><a href="#timers" id="toc-timers">Timers</a></li>
+<li><a href="#cpu-placement" id="toc-cpu-placement">CPU
+placement</a></li>
+<li><a href="#session--shard-assignment"
+id="toc-session--shard-assignment">Session → shard assignment</a></li>
+</ul></li>
 <li><a href="#error-handling" id="toc-error-handling">Error
 handling</a></li>
+<li><a href="#fixed-point-decimal"
+id="toc-fixed-point-decimal">Fixed-point decimal</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="core-runtime">Core Runtime</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 3)<br />
+<strong>Satisfies:</strong> NFR-DET-01..03, NFR-LAT-01..03,
+NFR-THR-01..02, NFR-POR-03</p>
 </blockquote>
-<p>Memory, buffers, clocks, queues and the reactor that everything else
-runs on.</p>
+<p>The core runtime (<code>tfx_core</code>) and the shard loop (in
+<code>tfx_engine</code>) are the foundation every other layer stands on.
+Their job is to make the fast path the default path.</p>
 <h2 id="memory-model">Memory model</h2>
-<p><em>TBD.</em></p>
+<h3 id="rules">Rules</h3>
+<ol type="1">
+<li><strong>No heap allocation after warm-up on shard threads.</strong>
+All per-session and per-connection memory is reserved when the session
+is created, sized from configuration.</li>
+<li><strong>Allocation is visible.</strong> In debug and test builds a
+global allocation hook counts allocations per thread. Hot-path tests
+assert the count stays at zero (<code>TFX_ASSERT_NO_ALLOC</code> scope
+guard).</li>
+<li><strong>Ownership is explicit.</strong> Pools and arenas belong to a
+shard; objects never migrate across shards except through a ring, as
+bytes.</li>
+</ol>
+<h3 id="building-blocks">Building blocks</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Purpose</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Arena</code></td>
+<td>Bump allocator for start-up and per-session structures</td>
+<td>Reset only at session destruction; never on the hot path</td>
+</tr>
+<tr class="even">
+<td><code>FixedPool&lt;T&gt;</code></td>
+<td>Free-list pool of fixed-size objects (timers, pending sends)</td>
+<td>Intrusive free list, cache-line aligned slots, no locking (single
+owner)</td>
+</tr>
+<tr class="odd">
+<td><code>SlabPool</code></td>
+<td>Pool of byte slabs in a few size classes (256 B, 1 KiB, 4 KiB, 64
+KiB)</td>
+<td>For outbound encode buffers and large-message spill</td>
+</tr>
+<tr class="even">
+<td><code>InlineVector&lt;T, N&gt;</code></td>
+<td>Small vector with inline capacity and a hard maximum</td>
+<td>Used for field indices; overflow is an error, not a
+reallocation</td>
+</tr>
+<tr class="odd">
+<td><code>HugePageRegion</code></td>
+<td>Optional 2 MiB / 1 GiB page backing for rings and journals</td>
+<td>Linux <code>MAP_HUGETLB</code>, falls back to normal pages</td>
+</tr>
+</tbody>
+</table>
+<p>Pool exhaustion is never undefined behaviour (NFR-DET-03). Inbound
+exhaustion closes the connection with a logged reason; outbound
+exhaustion returns <code>Error::Backpressure</code> to the sender.</p>
 <h2 id="buffers">Buffers</h2>
-<p><em>TBD.</em></p>
+<h3 id="receive-buffer">Receive buffer</h3>
+<p>Each connection owns a <strong>receive ring</strong> sized from
+<code>TFX.RecvBufferSize</code> (default 256 KiB). It must be at least
+twice the maximum message size.</p>
+<p>On Linux the ring is a <strong>virtual-memory mirrored ring</strong>:
+the same physical pages are mapped twice, back to back. A message that
+wraps around the end of the ring is therefore always contiguous in
+virtual memory. This lets the parser and the application see one
+contiguous <code>std::span&lt;const std::byte&gt;</code> with <strong>no
+copy and no compaction</strong>. On platforms without this trick
+(Windows), the ring falls back to a linear buffer with occasional
+compaction, which is a <code>memmove</code> of only the partial tail
+message.</p>
+<figure class="diagram"><img src="diagrams/mmd-01f544d0a9310ec7.svg" alt="diagram"></figure>
+
+<p>Lifetime rule: a <code>MessageView</code> handed to the application
+is valid <strong>until the callback returns</strong>. Applications that
+need the message later call <code>view.copy_to(buffer)</code> or
+<code>view.detach(pool)</code>.</p>
+<h3 id="send-buffer">Send buffer</h3>
+<p>Outbound messages are encoded directly into the connection's
+<strong>send ring</strong> (also mirrored where possible). The same
+bytes are then:</p>
+<ol type="1">
+<li>appended to the journal with <code>memcpy</code> into an mmap region
+(no syscall), and</li>
+<li>written to the socket. If the kernel accepts only part, the
+remainder stays in the send ring and the connection is armed for
+writability.</li>
+</ol>
+<p>Encoding straight into the send ring removes the classic encode →
+copy-to-socket-buffer step.</p>
 <h2 id="clocks-and-timestamps">Clocks and timestamps</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Clock</th>
+<th>Source</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>MonoClock</code></td>
+<td><code>rdtscp</code>-calibrated TSC (x86-64, invariant TSC required),
+<code>CNTVCT_EL0</code> (aarch64), <code>QueryPerformanceCounter</code>
+(Windows), with a <code>steady_clock</code> fallback</td>
+<td>Latency measurement, timers, heartbeats</td>
+</tr>
+<tr class="even">
+<td><code>WallClock</code></td>
+<td><code>clock_gettime(CLOCK_REALTIME)</code> /
+<code>GetSystemTimePreciseAsFileTime</code></td>
+<td>SendingTime(52), TransactTime(60), schedules</td>
+</tr>
+<tr class="odd">
+<td><code>CachedClock</code></td>
+<td>Snapshot of both clocks taken once per loop iteration</td>
+<td>Default for session logic: one clock read per batch, not per
+message</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>TSC calibration</strong> runs at start-up (against
+<code>CLOCK_MONOTONIC_RAW</code> over ~100 ms) and is re-checked by the
+service thread. Drift beyond 1 ppm triggers recalibration and a warning
+metric.</li>
+<li><strong>Timestamp formatting</strong>
+(<code>YYYYMMDD-HH:MM:SS.sss[sss[sss]]</code>) is the most expensive
+per-message field. TuringFix caches the date and second prefix and
+rewrites only the sub-second digits, falling back to a full format when
+the second changes. Target cost: &lt; 10 ns per stamp.</li>
+<li>Session state machines receive time as an argument
+(<code>Timestamp now</code>) and never read clocks themselves (<a
+href="04-architecture-overview.html#dependency-rules">Architecture
+Overview</a> rule 3).</li>
+</ul>
 <h2 id="queues">Queues</h2>
-<p><em>TBD.</em></p>
+<p>All inter-thread queues are <strong>bounded</strong>,
+<strong>lock-free</strong> and <strong>cache-line padded</strong> to
+avoid false sharing.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Queue</th>
+<th>Producers → consumers</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>SpscRing&lt;T&gt;</code></td>
+<td>1 → 1</td>
+<td>Shard → service thread events (log records, metrics deltas)</td>
+</tr>
+<tr class="even">
+<td><code>MpscRing</code> (bytes)</td>
+<td>N → 1</td>
+<td>Application threads → shard send hand-off</td>
+</tr>
+<tr class="odd">
+<td><code>SpscByteRing</code></td>
+<td>1 → 1</td>
+<td>Variable-length records (log payloads) with length-prefixed
+slots</td>
+</tr>
+</tbody>
+</table>
+<p>Design notes:</p>
+<ul>
+<li>Head and tail indices sit on separate cache lines. Producers cache
+the consumer index (and vice versa) to minimise cross-core traffic, as
+in the LMAX Disruptor and Aeron designs.</li>
+<li>The MPSC ring uses a claim (fetch-add on a 64-bit position) followed
+by commit (publish a length word), so producers never block each other
+once a slot is claimed.</li>
+<li>A full queue returns <code>Error::Backpressure</code>; it never
+blocks the shard thread.</li>
+</ul>
 <h2 id="reactor-and-threading">Reactor and threading</h2>
-<p><em>TBD.</em></p>
+<h3 id="shard-loop">Shard loop</h3>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Simplified shard loop (tfx_engine/src/shard.cpp)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="op">(</span><span class="va">running_</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">const</span> <span class="kw">auto</span> now <span class="op">=</span> <span class="va">clock_</span><span class="op">.</span>snapshot<span class="op">();</span>          <span class="co">// one clock read per iteration</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> work <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    work <span class="op">+=</span> <span class="va">io_</span><span class="op">.</span>poll<span class="op">(</span>now<span class="op">,</span> <span class="va">inbound_handler_</span><span class="op">);</span>      <span class="co">// recv → frame → decode → session → app</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    work <span class="op">+=</span> <span class="va">send_ring_</span><span class="op">.</span>drain<span class="op">(</span>now<span class="op">,</span> <span class="va">send_handler_</span><span class="op">);</span> <span class="co">// cross-thread sends</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    work <span class="op">+=</span> <span class="va">timers_</span><span class="op">.</span>expire<span class="op">(</span>now<span class="op">);</span>                  <span class="co">// heartbeats, test requests, logon timeouts</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    work <span class="op">+=</span> flush_pending_writes<span class="op">(</span>now<span class="op">);</span>            <span class="co">// partial writes, coalesced sends</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">idle_</span><span class="op">.</span>idle<span class="op">(</span>work<span class="op">);</span>                             <span class="co">// busy-spin, yield, back-off or block</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="idle-strategies">Idle strategies</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Strategy</th>
+<th>Behaviour</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>BusySpin</code></td>
+<td>Never sleeps; <code>pause</code> instruction between polls</td>
+<td>Isolated cores, lowest latency</td>
+</tr>
+<tr class="even">
+<td><code>Yield</code></td>
+<td><code>sched_yield()</code> when idle</td>
+<td>Shared cores, low latency</td>
+</tr>
+<tr class="odd">
+<td><code>Backoff</code></td>
+<td>Spin → yield → park with exponential growth up to a cap</td>
+<td>Default for mixed workloads</td>
+</tr>
+<tr class="even">
+<td><code>Blocking</code></td>
+<td><code>epoll_wait</code> / <code>WaitForMultipleObjects</code> with
+timeout to the next timer</td>
+<td>Many idle sessions, development</td>
+</tr>
+</tbody>
+</table>
+<h3 id="timers">Timers</h3>
+<p>A <strong>hierarchical timing wheel</strong> (256 slots × 4 levels at
+1 ms resolution) handles heartbeat, test-request, logon and logout
+timeouts, plus reconnect timers. Timers are intrusive nodes in a
+<code>FixedPool</code>, so arming and cancelling are O(1) and
+allocation-free. Sub-millisecond precision is not needed for session
+timers.</p>
+<h3 id="cpu-placement">CPU placement</h3>
+<ul>
+<li>Shards can be pinned (<code>TFX.ShardCpuAffinity=2,3</code>) and
+should run on isolated cores (<code>isolcpus</code>,
+<code>nohz_full</code>) for best tails.</li>
+<li>Memory for a shard's sessions is allocated <strong>on the shard
+thread after pinning</strong>, so first-touch NUMA placement puts it on
+the local node.</li>
+<li>The service thread is pinned to a housekeeping core by default and
+never shares a core with a shard.</li>
+</ul>
+<h3 id="session--shard-assignment">Session → shard assignment</h3>
+<p>Sessions are assigned at start-up by configuration
+(<code>TFX.Shard=&lt;n&gt;</code>) or round-robin. Acceptor connections
+are accepted by a listener on the service thread, matched to a session
+by Logon contents, and the socket is then <strong>handed over to the
+owning shard</strong> through a control ring. After hand-over, the shard
+performs all reads and writes on the socket.</p>
 <h2 id="error-handling">Error handling</h2>
-<p><em>TBD.</em></p>
+<p>Details are in <a href="adr/0004-error-handling.html">ADR-0004</a>. In
+summary:</p>
+<ul>
+<li>Hot-path functions return
+<code>tfx::Expected&lt;T, tfx::Error&gt;</code> (a small C++20
+<code>std::expected</code>-like type, replaced by
+<code>std::expected</code> once C++23 is the baseline).
+<code>Error</code> is a 32-bit code plus an optional static context
+string, with no allocation.</li>
+<li>Exceptions are allowed only during configuration, start-up and in
+tools. The library is compiled so that an exception thrown on a shard
+thread terminates with a diagnostic rather than unwinding through the
+event loop.</li>
+<li>Protocol errors (bad checksum, missing required field, sequence too
+low) are <strong>values</strong>, not exceptions. They feed into the
+session state machine, which decides on Reject, Logout or disconnect as
+the specification requires.</li>
+<li>Invariant violations (<code>TFX_ASSERT</code>) abort in debug builds
+and log plus count in release builds, unless they are flagged as
+fatal.</li>
+</ul>
+<h2 id="fixed-point-decimal">Fixed-point decimal</h2>
+<p>Prices and quantities are <code>tfx::Decimal</code>: a 64-bit signed
+mantissa plus a base-10 exponent (−18 … +18). Parsing and formatting are
+exact and branch-light. Conversion to <code>double</code> is explicit
+and never happens inside the engine. Values that do not fit 64 bits
+(rare, e.g. some notional amounts) use <code>Decimal128</code> with the
+same interface.</p>
 </article>
 
     <footer class="pager"><a class="prev" href="04-architecture-overview.html">← Architecture Overview</a><a class="next" href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout →</a></footer>

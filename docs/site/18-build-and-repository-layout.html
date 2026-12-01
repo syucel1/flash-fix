@@ -45,6 +45,12 @@
 <h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
 </ul>
 <h4>Appendix</h4><ul>
 <li><a href="appendix/glossary.html">Glossary</a></li>
@@ -58,7 +64,11 @@
 id="toc-build-packaging-and-repository-layout">Build, Packaging and
 Repository Layout</a>
 <ul>
-<li><a href="#toolchain" id="toc-toolchain">Toolchain</a></li>
+<li><a href="#toolchain" id="toc-toolchain">Toolchain</a>
+<ul>
+<li><a href="#cmake-presets" id="toc-cmake-presets">CMake
+presets</a></li>
+</ul></li>
 <li><a href="#repository-layout" id="toc-repository-layout">Repository
 layout</a></li>
 <li><a href="#third-party-dependencies"
@@ -75,22 +85,312 @@ standards</a></li>
 <h1 id="build-packaging-and-repository-layout">Build, Packaging and
 Repository Layout</h1>
 <blockquote>
-<p><strong>Status:</strong> skeleton — outline only; content arrives in
-later design commits.</p>
+<p><strong>Status:</strong> draft v1 (design commit 3)<br />
+<strong>Satisfies:</strong> NFR-POR-01..03, NFR-MNT-01..03,
+NFR-SEC-03</p>
 </blockquote>
-<p>Toolchain, directory structure, dependencies and packaging.</p>
 <h2 id="toolchain">Toolchain</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Baseline</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Language</td>
+<td>C++20</td>
+<td><a href="adr/0001-language-cpp20.html">ADR-0001</a>. C++23 features
+used behind feature macros only</td>
+</tr>
+<tr class="even">
+<td>Compilers</td>
+<td>GCC ≥ 12, Clang ≥ 16, MSVC 19.38+</td>
+<td>GCC and Clang are the performance references</td>
+</tr>
+<tr class="odd">
+<td>Build system</td>
+<td>CMake ≥ 3.25, Ninja</td>
+<td>Presets in <code>CMakePresets.json</code></td>
+</tr>
+<tr class="even">
+<td>Package management</td>
+<td>CMake <code>FetchContent</code> with pinned commits and hashes;
+optional vcpkg manifest</td>
+<td>No network access needed at build time when
+<code>TFX_DEPS_DIR</code> points at a mirror</td>
+</tr>
+<tr class="odd">
+<td>Code generation</td>
+<td><code>tfxgen</code>, built first and run as a custom command</td>
+<td>Output under the build tree, never committed</td>
+</tr>
+<tr class="even">
+<td>Formatting and lint</td>
+<td>clang-format 18, clang-tidy 18</td>
+<td>CI fails on diff or warnings</td>
+</tr>
+<tr class="odd">
+<td>Coverage</td>
+<td>llvm-cov (Clang) / gcovr (GCC)</td>
+<td>See <a href="16-testing-and-compliance.html">Testing and
+Compliance</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cmake-presets">CMake presets</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Preset</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>dev</code></td>
+<td>Debug, assertions, allocation tracking, all tests</td>
+</tr>
+<tr class="even">
+<td><code>release</code></td>
+<td><code>-O3 -march=x86-64-v3</code>, LTO, assertions off</td>
+</tr>
+<tr class="odd">
+<td><code>native</code></td>
+<td><code>release</code> plus <code>-march=native</code> for local
+benchmarking</td>
+</tr>
+<tr class="even">
+<td><code>asan</code>, <code>ubsan</code>, <code>tsan</code></td>
+<td>Sanitizer builds for CI</td>
+</tr>
+<tr class="odd">
+<td><code>coverage</code></td>
+<td>Clang source-based coverage</td>
+</tr>
+<tr class="even">
+<td><code>fuzz</code></td>
+<td>libFuzzer targets (Clang)</td>
+</tr>
+<tr class="odd">
+<td><code>windows-msvc</code></td>
+<td>MSVC x64 functional build</td>
+</tr>
+</tbody>
+</table>
 <h2 id="repository-layout">Repository layout</h2>
-<p><em>TBD.</em></p>
+<pre><code>turing-fix/
+├── CMakeLists.txt
+├── CMakePresets.json
+├── cmake/                     # toolchain helpers, warnings, sanitizers, codegen functions
+├── include/turingfix/         # PUBLIC headers only
+│   ├── core/                  # expected.hpp, decimal.hpp, span helpers, clock.hpp
+│   ├── dict/                  # ir.hpp, dictionary.hpp
+│   ├── tagvalue/              # message_view.hpp, message_writer.hpp, validator.hpp
+│   ├── sbe/                   # sbe runtime, sofh.hpp
+│   ├── session/               # session_id.hpp, settings.hpp
+│   ├── store/                 # message_store.hpp
+│   ├── engine/                # application.hpp, engine.hpp, initiator.hpp, acceptor.hpp
+│   ├── obs/                   # metrics.hpp, log.hpp
+│   └── compat/quickfix.hpp    # migration shim
+├── src/                       # private implementation, mirrors include/
+│   ├── core/  dict/  tagvalue/  sbe/  session/  fixp/  store/  net/  obs/  engine/
+├── spec/                      # machine-readable inputs
+│   ├── quickfix/              # FIX40.xml … FIX50SP2.xml, FIXT11.xml (BSD-licensed)
+│   ├── orchestra/             # FIX Latest Orchestra repository
+│   ├── sbe/                   # generated + venue SBE schemas
+│   └── dialects/              # example custom dialect overlays
+├── tools/
+│   ├── tfxgen/                # code generator
+│   ├── tfxlog/                # journal / log decoder
+│   ├── tfxbench/              # benchmark driver
+│   ├── tfxsim/                # initiator / acceptor simulator
+│   ├── tfxadmin/              # admin CLI
+│   └── docs/                  # documentation build
+├── tests/
+│   ├── unit/                  # GoogleTest, per module
+│   ├── property/              # randomised / round-trip tests
+│   ├── fuzz/                  # libFuzzer targets + seed corpora
+│   ├── acceptance/            # QuickFIX .def scenarios + runner
+│   ├── conformance/           # ISO 3531-3 and FIXP scenario suites
+│   ├── interop/               # against QuickFIX/J and QuickFIX C++ peers
+│   └── integration/           # multi-session, crash recovery, soak
+├── bench/                     # Google Benchmark micro + e2e harness
+├── examples/                  # tradeclient, executor, ordermatch ports, dual-stack demo
+├── docs/
+│   ├── design/  site/  pdf/   # this documentation
+└── .github/workflows/         # CI pipelines</code></pre>
+<p>Rules:</p>
+<ul>
+<li><code>include/</code> contains only what users may include. Every
+public header compiles on its own (CI generates one translation unit per
+header).</li>
+<li>Tests mirror the source tree; each test file names the requirement
+IDs it verifies.</li>
+</ul>
 <h2 id="third-party-dependencies">Third-party dependencies</h2>
-<p><em>TBD.</em></p>
+<p>The full rationale is in <a
+href="adr/0006-dependencies.html">ADR-0006</a>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Dependency</th>
+<th>Used by</th>
+<th>Required?</th>
+<th>Licence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>pugixml</td>
+<td><code>tfx_dict</code> loaders (start-up only)</td>
+<td>Yes</td>
+<td>MIT</td>
+</tr>
+<tr class="even">
+<td>OpenSSL 3</td>
+<td>TLS (FIXS)</td>
+<td>Optional (<code>TFX_WITH_TLS</code>)</td>
+<td>Apache-2.0</td>
+</tr>
+<tr class="odd">
+<td>GoogleTest</td>
+<td>tests</td>
+<td>Tests only</td>
+<td>BSD-3</td>
+</tr>
+<tr class="even">
+<td>Google Benchmark</td>
+<td>micro benchmarks</td>
+<td>Bench only</td>
+<td>Apache-2.0</td>
+</tr>
+<tr class="odd">
+<td>HdrHistogram_c</td>
+<td>latency histograms</td>
+<td>Yes (small, vendored)</td>
+<td>BSD-2 / CC0</td>
+</tr>
+<tr class="even">
+<td>fmt</td>
+<td>tools and non-hot-path formatting</td>
+<td>Tools only</td>
+<td>MIT</td>
+</tr>
+<tr class="odd">
+<td>CLI11</td>
+<td>tool command lines</td>
+<td>Tools only</td>
+<td>BSD-3</td>
+</tr>
+<tr class="even">
+<td>Solarflare TCPDirect / ef_vi</td>
+<td>kernel-bypass backend</td>
+<td>Optional (<code>TFX_WITH_TCPDIRECT</code>)</td>
+<td>vendor</td>
+</tr>
+<tr class="odd">
+<td>liburing</td>
+<td>io_uring backend</td>
+<td>Optional (<code>TFX_WITH_IOURING</code>)</td>
+<td>MIT / LGPL</td>
+</tr>
+</tbody>
+</table>
+<p>The runtime libraries (<code>tfx_core</code>, codecs, session, store,
+engine) depend only on the standard library, pugixml (start-up only) and
+HdrHistogram.</p>
 <h2 id="build-options">Build options</h2>
-<p><em>TBD.</em></p>
+<table>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>TFX_WITH_TLS</code></td>
+<td>ON</td>
+<td>Build FIXS/TLS support</td>
+</tr>
+<tr class="even">
+<td><code>TFX_WITH_TCPDIRECT</code></td>
+<td>OFF</td>
+<td>Build the TCPDirect transport</td>
+</tr>
+<tr class="odd">
+<td><code>TFX_WITH_IOURING</code></td>
+<td>OFF</td>
+<td>Build the io_uring transport</td>
+</tr>
+<tr class="even">
+<td><code>TFX_SIMD</code></td>
+<td><code>auto</code></td>
+<td><code>auto</code>, <code>avx512</code>, <code>avx2</code>,
+<code>neon</code>, <code>scalar</code> (runtime dispatch is always
+compiled in for <code>auto</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>TFX_FIX_VERSIONS</code></td>
+<td><code>all</code></td>
+<td>Restrict generated dictionaries (e.g. <code>FIX44;FIX50SP2</code>)
+to cut build time</td>
+</tr>
+<tr class="even">
+<td><code>TFX_ALLOC_TRACKING</code></td>
+<td>ON in dev</td>
+<td>Count allocations per thread for no-alloc assertions</td>
+</tr>
+<tr class="odd">
+<td><code>TFX_BUILD_TESTS</code>, <code>TFX_BUILD_BENCH</code>,
+<code>TFX_BUILD_TOOLS</code>, <code>TFX_BUILD_EXAMPLES</code></td>
+<td>ON</td>
+<td>Optional component builds</td>
+</tr>
+</tbody>
+</table>
 <h2 id="packaging">Packaging</h2>
-<p><em>TBD.</em></p>
+<ul>
+<li><strong>CMake package</strong>:
+<code>find_package(TuringFix CONFIG)</code> with imported targets
+<code>TuringFix::engine</code> and so on, plus a
+<code>tfx_generate()</code> CMake function for user dialects.</li>
+<li><strong>Source and binary archives</strong> per release for Linux
+(x86-64, aarch64) and Windows (x64).</li>
+<li><strong>vcpkg port</strong> and <strong>Conan recipe</strong> after
+1.0.</li>
+<li><strong>Versioning</strong>: SemVer. The public API is
+<code>include/turingfix/**</code>. Wire formats, the journal format and
+settings keys are versioned separately and documented.</li>
+<li>Every release publishes an <strong>SBOM</strong> (SPDX) and a
+benchmark report.</li>
+</ul>
 <h2 id="coding-standards">Coding standards</h2>
-<p><em>TBD.</em></p>
+<ul>
+<li>C++ Core Guidelines as the baseline, with these hot-path rules
+(checked by review and <code>clang-tidy</code> where possible):
+<ul>
+<li>no <code>new</code>/<code>delete</code>, <code>std::string</code>,
+<code>std::map</code>, <code>std::function</code> or
+<code>shared_ptr</code> on hot paths</li>
+<li>no virtual calls inside per-field loops; static polymorphism
+(templates, concepts) instead</li>
+<li><code>[[likely]]</code>/<code>[[unlikely]]</code> only with a
+benchmark showing the benefit</li>
+<li><code>noexcept</code> on every hot-path function</li>
+</ul></li>
+<li>Naming: <code>snake_case</code> for functions and variables,
+<code>PascalCase</code> for types, <code>kConstant</code> for constants,
+<code>TFX_</code> prefix for macros.</li>
+<li>Headers use <code>#pragma once</code>. No
+<code>using namespace</code> in headers.</li>
+<li>Every public type and function carries a Doxygen comment, and the
+API reference is generated in CI.</li>
+</ul>
 </article>
 
     <footer class="pager"><a class="prev" href="05-core-runtime.html">← Core Runtime</a><a class="next" href="06-dictionary-and-codegen.html">Dictionaries and Code Generation →</a></footer>

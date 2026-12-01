@@ -41,4 +41,9 @@ What becomes easier, what becomes harder, and what follow-up work is needed.
 
 | ADR | Title | Status |
 |---|---|---|
-| — | _No ADRs yet. The foundational decisions arrive in design commit 3._ | — |
+| [ADR-0001](0001-language-cpp20.md) | Implement TuringFix in C++20 | Accepted |
+| [ADR-0002](0002-shard-per-core-threading.md) | Shard-per-core, run-to-completion threading | Accepted |
+| [ADR-0003](0003-one-schema-two-wire-stacks.md) | One schema IR, two wire stacks | Accepted |
+| [ADR-0004](0004-error-handling.md) | Error handling without exceptions on the hot path | Accepted |
+| [ADR-0005](0005-licence.md) | Licence | Proposed |
+| [ADR-0006](0006-dependencies.md) | Minimal, pinned third-party dependencies | Accepted |

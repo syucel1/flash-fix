@@ -94,7 +94,7 @@ def render_mermaid(src: str, mmdc: str) -> str:
         cfg = Path(td) / "puppeteer.json"
         cfg.write_text(json.dumps({"args": ["--no-sandbox"]}))
         mcfg = Path(td) / "mermaid.json"
-        mcfg.write_text(json.dumps({"theme": "neutral", "flowchart": {"htmlLabels": False}}))
+        mcfg.write_text(json.dumps({"theme": "neutral", "themeVariables": {"fontSize": "15px"}, "flowchart": {"htmlLabels": False}}))
         run([mmdc, "-i", str(inp), "-o", str(out), "-p", str(cfg), "-c", str(mcfg),
              "-b", "transparent"])
     return name
