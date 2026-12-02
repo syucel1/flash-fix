@@ -31,13 +31,32 @@ You need JDK 21 or newer. Everything else comes through the Gradle wrapper.
 ./gradlew test           # tests only
 ```
 
+## Monitoring
+
+`observability/` has a ready-made local stack - Prometheus and Grafana for metrics,
+Filebeat, Elasticsearch and Kibana for the FIX message log:
+
+```bash
+cd observability && docker compose up -d
+./gradlew :turingfix-observability:runDemo   # demo traffic for the dashboards
+```
+
+See `observability/README.md` for the metrics, log format and settings.
+
 ## Repository layout
 
 ```
-build-logic/     Gradle convention plugins shared by all modules
-turingfix-core/  core runtime (buffers, rings, clocks, decimals)
-docs/design/     design documents (Markdown) + toc.txt navigation order
-docs/site/       generated HTML site
-docs/pdf/        generated PDF
-tools/docs/      documentation build script and templates
+build-logic/               Gradle convention plugins shared by all modules
+turingfix-core/            core runtime (buffers, rings, clocks, decimals)
+turingfix-testkit/         zero-GC test harness (allocation guard, hot-path rules)
+turingfix-tagvalue/        tagvalue codec: framer, tokenizers, reader, writer
+turingfix-dictionary/      dictionaries, Orchestra, validation, .tfxd files
+turingfix-codegen/         decoder/encoder generator
+turingfix-messages-fix44/  generated FIX 4.4 codecs
+turingfix-observability/   metrics, Prometheus endpoint, flight recorder, ECS logs
+observability/             docker-compose stack: Elasticsearch, Kibana, Filebeat, Prometheus, Grafana
+docs/design/               design documents (Markdown) + toc.txt navigation order
+docs/site/                 generated HTML site
+docs/pdf/                  generated PDF
+tools/docs/                documentation build script and templates
 ```
