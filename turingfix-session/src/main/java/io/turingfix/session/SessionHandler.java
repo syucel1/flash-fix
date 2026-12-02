@@ -31,6 +31,15 @@ public interface SessionHandler {
   /** An application message, in sequence, not a duplicate. The view is valid only during the call. */
   default void onApplicationMessage(SessionId id, MessageView message) {}
 
+  /**
+   * About to resend one of our application messages for a ResendRequest. Return false to skip it
+   * (it's covered by a gap fill instead) - QuickFIX/J's DoNotSend, used for orders that would be
+   * stale by now. The view is the stored copy, valid only during the call.
+   */
+  default boolean onResend(SessionId id, MessageView message) {
+    return true;
+  }
+
   /** We sent a Reject(3) for an inbound message. */
   default void onRejectSent(SessionId id, int refSeqNum, int reason, int refTag, String text) {}
 

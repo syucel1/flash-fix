@@ -50,6 +50,7 @@ public final class Session {
   private final ResendStamper stamper = new ResendStamper(TimestampPrecision.MILLIS);
   private final SimpleTokenizer tokenizer = new SimpleTokenizer(DataFieldTags.defaults());
   private final FieldIndex storedFields = new FieldIndex(512);
+  private final MessageView storedView = new MessageView(512);
   private final boolean fix40or41;
 
   private SessionState state = SessionState.DISCONNECTED;
@@ -509,7 +510,12 @@ public final class Session {
       replayGapStart = replayCursor; // nothing stored for these: fill them
     }
     replayCursor = seq + 1;
-    if (tokenizer.tokenize(buf, offset, length, storedFields) < 0 || isAdmin(buf, storedFields)) {
+    boolean skip = tokenizer.tokenize(buf, offset, length, storedFields) < 0 || isAdmin(buf, storedFields);
+    if (!skip) {
+      storedView.wrap(buf, offset, length, storedFields);
+      skip = !handler.onResend(id, storedView); // the application may veto stale messages
+    }
+    if (skip) {
       if (replayGapStart < 0) {
         replayGapStart = seq; // session messages are never resent, only skipped
       }
@@ -575,6 +581,29 @@ public final class Session {
     }
     messageOpen = false;
     return sendStored(now);
+  }
+
+  /**
+   * Sends a BusinessMessageReject(35=j) for an application message we can't or won't handle -
+   * an unsupported MsgType, an unknown security, a missing conditionally required field. Not for
+   * session-level problems, which get a Reject(3). FIX 4.2 and later.
+   *
+   * @param businessRejectRefId the referenced message's own ID (ClOrdID, QuoteReqID...), or null
+   */
+  public int rejectBusinessMessage(
+      long now, int refSeqNum, CharSequence refMsgType, int reason, CharSequence businessRejectRefId, CharSequence text) {
+    if (fix40or41) {
+      throw new UnsupportedOperationException("BusinessMessageReject needs FIX 4.2 or later");
+    }
+    MessageWriter w = newMessage("j", now).putLong(45, refSeqNum).putAscii(372, refMsgType);
+    if (businessRejectRefId != null) {
+      w.putAscii(379, businessRejectRefId);
+    }
+    w.putLong(380, reason);
+    if (text != null) {
+      w.putAscii(58, text);
+    }
+    return send(now);
   }
 
   /** Starts a polite logout: Logout out now, disconnect on their reply or after LogoutTimeout. */

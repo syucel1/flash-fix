@@ -94,6 +94,7 @@ final class SessionPair {
     boolean connected;
     boolean closeWhenDrained;
     String refuseLogon;
+    java.util.function.Predicate<MessageView> resendFilter;
     boolean dropOutbound;
 
     private final Framer framer = new Framer(64 * 1024, true);
@@ -133,6 +134,11 @@ final class SessionPair {
     @Override
     public void onLogon(SessionId id) {
       events.add("logon");
+    }
+
+    @Override
+    public boolean onResend(SessionId id, MessageView message) {
+      return resendFilter == null || resendFilter.test(message);
     }
 
     /** Queues a hand-made message for this side ("35=D|49=...", '|' for SOH, no 8/9/10). */
