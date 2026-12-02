@@ -142,23 +142,39 @@ def render_mermaid(src: str, mmdc: str, variant: str) -> str:
         mcfg = Path(td) / "mermaid.json"
         conf = dict(MERMAID_THEMES[variant])
         conf["flowchart"] = {"htmlLabels": False, "curve": "basis"}
-        conf["sequence"] = {"showSequenceNumbers": False, "mirrorActors": False}
+        conf["sequence"] = {"mirrorActors": False, "wrap": True, "width": 170, "actorMargin": 40,
+                            "messageFontSize": 14, "noteFontSize": 13, "actorFontSize": 14}
         mcfg.write_text(json.dumps(conf))
         run([mmdc, "-i", str(inp), "-o", str(out), "-p", str(cfg), "-c", str(mcfg),
              "-b", "transparent"])
     return name
 
 
+def svg_width(name: str) -> float:
+    head = (DIAGRAMS / name).read_text(encoding="utf-8")[:4000]
+    m = re.search(r'viewBox="[-\d.]+ [-\d.]+ ([\d.]+) [\d.]+"', head)
+    return float(m.group(1)) if m else 0.0
+
+
 def preprocess(text: str, page: Page, mmdc: str, prefix: str, variants=("light", "dark")) -> str:
-    """Replace mermaid fences with theme-aware <img> tags pointing at rendered SVGs."""
+    """Replace mermaid fences with theme-aware <img> tags pointing at rendered SVGs.
+
+    Diagrams wider than the text column keep their natural size (readable text) and
+    scroll horizontally on the site; the PDF scales them to the page width.
+    """
     def repl(m: re.Match) -> str:
-        imgs = []
+        imgs, wide = [], False
         for v in variants:
             name = render_mermaid(m.group(1), mmdc, v)
+            w = svg_width(name)
+            shown = w * 0.72                      # comfortable reading scale
+            wide = wide or shown > 860
             cls = f"only-{v}" if len(variants) > 1 else ""
+            size = f' width="{int(shown)}"' if w and shown > 860 and len(variants) > 1 else ""
             imgs.append(f'<a class="{cls}" href="{prefix}diagrams/{name}" target="_blank" title="Open full size">'
-                        f'<img src="{prefix}diagrams/{name}" alt="diagram"></a>')
-        return '\n<figure class="diagram">' + "".join(imgs) + "</figure>\n"
+                        f'<img src="{prefix}diagrams/{name}"{size} alt="diagram"></a>')
+        fig_cls = "diagram wide" if wide and len(variants) > 1 else "diagram"
+        return f'\n<figure class="{fig_cls}">' + "".join(imgs) + "</figure>\n"
     return MERMAID_RE.sub(repl, text)
 
 

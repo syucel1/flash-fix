@@ -9,6 +9,8 @@
 
 ## Architecture
 04-architecture-overview.md
+19-connections-initiator-acceptor.md
+20-sequence-diagrams.md
 05-core-runtime.md
 18-build-and-repository-layout.md
 

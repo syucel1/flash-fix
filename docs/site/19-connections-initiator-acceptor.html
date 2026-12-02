@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connections: Initiator and Acceptor · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Connections: Initiator and Acceptor</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li class="current"><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Architecture</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#connections-initiator-and-acceptor"
+id="toc-connections-initiator-and-acceptor">Connections: Initiator and
+Acceptor</a>
+<ul>
+<li><a href="#roles-at-a-glance" id="toc-roles-at-a-glance">Roles at a
+glance</a></li>
+<li><a href="#initiator-connector"
+id="toc-initiator-connector">Initiator (connector)</a>
+<ul>
+<li><a href="#components" id="toc-components">Components</a></li>
+<li><a href="#connection-state-chart"
+id="toc-connection-state-chart">Connection state chart</a></li>
+<li><a href="#sequence-connect-tls-and-logon"
+id="toc-sequence-connect-tls-and-logon">Sequence: connect, TLS and
+logon</a></li>
+<li><a href="#sequence-failover-and-reconnect-back-off"
+id="toc-sequence-failover-and-reconnect-back-off">Sequence: failover and
+reconnect back-off</a></li>
+</ul></li>
+<li><a href="#acceptor" id="toc-acceptor">Acceptor</a>
+<ul>
+<li><a href="#components-1" id="toc-components-1">Components</a></li>
+<li><a href="#sequence-accept-identify-and-hand-over"
+id="toc-sequence-accept-identify-and-hand-over">Sequence: accept,
+identify and hand over</a></li>
+<li><a href="#sequence-rejection-paths"
+id="toc-sequence-rejection-paths">Sequence: rejection paths</a></li>
+<li><a href="#sequence-dynamic-session-creation"
+id="toc-sequence-dynamic-session-creation">Sequence: dynamic session
+creation</a></li>
+</ul></li>
+<li><a href="#fixp-connections" id="toc-fixp-connections">FIXP
+connections</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="connections-initiator-and-acceptor">Connections: Initiator and
+Acceptor</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v1 (design commit 10)<br />
+<strong>Satisfies:</strong> FR-SES-02, FR-SES-08, FR-SES-11, FR-TRN-01,
+FR-TRN-03, NFR-DET-02</p>
+</blockquote>
+<p>Every FIX session starts with a TCP connection. An
+<strong>initiator</strong> (connector) dials out, usually from the buy
+side. An <strong>acceptor</strong> listens, usually at a broker or
+venue. Both follow one rule: <strong>slow or blocking work (DNS,
+connect, TLS handshake, accept, identifying the counterparty) happens on
+the service thread</strong>. A shard receives a ready-to-use socket and
+never blocks.</p>
+<h2 id="roles-at-a-glance">Roles at a glance</h2>
+<table>
+<thead>
+<tr class="header">
+<th></th>
+<th>Initiator (connector)</th>
+<th>Acceptor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Who opens TCP</td>
+<td>TuringFix</td>
+<td>Counterparty</td>
+</tr>
+<tr class="even">
+<td>Who sends the first Logon</td>
+<td>TuringFix</td>
+<td>Counterparty; TuringFix replies</td>
+</tr>
+<tr class="odd">
+<td>Session known before connect?</td>
+<td>Yes (from configuration)</td>
+<td>Only after reading the Logon (CompIDs)</td>
+</tr>
+<tr class="even">
+<td>Where the socket is born</td>
+<td>Service thread (<code>Connector</code>)</td>
+<td>Service thread (<code>Listener</code>)</td>
+</tr>
+<tr class="odd">
+<td>Hand-over to shard carries</td>
+<td>Socket (+ TLS state)</td>
+<td>Socket (+ TLS state) + <strong>already-read Logon
+bytes</strong></td>
+</tr>
+<tr class="even">
+<td>Failure handling</td>
+<td>Failover list, reconnect back-off</td>
+<td>Close silently, rate limits, allowlists</td>
+</tr>
+<tr class="odd">
+<td>QuickFIX equivalent</td>
+<td><code>SocketInitiator</code></td>
+<td><code>SocketAcceptor</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="initiator-connector">Initiator (connector)</h2>
+<h3 id="components">Components</h3>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-68793fb227ab403b-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-68793fb227ab403b-light.svg" width="1869" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-799a21a820ae5bd2-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-799a21a820ae5bd2-dark.svg" width="1869" alt="diagram"></a></figure>
+
+<h3 id="connection-state-chart">Connection state chart</h3>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-31352a12601b5a70-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-31352a12601b5a70-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-08ca028431fe06d5-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-08ca028431fe06d5-dark.svg" alt="diagram"></a></figure>
+
+<h3 id="sequence-connect-tls-and-logon">Sequence: connect, TLS and
+logon</h3>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-29e4630bd8ba18f2-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-29e4630bd8ba18f2-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-17277d9fc030966d-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-17277d9fc030966d-dark.svg" alt="diagram"></a></figure>
+
+<h3 id="sequence-failover-and-reconnect-back-off">Sequence: failover and
+reconnect back-off</h3>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-2bb2122c78810d23-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-2bb2122c78810d23-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-85205a47943f8353-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-85205a47943f8353-dark.svg" alt="diagram"></a></figure>
+
+<h2 id="acceptor">Acceptor</h2>
+<h3 id="components-1">Components</h3>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-55fda631d35740f1-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-55fda631d35740f1-light.svg" width="2086" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-5f6d24405f43d474-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-5f6d24405f43d474-dark.svg" width="2086" alt="diagram"></a></figure>
+
+<p>Rules:</p>
+<ul>
+<li>Nothing is sent to a peer that has not been identified. Unknown
+CompIDs, a bad source IP or a malformed first message cause a silent
+<code>close()</code>, as the FIX session specification recommends.</li>
+<li>Only one connection per session at a time. A second Logon for a
+session that is already connected is rejected (<code>close()</code>,
+event logged). The existing session is unaffected.</li>
+<li>The peek buffer holds at most <code>MaxMessageSize</code> bytes and
+waits at most <code>LogonTimeout</code>, which limits the cost of
+slow-loris style connections.</li>
+</ul>
+<h3 id="sequence-accept-identify-and-hand-over">Sequence: accept,
+identify and hand over</h3>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-4a419129de034e82-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-4a419129de034e82-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-a9c7f28097a5b5f6-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-a9c7f28097a5b5f6-dark.svg" alt="diagram"></a></figure>
+
+<h3 id="sequence-rejection-paths">Sequence: rejection paths</h3>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-3408e9ff12613d68-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-3408e9ff12613d68-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-72d544cab271d8ce-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-72d544cab271d8ce-dark.svg" alt="diagram"></a></figure>
+
+<h3 id="sequence-dynamic-session-creation">Sequence: dynamic session
+creation</h3>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-e8a07d9f865c2647-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-e8a07d9f865c2647-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-60a29a369562acfa-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-60a29a369562acfa-dark.svg" alt="diagram"></a></figure>
+
+<h2 id="fixp-connections">FIXP connections</h2>
+<p>FIXP (binary stack) uses the same connector and listener. The
+differences:</p>
+<ul>
+<li>The first message is <strong>Negotiate</strong> (new logical
+session) or <strong>Establish</strong> (re-binding an existing session
+UUID) instead of Logon. The matcher identifies the session by the
+credentials and the session UUID.</li>
+<li>A logical FIXP session may <strong>outlive TCP connections</strong>.
+A reconnect re-Establishes the same UUID and continues the sequence. The
+registry keeps the FIXP session alive across hand-overs.</li>
+<li>Sequence diagrams for Negotiate, Establish and retransmission are in
+<a
+href="10-binary-stack-sbe-sofh-fixp.html#session-messages-and-lifecycle">Binary
+Stack</a> and the <a
+href="20-sequence-diagrams.html#fixp-retransmission-and-notapplied">Sequence
+Diagram Catalogue</a>.</li>
+</ul>
+</article>
+
+    <footer class="pager"><a class="prev" href="04-architecture-overview.html">← Architecture Overview</a><a class="next" href="20-sequence-diagrams.html">Sequence Diagram Catalogue →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

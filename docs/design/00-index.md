@@ -10,6 +10,8 @@
 <div class="cards">
 <a class="card" href="01-vision-and-goals.md"><div class="card-k">Start here</div><div class="card-t">Vision and goals</div><div class="card-d">Why TuringFix exists, the targets, and how it compares with other engines.</div></a>
 <a class="card" href="04-architecture-overview.md"><div class="card-k">Big picture</div><div class="card-t">Architecture</div><div class="card-d">Stacked layers, modules, threads and how a message flows through them.</div></a>
+<a class="card" href="20-sequence-diagrams.md"><div class="card-k">Step by step</div><div class="card-t">Sequence diagrams</div><div class="card-d">Order round trip, gaps and resends, logon, logout, crash recovery and more.</div></a>
+<a class="card" href="19-connections-initiator-acceptor.md"><div class="card-k">Connectivity</div><div class="card-t">Initiator &amp; acceptor</div><div class="card-d">How sessions connect, get identified, handed to a shard and logged on.</div></a>
 <a class="card" href="03-fix-standards-support.md"><div class="card-k">Compliance</div><div class="card-t">Standards matrix</div><div class="card-d">Every FIX version and standard supported, plus the QuickFIX parity checklist.</div></a>
 <a class="card" href="08-session-layer.md"><div class="card-k">Correctness</div><div class="card-t">Session layer</div><div class="card-d">The state machine, sequence numbers, resends and recovery.</div></a>
 <a class="card" href="17-performance-engineering.md"><div class="card-k">Speed</div><div class="card-t">Performance</div><div class="card-d">Latency budget, techniques and how every claim is measured.</div></a>
@@ -23,6 +25,8 @@
 | Understand why the project exists | [Vision and Goals](01-vision-and-goals.md) |
 | See exactly which FIX specifications are supported | [FIX Standards Support Matrix](03-fix-standards-support.md) |
 | Get the big picture of the engine | [Architecture Overview](04-architecture-overview.md) |
+| See how connections are made and accepted | [Connections: Initiator and Acceptor](19-connections-initiator-acceptor.md) |
+| Follow a scenario step by step | [Sequence Diagram Catalogue](20-sequence-diagrams.md) |
 | Know how a message is parsed or built | [Tagvalue Codec](07-tagvalue-codec.md), [Binary Stack](10-binary-stack-sbe-sofh-fixp.md) |
 | Review session correctness | [Session Layer](08-session-layer.md), [Persistence and Recovery](09-persistence-and-recovery.md) |
 | Write an application on TuringFix | [Application API](14-application-api.md), [Configuration](13-configuration.md) |
@@ -52,13 +56,15 @@
 | 16 | [Testing and Compliance](16-testing-and-compliance.md) | draft v1 |
 | 17 | [Performance Engineering and Benchmarks](17-performance-engineering.md) | draft v1 |
 | 18 | [Build, Packaging and Repository Layout](18-build-and-repository-layout.md) | draft v1 |
+| 19 | [Connections: Initiator and Acceptor](19-connections-initiator-acceptor.md) | draft v1 |
+| 20 | [Sequence Diagram Catalogue](20-sequence-diagrams.md) | draft v1 |
 | — | [Implementation Roadmap](roadmap/implementation-roadmap.md) | draft v1 |
 | — | [Architecture Decision Records](adr/README.md) | 6 ADRs |
 | — | [Glossary](appendix/glossary.md) · [References](appendix/references.md) | draft v1 |
 
 ## Design commit plan
 
-The design is delivered in eight commits. Commit 1 lays out the skeleton, and each of the next seven fills in and refines one area.
+The design was delivered in eight commits: commit 1 laid out the skeleton, and each of the next seven filled in and refined one area. Two review follow-ups then improved readability and diagrams.
 
 | Commit | Scope |
 |---|---|
@@ -70,6 +76,8 @@ The design is delivered in eight commits. Commit 1 lays out the skeleton, and ea
 | 6 | Binary stack (SBE, SOFH, FIXP), transport and I/O, security |
 | 7 | Configuration, application API, observability and metrics |
 | 8 | Testing and compliance, performance engineering, implementation roadmap, references |
+| 9 | Restyled design site: dark theme, navigation, theme-aware diagrams |
+| 10 | Stacked architecture, component interactions, initiator/acceptor and sequence diagrams |
 
 ## Design status
 

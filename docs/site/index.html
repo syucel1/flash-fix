@@ -29,6 +29,8 @@
 </ul></div>
 <div class="navgroup"><h4>Architecture</h4><ul>
 <li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
 <li><a href="05-core-runtime.html">Core Runtime</a></li>
 <li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
 </ul></div>
@@ -100,6 +102,8 @@ id="toc-building-these-documents">Building these documents</a></li>
 <div class="cards">
 <a class="card" href="01-vision-and-goals.html"><div class="card-k">Start here</div><div class="card-t">Vision and goals</div><div class="card-d">Why TuringFix exists, the targets, and how it compares with other engines.</div></a>
 <a class="card" href="04-architecture-overview.html"><div class="card-k">Big picture</div><div class="card-t">Architecture</div><div class="card-d">Stacked layers, modules, threads and how a message flows through them.</div></a>
+<a class="card" href="20-sequence-diagrams.html"><div class="card-k">Step by step</div><div class="card-t">Sequence diagrams</div><div class="card-d">Order round trip, gaps and resends, logon, logout, crash recovery and more.</div></a>
+<a class="card" href="19-connections-initiator-acceptor.html"><div class="card-k">Connectivity</div><div class="card-t">Initiator &amp; acceptor</div><div class="card-d">How sessions connect, get identified, handed to a shard and logged on.</div></a>
 <a class="card" href="03-fix-standards-support.html"><div class="card-k">Compliance</div><div class="card-t">Standards matrix</div><div class="card-d">Every FIX version and standard supported, plus the QuickFIX parity checklist.</div></a>
 <a class="card" href="08-session-layer.html"><div class="card-k">Correctness</div><div class="card-t">Session layer</div><div class="card-d">The state machine, sequence numbers, resends and recovery.</div></a>
 <a class="card" href="17-performance-engineering.html"><div class="card-k">Speed</div><div class="card-t">Performance</div><div class="card-d">Latency budget, techniques and how every claim is measured.</div></a>
@@ -127,6 +131,16 @@ Matrix</a></td>
 <tr class="odd">
 <td>Get the big picture of the engine</td>
 <td><a href="04-architecture-overview.html">Architecture Overview</a></td>
+</tr>
+<tr class="even">
+<td>See how connections are made and accepted</td>
+<td><a href="19-connections-initiator-acceptor.html">Connections:
+Initiator and Acceptor</a></td>
+</tr>
+<tr class="odd">
+<td>Follow a scenario step by step</td>
+<td><a href="20-sequence-diagrams.html">Sequence Diagram
+Catalogue</a></td>
 </tr>
 <tr class="even">
 <td>Know how a message is parsed or built</td>
@@ -268,6 +282,18 @@ Repository Layout</a></td>
 <td>draft v1</td>
 </tr>
 <tr class="odd">
+<td>19</td>
+<td><a href="19-connections-initiator-acceptor.html">Connections:
+Initiator and Acceptor</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>20</td>
+<td><a href="20-sequence-diagrams.html">Sequence Diagram
+Catalogue</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
 <td>—</td>
 <td><a href="roadmap/implementation-roadmap.html">Implementation
 Roadmap</a></td>
@@ -287,8 +313,9 @@ href="appendix/references.html">References</a></td>
 </tbody>
 </table>
 <h2 id="design-commit-plan">Design commit plan</h2>
-<p>The design is delivered in eight commits. Commit 1 lays out the
-skeleton, and each of the next seven fills in and refines one area.</p>
+<p>The design was delivered in eight commits: commit 1 laid out the
+skeleton, and each of the next seven filled in and refined one area. Two
+review follow-ups then improved readability and diagrams.</p>
 <table>
 <thead>
 <tr class="header">
@@ -331,6 +358,16 @@ foundational ADRs</td>
 <td>8</td>
 <td>Testing and compliance, performance engineering, implementation
 roadmap, references</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Restyled design site: dark theme, navigation, theme-aware
+diagrams</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Stacked architecture, component interactions, initiator/acceptor and
+sequence diagrams</td>
 </tr>
 </tbody>
 </table>

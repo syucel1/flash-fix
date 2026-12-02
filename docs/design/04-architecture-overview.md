@@ -16,38 +16,32 @@
 
 ## Layered model
 
-TuringFix is a stack of libraries. Each layer depends only on layers below it (NFR-MNT-01). The wire stack is chosen per session: **tagvalue + FIX session** or **SBE + SOFH + FIXP**.
+TuringFix is a stack of libraries. Each layer depends only on layers below it (NFR-MNT-01). The wire stack is chosen per session: **tagvalue + FIX session** (blue lane) or **SBE + SOFH + FIXP** (violet lane). Dictionaries, storage and observability serve several layers, so they sit to the side.
 
-```mermaid
-flowchart TB
-    APP["Application<br/>(user code)"]
-    API["Engine API<br/>Application callbacks · Session handles · Settings · Admin"]
-    ENG["Engine runtime<br/>Shards · Session registry · Initiator / Acceptor · Timers"]
-    subgraph SESS["Session layer (sans-I/O)"]
-      FS["FIX session<br/>FIX4 / FIXT / LFIXT"]
-      FP["FIXP session<br/>Recoverable / Idempotent / Unsequenced"]
-    end
-    subgraph PRES["Presentation (codecs)"]
-      TV["Tagvalue codec<br/>framer · tokenizer · validator · writer"]
-      SBE["SBE codec<br/>flyweights · SOFH framing"]
-    end
-    STORE["Store<br/>memory · mmap journal"]
-    TRN["Transport<br/>TCP · TLS (FIXS) · epoll / busy-poll / bypass"]
-    DICT["Dictionary IR + generated code<br/>QuickFIX XML · Orchestra"]
-    CORE["Core runtime<br/>buffers · pools · queues · clocks · decimal · expected"]
-    OBS["Observability<br/>binary log · metrics · histograms"]
-
-    APP --> API --> ENG
-    ENG --> FS & FP
-    FS --> TV
-    FP --> SBE
-    ENG --> STORE
-    ENG --> TRN
-    TV --> DICT
-    SBE --> DICT
-    FS & FP & TV & SBE & STORE & TRN --> CORE
-    ENG -.events.-> OBS
-```
+<div class="stack">
+<div class="main">
+<div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated typed views &amp; builders</span></div></div>
+<div class="arrow">▼ callbacks · send() ▲</div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>include/turingfix/engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings / SettingsBuilder</span><span class="chip">Admin API</span><span class="chip">QuickFIX compat shim</span></div></div>
+<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>tfx_engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
+<div class="split">
+<div class="layer a"><div class="ln"><b>FIX session</b><code>tfx_session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
+<div class="layer b"><div class="ln"><b>FIXP session</b><code>tfx_fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
+</div>
+<div class="split">
+<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>tfx_tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SIMD tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
+<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>tfx_sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
+</div>
+<div class="layer trn"><div class="ln"><b>Transport</b><code>tfx_transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS · kTLS</span><span class="chip">epoll · busy-poll · io_uring</span><span class="chip">TCPDirect · Onload</span><span class="chip">WSAPoll (Windows)</span></div></div>
+<div class="layer core"><div class="ln"><b>Core runtime</b><code>tfx_core</code></div><div class="chips"><span class="chip">Mirrored rings</span><span class="chip">Pools &amp; arenas</span><span class="chip">SPSC / MPSC queues</span><span class="chip">TSC clocks</span><span class="chip">Decimal</span><span class="chip">Expected&lt;T&gt;</span><span class="chip">SIMD dispatch</span></div></div>
+</div>
+<div class="side">
+<div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">tfxgen</span></div></div>
+<div class="layer store"><div class="ln"><b>Store</b></div><div class="chips"><span class="chip">mmap journal</span><span class="chip">State page</span><span class="chip">Recovery</span><span class="chip">Memory / Null</span></div></div>
+<div class="layer obs"><div class="ln"><b>Observability</b></div><div class="chips"><span class="chip">Binary logs</span><span class="chip">Metrics</span><span class="chip">HdrHistogram</span><span class="chip">Admin</span></div></div>
+</div>
+</div>
+<div class="lane-legend"><span><i style="background:var(--lane-a)"></i>Classic lane: tagvalue + FIX session (ISO 3531)</span><span><i style="background:var(--lane-b)"></i>Binary lane: SBE + SOFH + FIXP</span><span><i style="background:var(--lane-x)"></i>Shared foundations</span></div>
 
 ## Module map
 
@@ -75,24 +69,65 @@ Full details are in [Core Runtime](05-core-runtime.md) and [ADR-0002](adr/0002-s
 - A **shard** is one OS thread, optionally pinned to an isolated core, which owns a set of sessions **and** their sockets, timers and store writers. A session never moves between shards while connected.
 - Each shard runs a **run-to-completion loop**: poll I/O → frame → decode → session logic → application callback → encode → write. No hand-off between threads happens on this path.
 - Application callbacks run **on the shard thread** by default (lowest latency). Applications that block can opt into a hand-off queue to their own thread (QuickFIX "threaded" behaviour, but explicit).
-- Work that is not latency-critical runs on a **service thread**: log draining and formatting, metrics export, journal `msync`, admin requests, DNS resolution and reconnect scheduling.
+- Work that is not latency-critical runs on a **service thread**: connecting and accepting, TLS handshakes, log formatting, metrics export, journal `msync` and admin requests.
 - Cross-thread communication uses only bounded lock-free rings (SPSC where possible, MPSC for application sends from arbitrary threads).
+
+## Component interactions
+
+The diagram shows every runtime component, which thread owns it, and the rings that connect threads. Solid arrows are calls on the same thread; dashed arrows cross threads through a ring.
 
 ```mermaid
 flowchart LR
-    subgraph S1["Shard 1 (core 2)"]
-      L1["event loop"] --> SA["session A"] & SB["session B"]
+    subgraph APPT["Application threads (optional)"]
+      AT["Strategy / OMS thread"]
     end
-    subgraph S2["Shard 2 (core 3)"]
-      L2["event loop"] --> SC["session C"]
+    subgraph SH["Shard thread N (pinned core)"]
+      direction TB
+      RX["Reactor<br/>epoll / busy-poll / bypass"]
+      FR["Framer<br/>8/9/10 or SOFH"]
+      DC["Decoder + validator<br/>tagvalue / SBE"]
+      FSM["Session FSM<br/>FIX / FIXP"]
+      CB["Application callbacks"]
+      ENC["Encoder / templates"]
+      JR["Journal append<br/>(mmap)"]
+      TW["Timing wheel"]
+      RX --> FR --> DC --> FSM --> CB
+      CB --> ENC
+      FSM --> ENC
+      ENC --> JR --> RX
+      TW --> FSM
     end
-    subgraph SV["Service thread (core 0/1)"]
-      LOG["log drain"] --- MET["metrics"] --- ADM["admin"] --- SYNC["journal sync"]
+    subgraph SV["Service thread"]
+      direction TB
+      CON["Initiator connector<br/>DNS · connect · TLS"]
+      LIS["Acceptor listener<br/>accept · peek Logon · TLS"]
+      LOG["Log writer"]
+      MET["Metrics + histograms"]
+      ADM["Admin server"]
+      SYN["Journal sync + segment pre-map"]
     end
-    T1["App thread X"] -- "MPSC send ring" --> L1
-    S1 -- "SPSC event rings" --> SV
-    S2 -- "SPSC event rings" --> SV
+    AT -.->|"MPSC send ring"| ENC
+    CON -.->|"control ring: socket hand-over"| RX
+    LIS -.->|"control ring: socket + pre-read bytes"| RX
+    ADM -.->|"control ring: commands"| FSM
+    FSM -.->|"SPSC: connect requests"| CON
+    SH -.->|"SPSC: log records, counters, samples"| LOG
+    SH -.->|"SPSC"| MET
+    JR -.->|"segment ready / sync"| SYN
 ```
+
+### Interaction matrix
+
+| From → To | Mechanism | Carries | Hot path? |
+|---|---|---|---|
+| Reactor → Framer → Decoder → Session → App | Direct calls (same thread) | Spans into the receive ring | **Yes** |
+| App (shard thread) → Encoder → Journal → Reactor | Direct calls | Encoded bytes in the send ring | **Yes** |
+| App thread → Shard | MPSC send ring | Pre-encoded body + session handle | Yes (one hop) |
+| Session → Service (connector) | SPSC control ring | "Connect session S" requests | No |
+| Service (connector / listener) → Shard | Control ring | Connected socket, TLS state, pre-read bytes | No (once per connection) |
+| Admin → Shard | Control ring | Logon, logout, reset, set-seq commands | No |
+| Shard → Service | SPSC event rings | Log records, counters, latency samples, journal events | Write only (memcpy) |
+| Service → Journal files | `msync`, `ftruncate`, `mmap` | Durability and next segment | No |
 
 ## Life of an inbound message (tagvalue)
 

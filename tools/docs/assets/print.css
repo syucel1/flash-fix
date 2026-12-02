@@ -22,3 +22,8 @@ figure.diagram{text-align:center;page-break-inside:avoid;margin:1em 0}figure.dia
 :root{--bg:#fff;--surface:#fff;--surface-2:#f3f5f9;--line:#d9dee8;--line-soft:#e6eaf1;--fg:#1d1f23;--fg-strong:#0b1020;--muted:#5b6780;--faint:#8a94a8;--accent:#4f5bd5;--accent-2:#0891b2;--accent-soft:rgba(79,91,213,.10);--grad:linear-gradient(135deg,#4f5bd5,#0891b2);--shadow:none;--lane-a:#2563eb;--lane-b:#9333ea;--lane-x:#059669;--lane-o:#d97706}
 .stack,.cards,.hero{page-break-inside:avoid}
 .chip{white-space:normal}
+html body .stack{display:block;break-inside:avoid;page-break-inside:avoid}
+html body .stack .main{display:block}
+html body .stack .layer{margin-bottom:5px;break-inside:avoid;padding:6px 10px 6px 14px}
+html body .stack .side{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:4px}
+html body .stack .arrow{margin:0 0 4px}

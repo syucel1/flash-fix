@@ -29,6 +29,8 @@
 </ul></div>
 <div class="navgroup"><h4>Architecture</h4><ul>
 <li class="current"><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
 <li><a href="05-core-runtime.html">Core Runtime</a></li>
 <li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
 </ul></div>
@@ -82,6 +84,12 @@ model</a></li>
 <li><a href="#module-map" id="toc-module-map">Module map</a></li>
 <li><a href="#threading-model-summary"
 id="toc-threading-model-summary">Threading model summary</a></li>
+<li><a href="#component-interactions"
+id="toc-component-interactions">Component interactions</a>
+<ul>
+<li><a href="#interaction-matrix"
+id="toc-interaction-matrix">Interaction matrix</a></li>
+</ul></li>
 <li><a href="#life-of-an-inbound-message-tagvalue"
 id="toc-life-of-an-inbound-message-tagvalue">Life of an inbound message
 (tagvalue)</a></li>
@@ -147,9 +155,33 @@ interfaces with portable fallbacks</td>
 <h2 id="layered-model">Layered model</h2>
 <p>TuringFix is a stack of libraries. Each layer depends only on layers
 below it (NFR-MNT-01). The wire stack is chosen per session:
-<strong>tagvalue + FIX session</strong> or <strong>SBE + SOFH +
-FIXP</strong>.</p>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-bef584f9b399e67b-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-bef584f9b399e67b-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-4002440d9dbef1c3-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-4002440d9dbef1c3-dark.svg" alt="diagram"></a></figure>
+<strong>tagvalue + FIX session</strong> (blue lane) or <strong>SBE +
+SOFH + FIXP</strong> (violet lane). Dictionaries, storage and
+observability serve several layers, so they sit to the side.</p>
+<div class="stack">
+<div class="main">
+<div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated typed views &amp; builders</span></div></div>
+<div class="arrow">▼ callbacks · send() ▲</div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>include/turingfix/engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings / SettingsBuilder</span><span class="chip">Admin API</span><span class="chip">QuickFIX compat shim</span></div></div>
+<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>tfx_engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
+<div class="split">
+<div class="layer a"><div class="ln"><b>FIX session</b><code>tfx_session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
+<div class="layer b"><div class="ln"><b>FIXP session</b><code>tfx_fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
+</div>
+<div class="split">
+<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>tfx_tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SIMD tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
+<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>tfx_sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
+</div>
+<div class="layer trn"><div class="ln"><b>Transport</b><code>tfx_transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS · kTLS</span><span class="chip">epoll · busy-poll · io_uring</span><span class="chip">TCPDirect · Onload</span><span class="chip">WSAPoll (Windows)</span></div></div>
+<div class="layer core"><div class="ln"><b>Core runtime</b><code>tfx_core</code></div><div class="chips"><span class="chip">Mirrored rings</span><span class="chip">Pools &amp; arenas</span><span class="chip">SPSC / MPSC queues</span><span class="chip">TSC clocks</span><span class="chip">Decimal</span><span class="chip">Expected&lt;T&gt;</span><span class="chip">SIMD dispatch</span></div></div>
+</div>
+<div class="side">
+<div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">tfxgen</span></div></div>
+<div class="layer store"><div class="ln"><b>Store</b></div><div class="chips"><span class="chip">mmap journal</span><span class="chip">State page</span><span class="chip">Recovery</span><span class="chip">Memory / Null</span></div></div>
+<div class="layer obs"><div class="ln"><b>Observability</b></div><div class="chips"><span class="chip">Binary logs</span><span class="chip">Metrics</span><span class="chip">HdrHistogram</span><span class="chip">Admin</span></div></div>
+</div>
+</div>
+<div class="lane-legend"><span><i style="background:var(--lane-a)"></i>Classic lane: tagvalue + FIX session (ISO 3531)</span><span><i style="background:var(--lane-b)"></i>Binary lane: SBE + SOFH + FIXP</span><span><i style="background:var(--lane-x)"></i>Shared foundations</span></div>
 
 <h2 id="module-map">Module map</h2>
 <table>
@@ -265,17 +297,82 @@ default (lowest latency). Applications that block can opt into a
 hand-off queue to their own thread (QuickFIX "threaded" behaviour, but
 explicit).</li>
 <li>Work that is not latency-critical runs on a <strong>service
-thread</strong>: log draining and formatting, metrics export, journal
-<code>msync</code>, admin requests, DNS resolution and reconnect
-scheduling.</li>
+thread</strong>: connecting and accepting, TLS handshakes, log
+formatting, metrics export, journal <code>msync</code> and admin
+requests.</li>
 <li>Cross-thread communication uses only bounded lock-free rings (SPSC
 where possible, MPSC for application sends from arbitrary threads).</li>
 </ul>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-33c70d30a1a5052c-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-33c70d30a1a5052c-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-97958d2b7d33e28f-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-97958d2b7d33e28f-dark.svg" alt="diagram"></a></figure>
+<h2 id="component-interactions">Component interactions</h2>
+<p>The diagram shows every runtime component, which thread owns it, and
+the rings that connect threads. Solid arrows are calls on the same
+thread; dashed arrows cross threads through a ring.</p>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-9e50581d0e05be97-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-9e50581d0e05be97-light.svg" width="1727" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-d708b7e7c434185f-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-d708b7e7c434185f-dark.svg" width="1727" alt="diagram"></a></figure>
 
+<h3 id="interaction-matrix">Interaction matrix</h3>
+<table>
+<thead>
+<tr class="header">
+<th>From → To</th>
+<th>Mechanism</th>
+<th>Carries</th>
+<th>Hot path?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Reactor → Framer → Decoder → Session → App</td>
+<td>Direct calls (same thread)</td>
+<td>Spans into the receive ring</td>
+<td><strong>Yes</strong></td>
+</tr>
+<tr class="even">
+<td>App (shard thread) → Encoder → Journal → Reactor</td>
+<td>Direct calls</td>
+<td>Encoded bytes in the send ring</td>
+<td><strong>Yes</strong></td>
+</tr>
+<tr class="odd">
+<td>App thread → Shard</td>
+<td>MPSC send ring</td>
+<td>Pre-encoded body + session handle</td>
+<td>Yes (one hop)</td>
+</tr>
+<tr class="even">
+<td>Session → Service (connector)</td>
+<td>SPSC control ring</td>
+<td>"Connect session S" requests</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Service (connector / listener) → Shard</td>
+<td>Control ring</td>
+<td>Connected socket, TLS state, pre-read bytes</td>
+<td>No (once per connection)</td>
+</tr>
+<tr class="even">
+<td>Admin → Shard</td>
+<td>Control ring</td>
+<td>Logon, logout, reset, set-seq commands</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Shard → Service</td>
+<td>SPSC event rings</td>
+<td>Log records, counters, latency samples, journal events</td>
+<td>Write only (memcpy)</td>
+</tr>
+<tr class="even">
+<td>Service → Journal files</td>
+<td><code>msync</code>, <code>ftruncate</code>, <code>mmap</code></td>
+<td>Durability and next segment</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
 <h2 id="life-of-an-inbound-message-tagvalue">Life of an inbound message
 (tagvalue)</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-839f841767c9cbbd-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-839f841767c9cbbd-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-b0d95a2f6ef11aab-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b0d95a2f6ef11aab-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-839f841767c9cbbd-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-839f841767c9cbbd-light.svg" width="1101" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-b0d95a2f6ef11aab-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b0d95a2f6ef11aab-dark.svg" width="1101" alt="diagram"></a></figure>
 
 <p>There are <strong>no allocations and no copies</strong> between
 <code>recv()</code> and <code>fromApp</code>: the view points into the
@@ -353,7 +450,7 @@ under <code>src/</code> is private and may change freely.</li>
 </table>
 </article>
 
-    <footer class="pager"><a class="prev" href="03-fix-standards-support.html">← FIX Standards Support Matrix</a><a class="next" href="05-core-runtime.html">Core Runtime →</a></footer>
+    <footer class="pager"><a class="prev" href="03-fix-standards-support.html">← FIX Standards Support Matrix</a><a class="next" href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor →</a></footer>
   </main>
 </div>
 <button class="totop" aria-label="Back to top" title="Back to top">↑</button>
