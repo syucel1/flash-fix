@@ -17,3 +17,4 @@ rootProject.name = "turing-fix"
 
 include("turingfix-core")
 include("turingfix-testkit")
+include("turingfix-tagvalue")
