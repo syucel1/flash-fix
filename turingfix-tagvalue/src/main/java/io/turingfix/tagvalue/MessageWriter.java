@@ -1,9 +1,13 @@
 package io.turingfix.tagvalue;
 
+import static io.turingfix.tagvalue.Tags.EQUALS;
+import static io.turingfix.tagvalue.Tags.SOH;
+
 import io.turingfix.core.HotPath;
 import io.turingfix.core.buffer.Bytes;
 import io.turingfix.core.number.AsciiLongs;
 import io.turingfix.core.number.Decimal;
+import io.turingfix.core.text.AsciiNumbers;
 import io.turingfix.core.time.TimestampFormatter;
 import io.turingfix.core.time.TimestampPrecision;
 
@@ -31,8 +35,6 @@ public final class MessageWriter {
 
   /** Max digits reserved for BodyLength. 9999999 bytes is far above any sane message size. */
   static final int BODY_LENGTH_DIGITS = 7;
-
-  private static final byte SOH = 1;
 
   private final TimestampFormatter timestamps = new TimestampFormatter();
 
@@ -132,7 +134,7 @@ public final class MessageWriter {
    */
   public int finish() {
     int bodyLength = position - bodyStart;
-    int digits = digitCount(bodyLength);
+    int digits = AsciiNumbers.digitCount(bodyLength);
     if (digits > BODY_LENGTH_DIGITS) {
       throw new IllegalStateException("message body too large: " + bodyLength);
     }
@@ -143,7 +145,7 @@ public final class MessageWriter {
     AsciiLongs.putPadded(buffer, p, bodyLength, digits);
     p -= 2;
     buffer.putByte(p, (byte) '9');
-    buffer.putByte(p + 1, (byte) '=');
+    buffer.putByte(p + 1, EQUALS);
     buffer.putByte(--p, SOH);
     int n = beginString.length();
     p -= n;
@@ -152,17 +154,11 @@ public final class MessageWriter {
     }
     p -= 2;
     buffer.putByte(p, (byte) '8');
-    buffer.putByte(p + 1, (byte) '=');
+    buffer.putByte(p + 1, EQUALS);
     messageOffset = p;
 
-    int sum = Checksum.compute(buffer, messageOffset, position - messageOffset);
-    ensure(7);
-    buffer.putByte(position++, (byte) '1');
-    buffer.putByte(position++, (byte) '0');
-    buffer.putByte(position++, (byte) '=');
-    AsciiLongs.putPadded(buffer, position, sum, 3);
-    position += 3;
-    buffer.putByte(position++, SOH);
+    ensure(Trailer.LENGTH);
+    position = Trailer.write(buffer, messageOffset, position);
     return position - messageOffset;
   }
 
@@ -176,11 +172,6 @@ public final class MessageWriter {
     return position - bodyStart;
   }
 
-  /** First byte after the reserved header gap. */
-  int bodyStart() {
-    return bodyStart;
-  }
-
   /** Offset the caller passed to {@link #begin}. */
   public int startOffset() {
     return start;
@@ -189,7 +180,7 @@ public final class MessageWriter {
   private void writeTag(int tag) {
     ensure(11);
     position += AsciiLongs.putPositive(buffer, position, tag);
-    buffer.putByte(position++, (byte) '=');
+    buffer.putByte(position++, EQUALS);
   }
 
   private void ensure(int bytes) {
@@ -197,14 +188,5 @@ public final class MessageWriter {
       throw new IndexOutOfBoundsException(
           "message does not fit: need " + bytes + " at " + position + ", limit " + limit);
     }
-  }
-
-  static int digitCount(int value) {
-    int digits = 1;
-    while (value >= 10) {
-      value /= 10;
-      digits++;
-    }
-    return digits;
   }
 }

@@ -1,9 +1,13 @@
 package io.turingfix.tagvalue;
 
+import static io.turingfix.tagvalue.Tags.EQUALS;
+import static io.turingfix.tagvalue.Tags.SOH;
+
 import io.turingfix.core.HotPath;
 import io.turingfix.core.Status;
 import io.turingfix.core.buffer.Bytes;
 import io.turingfix.core.number.AsciiLongs;
+import io.turingfix.core.text.AsciiNumbers;
 import io.turingfix.core.time.TimestampFormatter;
 import io.turingfix.core.time.TimestampPrecision;
 
@@ -23,8 +27,6 @@ import io.turingfix.core.time.TimestampPrecision;
  */
 @HotPath
 public final class ResendStamper {
-
-  private static final byte SOH = 1;
 
   private final TimestampFormatter timestamps = new TimestampFormatter();
   private final TimestampPrecision precision;
@@ -80,7 +82,7 @@ public final class ResendStamper {
         continue;
       }
       // tag=value| copied raw
-      int from = fields.offsets[i] - tagWidth(tag) - 1;
+      int from = fields.offsets[i] - AsciiNumbers.digitCount(tag) - 1;
       int span = fields.offsets[i] + fields.lengths[i] + 1 - from;
       out.putBytes(pos, src, from, span);
       pos += span;
@@ -89,21 +91,13 @@ public final class ResendStamper {
     int bodyLength = pos - bodyStart;
     AsciiLongs.putPadded(out, outOffset + (lengthDigitsAt - offset), bodyLength, lengthDigits);
 
-    int sum = Checksum.compute(out, outOffset, pos - outOffset);
-    pos = writeTag(out, pos, Tags.CHECKSUM);
-    AsciiLongs.putPadded(out, pos, sum, 3);
-    pos += 3;
-    out.putByte(pos++, SOH);
+    pos = Trailer.write(out, outOffset, pos);
     return pos - outOffset;
   }
 
   private static int writeTag(Bytes out, int pos, int tag) {
     pos += AsciiLongs.putPositive(out, pos, tag);
-    out.putByte(pos, (byte) '=');
+    out.putByte(pos, EQUALS);
     return pos + 1;
-  }
-
-  private static int tagWidth(int tag) {
-    return tag < 10 ? 1 : tag < 100 ? 2 : tag < 1000 ? 3 : tag < 10_000 ? 4 : MessageWriter.digitCount(tag);
   }
 }
