@@ -15,6 +15,9 @@ import java.util.Map;
  *   <tr><td>LogonTimeout / LogoutTimeout</td><td>10 / 2 seconds</td></tr>
  *   <tr><td>ResetOnLogon, ResetOnLogout, ResetOnDisconnect</td><td>N</td></tr>
  *   <tr><td>CheckCompID</td><td>Y</td></tr>
+ *   <tr><td>ResendRequestChunkSize</td><td>0 (ask for the whole gap at once)</td></tr>
+ *   <tr><td>EnableNextExpectedMsgSeqNum</td><td>N (tag 789 on Logon, FIX 4.4+)</td></tr>
+ *   <tr><td>CheckLatency / MaxLatency</td><td>Y / 120 seconds (SendingTime accuracy)</td></tr>
  * </table>
  */
 public record SessionSettings(
@@ -27,25 +30,51 @@ public record SessionSettings(
     boolean resetOnLogon,
     boolean resetOnLogout,
     boolean resetOnDisconnect,
-    boolean checkCompId) {
+    boolean checkCompId,
+    int resendRequestChunkSize,
+    boolean enableNextExpectedMsgSeqNum,
+    boolean checkLatency,
+    int maxLatencySeconds) {
 
   public SessionSettings {
     if (heartBtIntSeconds <= 0) {
       throw new IllegalArgumentException("HeartBtInt must be positive");
     }
+    if (resendRequestChunkSize < 0 || maxLatencySeconds <= 0) {
+      throw new IllegalArgumentException("ResendRequestChunkSize must be >= 0 and MaxLatency > 0");
+    }
   }
 
   public static SessionSettings initiator(SessionId id, int heartBtInt) {
-    return new SessionSettings(id, true, heartBtInt, 0.5, 10, 2, false, false, false, true);
+    return new SessionSettings(id, true, heartBtInt, 0.5, 10, 2, false, false, false, true, 0, false, true, 120);
   }
 
   public static SessionSettings acceptor(SessionId id) {
-    return new SessionSettings(id, false, 30, 0.5, 10, 2, false, false, false, true);
+    return new SessionSettings(id, false, 30, 0.5, 10, 2, false, false, false, true, 0, false, true, 120);
   }
 
   public SessionSettings withResetOnLogon(boolean reset) {
     return new SessionSettings(
-        id, initiator, heartBtIntSeconds, testRequestDelayMultiplier, logonTimeoutSeconds, logoutTimeoutSeconds, reset, resetOnLogout, resetOnDisconnect, checkCompId);
+        id, initiator, heartBtIntSeconds, testRequestDelayMultiplier, logonTimeoutSeconds, logoutTimeoutSeconds, reset, resetOnLogout,
+        resetOnDisconnect, checkCompId, resendRequestChunkSize, enableNextExpectedMsgSeqNum, checkLatency, maxLatencySeconds);
+  }
+
+  public SessionSettings withResendRequestChunkSize(int chunk) {
+    return new SessionSettings(
+        id, initiator, heartBtIntSeconds, testRequestDelayMultiplier, logonTimeoutSeconds, logoutTimeoutSeconds, resetOnLogon, resetOnLogout,
+        resetOnDisconnect, checkCompId, chunk, enableNextExpectedMsgSeqNum, checkLatency, maxLatencySeconds);
+  }
+
+  public SessionSettings withNextExpectedMsgSeqNum(boolean enable) {
+    return new SessionSettings(
+        id, initiator, heartBtIntSeconds, testRequestDelayMultiplier, logonTimeoutSeconds, logoutTimeoutSeconds, resetOnLogon, resetOnLogout,
+        resetOnDisconnect, checkCompId, resendRequestChunkSize, enable, checkLatency, maxLatencySeconds);
+  }
+
+  public SessionSettings withLatencyCheck(boolean check, int maxSeconds) {
+    return new SessionSettings(
+        id, initiator, heartBtIntSeconds, testRequestDelayMultiplier, logonTimeoutSeconds, logoutTimeoutSeconds, resetOnLogon, resetOnLogout,
+        resetOnDisconnect, checkCompId, resendRequestChunkSize, enableNextExpectedMsgSeqNum, check, maxSeconds);
   }
 
   public static SessionSettings from(Map<String, String> s) {
@@ -64,7 +93,11 @@ public record SessionSettings(
         flag(s, "ResetOnLogon"),
         flag(s, "ResetOnLogout"),
         flag(s, "ResetOnDisconnect"),
-        !"N".equalsIgnoreCase(s.getOrDefault("CheckCompID", "Y")));
+        !"N".equalsIgnoreCase(s.getOrDefault("CheckCompID", "Y")),
+        Integer.parseInt(s.getOrDefault("ResendRequestChunkSize", "0")),
+        flag(s, "EnableNextExpectedMsgSeqNum"),
+        !"N".equalsIgnoreCase(s.getOrDefault("CheckLatency", "Y")),
+        Integer.parseInt(s.getOrDefault("MaxLatency", "120")));
   }
 
   private static String required(Map<String, String> s, String key) {

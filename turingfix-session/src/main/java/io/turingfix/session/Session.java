@@ -61,7 +61,14 @@ public final class Session {
   private int testRequestCounter;
   private String pendingTestRequest;
   private int resendTarget; // highest seq we asked to have resent, 0 when not waiting
+  private int resendChunkEnd; // end of the chunk asked for, 0 when the request was open-ended
   private boolean messageOpen;
+
+  // messages that arrived ahead of a gap, replayed once it closes
+  private final HoldQueue held = new HoldQueue(1 << 20, 4096);
+  private final Bytes heldMessage = Bytes.allocateDirect(64 * 1024);
+  private final FieldIndex heldFields = new FieldIndex(512);
+  private boolean draining;
 
   // resend replay state (one request at a time, on this thread)
   private long replayNow;
@@ -87,6 +94,8 @@ public final class Session {
     lastSent = now;
     pendingTestRequest = null;
     resendTarget = 0;
+    resendChunkEnd = 0;
+    held.clear();
     if (settings.initiator()) {
       boolean reset = settings.resetOnLogon();
       if (reset) {
@@ -119,6 +128,14 @@ public final class Session {
 
   /** A message that passed framing, tokenizing and validation. */
   public void onMessage(long now, Bytes buf, int offset, int length, FieldIndex fields) {
+    process(now, buf, offset, length, fields);
+    if (!draining && state.isLoggedOn()) {
+      continueResend(now);
+      drainHeld(now);
+    }
+  }
+
+  private void process(long now, Bytes buf, int offset, int length, FieldIndex fields) {
     lastReceived = now;
     view.wrap(buf, offset, length, fields);
     boolean logon = view.isMsgType("A");
@@ -153,6 +170,8 @@ public final class Session {
       }
       if (view.isMsgType("2")) {
         onResendRequest(now); // answer theirs even while we wait for ours
+      } else {
+        held.hold(seq, buf, offset, length); // play it once the gap is filled
       }
       requestResend(now, expected, seq);
       return;
@@ -234,9 +253,6 @@ public final class Session {
 
   private void advance(int seq) {
     store.setNextTargetSeqNum(seq + 1);
-    if (resendTarget != 0 && seq >= resendTarget) {
-      resendTarget = 0; // gap closed
-    }
   }
 
   private void onLogon(long now) {
@@ -311,18 +327,12 @@ public final class Session {
       return;
     }
     store.setNextTargetSeqNum((int) newSeq);
-    if (resendTarget != 0 && newSeq > resendTarget) {
-      resendTarget = 0;
-    }
   }
 
   private void onGapFill(int seq) {
     long newSeq = view.longValue(36);
     if (newSeq > seq) {
       store.setNextTargetSeqNum((int) newSeq);
-      if (resendTarget != 0 && newSeq > resendTarget) {
-        resendTarget = 0;
-      }
     } else {
       advance(seq);
     }
@@ -331,13 +341,62 @@ public final class Session {
   // --- resend -------------------------------------------------------------------------------
 
   private void requestResend(long now, int from, int received) {
-    if (resendTarget >= received) {
-      return; // already asked for this range
+    if (resendTarget != 0) {
+      // already waiting: the open request (or its later chunks) will cover this one too
+      resendTarget = Math.max(resendTarget, received);
+      return;
     }
     handler.onSequenceGap(id, from, received);
     resendTarget = received;
-    header("2", now).putLong(7, from).putLong(16, fix40or41 ? 999_999 : 0);
+    sendResendRequest(now, from);
+  }
+
+  // one ResendRequest: everything up to the end, or the next ResendRequestChunkSize messages
+  private void sendResendRequest(long now, int from) {
+    int chunk = settings.resendRequestChunkSize();
+    int end = chunk > 0 ? Math.min(from + chunk - 1, resendTarget - 1) : 0;
+    resendChunkEnd = end;
+    header("2", now).putLong(7, from).putLong(16, end > 0 ? end : fix40or41 ? 999_999 : 0);
     sendStored(now);
+  }
+
+  /** After progress: done with the gap, or time to ask for the next chunk. */
+  private void continueResend(long now) {
+    if (resendTarget == 0) {
+      return;
+    }
+    int next = store.nextTargetSeqNum();
+    if (next > resendTarget) {
+      resendTarget = 0;
+      resendChunkEnd = 0;
+    } else if (resendChunkEnd != 0 && next > resendChunkEnd && next < resendTarget) {
+      sendResendRequest(now, next);
+    }
+  }
+
+  /** Replays held messages that are now in sequence; drops ones a gap fill skipped over. */
+  private void drainHeld(long now) {
+    draining = true;
+    try {
+      while (!held.isEmpty() && state.isLoggedOn()) {
+        int seq = held.firstSeq();
+        int expected = store.nextTargetSeqNum();
+        if (seq < expected) {
+          held.dropFirst(); // a gap fill or a PossDup copy covered it
+        } else if (seq == expected) {
+          int len = held.takeFirst(heldMessage);
+          if (tokenizer.tokenize(heldMessage, 0, len, heldFields) < 0) {
+            continue; // can't happen for something that was valid when held
+          }
+          process(now, heldMessage, 0, len, heldFields);
+          continueResend(now);
+        } else {
+          break; // still a gap in front of it
+        }
+      }
+    } finally {
+      draining = false;
+    }
   }
 
   private final MessageStore.Visitor replay = this::replayOne;
@@ -576,5 +635,10 @@ public final class Session {
   /** True while we wait for the counterparty to fill a gap we asked about. */
   public boolean isResending() {
     return resendTarget != 0;
+  }
+
+  /** Messages waiting for a gap to be filled. */
+  public int heldMessages() {
+    return held.size();
   }
 }
