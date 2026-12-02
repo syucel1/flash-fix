@@ -1,0 +1,165 @@
+{
+  "index_patterns": [
+    "turingfix-*"
+  ],
+  "priority": 200,
+  "_meta": {
+    "description": "TuringFix ECS logs: FIX messages (turingfix.messages) and session events (turingfix.events)"
+  },
+  "template": {
+    "settings": {
+      "index.lifecycle.name": "turingfix",
+      "index.default_pipeline": "turingfix",
+      "index.number_of_shards": 1,
+      "index.number_of_replicas": 0,
+      "index.refresh_interval": "5s",
+      "index.mapping.total_fields.limit": 2000,
+      "index.codec": "best_compression"
+    },
+    "mappings": {
+      "dynamic": true,
+      "date_detection": false,
+      "properties": {
+        "@timestamp": {
+          "type": "date_nanos"
+        },
+        "message": {
+          "type": "match_only_text"
+        },
+        "ecs": {
+          "properties": {
+            "version": {
+              "type": "keyword"
+            }
+          }
+        },
+        "event": {
+          "properties": {
+            "kind": {
+              "type": "keyword"
+            },
+            "category": {
+              "type": "keyword"
+            },
+            "type": {
+              "type": "keyword"
+            },
+            "dataset": {
+              "type": "keyword"
+            },
+            "action": {
+              "type": "keyword"
+            },
+            "outcome": {
+              "type": "keyword"
+            },
+            "ingested": {
+              "type": "date"
+            }
+          }
+        },
+        "log": {
+          "properties": {
+            "level": {
+              "type": "keyword"
+            },
+            "logger": {
+              "type": "keyword"
+            }
+          }
+        },
+        "error": {
+          "properties": {
+            "type": {
+              "type": "keyword"
+            },
+            "message": {
+              "type": "match_only_text"
+            }
+          }
+        },
+        "service": {
+          "properties": {
+            "name": {
+              "type": "keyword"
+            },
+            "node": {
+              "properties": {
+                "name": {
+                  "type": "keyword"
+                }
+              }
+            }
+          }
+        },
+        "fix": {
+          "properties": {
+            "direction": {
+              "type": "keyword"
+            },
+            "session": {
+              "type": "keyword"
+            },
+            "begin_string": {
+              "type": "keyword"
+            },
+            "msg_type": {
+              "type": "keyword"
+            },
+            "msg_type_name": {
+              "type": "keyword"
+            },
+            "msg_seq_num": {
+              "type": "long"
+            },
+            "expected_seq_num": {
+              "type": "long"
+            },
+            "sender_comp_id": {
+              "type": "keyword"
+            },
+            "target_comp_id": {
+              "type": "keyword"
+            },
+            "route": {
+              "type": "keyword"
+            },
+            "sending_time": {
+              "type": "keyword"
+            },
+            "poss_dup": {
+              "type": "boolean"
+            },
+            "length": {
+              "type": "integer"
+            },
+            "state": {
+              "type": "keyword"
+            },
+            "raw": {
+              "type": "wildcard"
+            },
+            "fields": {
+              "type": "flattened",
+              "depth_limit": 3,
+              "ignore_above": 1024
+            },
+            "reject": {
+              "properties": {
+                "reason_code": {
+                  "type": "integer"
+                },
+                "reason": {
+                  "type": "keyword"
+                },
+                "ref_tag": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

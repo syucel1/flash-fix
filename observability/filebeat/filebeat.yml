@@ -1,0 +1,37 @@
+# Ships TuringFix's ECS NDJSON logs to Elasticsearch.
+# The engine writes one JSON document per line (MessageLogFile); rolled files (name.1.ndjson ...)
+# are followed by file identity, so nothing is shipped twice.
+
+filebeat.inputs:
+  - type: filestream
+    id: turingfix-logs
+    paths:
+      - /logs/*.ndjson
+    prospector.scanner.check_interval: 1s
+    close.on_state_change.renamed: false
+    parsers:
+      - ndjson:
+          target: ""
+          overwrite_keys: true
+          expand_keys: true
+          add_error_key: true
+          message_key: message
+
+processors:
+  - drop_fields:
+      fields: ["agent", "input", "host.os", "log.file.device_id", "log.file.inode", "log.file.fingerprint"]
+      ignore_missing: true
+
+setup.ilm.enabled: false
+setup.template.enabled: false
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  # turingfix-turingfix.messages-2026.12.01 / turingfix-turingfix.events-...
+  index: "turingfix-%{[event.dataset]}-%{+yyyy.MM.dd}"
+  pipeline: turingfix
+  bulk_max_size: 2048
+  compression_level: 1
+
+logging.level: info
+logging.metrics.enabled: false

@@ -18,3 +18,7 @@ Thumbs.db
 build/
 !gradle/wrapper/gradle-wrapper.jar
 *.hprof
+
+# demo output
+observability/logs/
+observability/recordings/

@@ -1,0 +1,86 @@
+# Alert rules for TuringFix. Thresholds are starting points; tune per venue.
+groups:
+  - name: turingfix-engine
+    rules:
+      - alert: TuringFixDown
+        expr: up{job="turingfix"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "TuringFix metrics endpoint {{ $labels.instance }} is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for a minute. The engine may have stopped."
+
+      - alert: TuringFixGarbageCollection
+        # the engine is meant to be zero-GC once warmed up; any collection is worth a look
+        expr: sum by (node) (increase(turingfix_jvm_gc_collections_total[15m])) > 0 and on (node) min by (node) (turingfix_process_uptime_seconds) > 900
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "GC activity on {{ $labels.node }}"
+          description: "{{ $value }} collections in 15 minutes after warm-up. Something on a steady-state path is allocating."
+
+      - alert: TuringFixHeapHigh
+        expr: turingfix_jvm_memory_used_bytes{area="heap"} / on (node) turingfix_jvm_memory_max_bytes{area="heap"} > 0.85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Heap above 85% on {{ $labels.node }}"
+
+  - name: turingfix-sessions
+    rules:
+      - alert: TuringFixRejectRateHigh
+        expr: |
+          sum by (node, session) (rate(turingfix_fix_rejects_total[5m]))
+            / sum by (node, session) (rate(turingfix_fix_messages_total{direction="in"}[5m])) > 0.01
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 1% of messages rejected on {{ $labels.session }}"
+          description: "Reject ratio {{ $value | humanizePercentage }}. Check the Kibana 'FIX rejects' search for reasons."
+
+      - alert: TuringFixGarbledInput
+        expr: sum by (node, session) (increase(turingfix_fix_garbled_total[5m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Garbled data on {{ $labels.session }}"
+          description: "{{ $value }} garbled frames in 5 minutes - a broken counterparty or a network problem."
+
+      - alert: TuringFixDecodeLatencyHigh
+        expr: |
+          histogram_quantile(0.99, sum by (node, session, le) (rate(turingfix_fix_decode_latency_seconds_bucket[5m]))) > 0.00005
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "p99 decode latency above 50µs on {{ $labels.session }}"
+
+      - alert: TuringFixSessionSilent
+        # logged on but nothing received for two minutes: heartbeats should keep arriving
+        expr: |
+          turingfix_session_logged_on == 1
+            and on (node, session) sum by (node, session) (rate(turingfix_fix_messages_total{direction="in"}[2m])) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "No inbound traffic on {{ $labels.session }}"
+
+  - name: turingfix-pipeline
+    rules:
+      - alert: TuringFixRecorderDropping
+        expr: sum by (node) (increase(turingfix_recorder_dropped_total[5m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Flight recorder dropping events on {{ $labels.node }}"
+          description: "The recording writer can't keep up; the recording has holes. Check disk throughput."
+
+      - alert: TuringFixLogDropping
+        expr: sum by (node) (increase(turingfix_log_dropped_total[5m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Message log dropping lines on {{ $labels.node }}"
+
+      - alert: TuringFixRingFilling
+        expr: turingfix_ring_used_bytes / on (node, ring) turingfix_ring_capacity_bytes > 0.75
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "Ring {{ $labels.ring }} more than 75% full on {{ $labels.node }}"

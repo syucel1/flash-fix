@@ -1,0 +1,55 @@
+{
+  "description": "TuringFix: stamp ingest time, derive a few handy fields, tidy what Filebeat adds",
+  "processors": [
+    {
+      "set": {
+        "field": "event.ingested",
+        "value": "{{{_ingest.timestamp}}}"
+      }
+    },
+    {
+      "set": {
+        "if": "ctx.fix?.sender_comp_id != null && ctx.fix?.target_comp_id != null",
+        "field": "fix.route",
+        "value": "{{{fix.sender_comp_id}}}->{{{fix.target_comp_id}}}"
+      }
+    },
+    {
+      "set": {
+        "if": "ctx.fix?.reject != null",
+        "field": "log.level",
+        "value": "warn",
+        "override": false
+      }
+    },
+    {
+      "remove": {
+        "field": [
+          "agent.ephemeral_id",
+          "agent.id"
+        ],
+        "ignore_missing": true
+      }
+    },
+    {
+      "remove": {
+        "field": "log.offset",
+        "ignore_missing": true
+      }
+    }
+  ],
+  "on_failure": [
+    {
+      "set": {
+        "field": "error.message",
+        "value": "{{ _ingest.on_failure_message }}"
+      }
+    },
+    {
+      "set": {
+        "field": "event.kind",
+        "value": "pipeline_error"
+      }
+    }
+  ]
+}
