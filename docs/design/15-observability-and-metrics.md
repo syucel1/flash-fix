@@ -1,6 +1,6 @@
 # Observability and Metrics
 
-> **Status:** draft v1 (design commit 7)\
+> **Status:** draft v2 (Java rework, design commit 14)\
 > **Satisfies:** FR-OBS-01..05, FR-STO-05, G8, NFR-DET-02
 
 Observability must not cost latency. Everything observable is produced on the shard as a **compact binary record** written to an SPSC ring, and formatted, aggregated and exported on the **service thread**.
@@ -16,7 +16,8 @@ flowchart LR
     SV --> M["Metrics registry"]
     M --> P["Prometheus endpoint"]
     M --> A["Admin interface"]
-    SV --> H["HdrHistogram snapshots"]
+    SV --> H["Histogram snapshots"]
+    SV --> JF["JFR events + JMX MBeans"]
 ```
 
 ## Logging
@@ -32,15 +33,15 @@ flowchart LR
 
 ### How
 
-- The shard writes a record `{type, session, ts, len, bytes}` to its log ring with a single `memcpy`. If the ring is full, the record is **dropped and counted** (`tfx_log_dropped_total`). Logging never blocks trading. `TFX.LogPolicy=block` exists for compliance environments that prefer stalling to loss.
+- The shard writes a record `{type, session, ts, len, bytes}` to its log ring with a single bulk copy into off-heap memory. If the ring is full, the record is **dropped and counted** (`tfx_log_dropped_total`). Logging never blocks trading. `TFX.LogPolicy=block` exists for compliance environments that prefer stalling to loss.
 - The service thread writes binary log segments (same record framing as the journal) and, if `FileLogPath` is set, QuickFIX-compatible text files: `<SessionID>.messages.current.log` and `<SessionID>.event.current.log`. Existing log-scraping tools keep working.
-- Event messages are **format strings plus arguments** recorded as IDs and raw values, formatted later on the service thread (the NanoLog / Quill style). Recording costs about 10–20 ns.
+- Event messages are **format strings plus arguments** recorded as IDs and raw values, formatted later on the service thread (the NanoLog / Chronicle-style "deferred formatting" approach). Recording costs about 20–40 ns and allocates nothing; no SLF4J or `String` work happens on the shard.
 - Password fields are masked at formatting time ([Security](12-security.md#secrets-handling-nfr-sec-02)).
 - Screen logging (`ScreenLogShowIncoming`, …) is supported for development and runs through the same pipeline.
 
 ## Metrics
 
-Per-session counters and gauges live in a cache-line-aligned struct owned by the shard and **written with plain stores**. The service thread reads them periodically. Relaxed atomics are used where torn reads matter (64-bit values on 32-bit platforms); no locks are used.
+Per-session counters and gauges live in an **off-heap counters region** (one padded 64-byte slot per counter), owned by the shard and **written with `VarHandle.setOpaque` / plain-ordered stores**. The service thread reads them periodically with `getOpaque`; no locks are used. Because the region can be a memory-mapped file (`TFX.CountersFile`), an external process (`tfxadmin stat`) can read live counters without touching the JVM, in the style of Aeron's `AeronStat`.
 
 | Metric | Type | Labels |
 |---|---|---|
@@ -57,13 +58,16 @@ Per-session counters and gauges live in a cache-line-aligned struct owned by the
 | `tfx_shard_loop_iterations_total`, `tfx_shard_busy_ratio` | counter / gauge | shard |
 | `tfx_callback_duration_max_ns` | gauge | shard (watchdog for blocking apps) |
 | `tfx_log_dropped_total`, `tfx_journal_sync_lag_ms` | counter / gauge | shard |
-| `tfx_tsc_drift_ppm` | gauge | process |
+| `tfx_clock_drift_ns` | gauge | process |
+| `tfx_gc_count`, `tfx_gc_pause_ms_total` | counter | process, collector (should stay flat after warm-up) |
+| `tfx_allocated_bytes` | gauge | shard thread (`ThreadMXBean`, sampled by the service thread; must stay flat) |
+| `tfx_safepoint_time_ms_total` | counter | process (from JFR `SafepointBegin`/`End`) |
 
 Export: Prometheus text format on `TFX.Metrics.Listen` (FR-OBS-05), plus a JSON snapshot through the admin interface.
 
 ## Latency histograms
 
-TuringFix measures itself (FR-OBS-03) using HdrHistogram (3 significant digits, 1 ns – 10 s range):
+TuringFix measures itself (FR-OBS-03) with pre-allocated histograms: an in-house log-linear histogram by default, or HdrHistogram through the optional `turingfix-obs-hdr` module (3 significant digits, 1 ns – 10 s range). Recording never allocates:
 
 | Histogram | Start | End |
 |---|---|---|
@@ -74,13 +78,18 @@ TuringFix measures itself (FR-OBS-03) using HdrHistogram (3 significant digits, 
 | `outbound` | `send()` called | `send()` syscall returned (or bypass equivalent) |
 | `tick_to_trade` (opt.) | Inbound read | First outbound send caused within the callback |
 
-- Timestamps come from the TSC, and each sample is one `rdtscp`. Sampling is configurable (`TFX.LatencySampling=1/1|1/16|off`) to bound overhead.
+- Timestamps come from `System.nanoTime()`, and each sample is one call (~20 ns). Sampling is configurable (`TFX.LatencySampling=1/1|1/16|off`) to bound overhead.
 - Each shard records into its own histogram. The service thread swaps and merges histograms on an interval (double buffering, no locks), so they never contend.
 - Histograms are exposed as Prometheus summaries (p50, p90, p99, p99.9, p99.99, max), dumped on shutdown, and readable with `tfxadmin latency`.
 
+## JFR and GC evidence
+
+- TuringFix defines **custom JFR events** (`io.turingfix.SessionLogon`, `SessionLogout`, `SequenceGap`, `ResendCompleted`, `SlowConsumer`, `Backpressure`), committed from the service thread from shard event records. They are never emitted per message, so continuous JFR recording in production is cheap.
+- The service thread subscribes to JDK events (`jdk.GarbageCollection`, `jdk.SafepointBegin`, `jdk.ObjectAllocationSample`) through a JFR `RecordingStream`. Any GC or allocation sample attributed to a shard thread after warm-up raises a **zero-GC violation** event, increments `tfx_zero_gc_violations_total` and is logged with the allocation stack trace. That is the production counterpart of the CI allocation tests.
+
 ## Admin interface
 
-A small request/response protocol on `TFX.Admin.Listen` (localhost TCP or a Unix socket; JSON lines), served by the service thread. Commands that change session state are forwarded to the owning shard through its control ring and executed there, so session state remains single-writer.
+Two front ends, both served by the service thread: **JMX MBeans** (one per session plus one for the engine, compatible in spirit with `quickfixj-jmx`), and a small request/response protocol on `TFX.Admin.Listen` (localhost TCP or a Unix-domain socket via `UnixDomainSocketAddress`; JSON lines). Commands that change session state are forwarded to the owning shard through its control ring and executed there, so session state remains single-writer.
 
 | Command | Effect |
 |---|---|
@@ -93,7 +102,7 @@ A small request/response protocol on `TFX.Admin.Listen` (localhost TCP or a Unix
 | `log-level <component> <level>` | Adjust event log verbosity |
 | `metrics` / `latency` | Snapshots |
 
-`tfxadmin` is the CLI client. The same API is available in-process via `Engine::admin()`.
+`tfxadmin` is the CLI client. The same API is available in-process via `Engine.admin()`, and through JMX for tools such as JConsole or JDK Mission Control.
 
 ## Tooling
 

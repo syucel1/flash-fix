@@ -1,97 +1,114 @@
 # Application API
 
-> **Status:** draft v1 (design commit 7)\
+> **Status:** draft v2 (Java rework, design commit 14)\
 > **Satisfies:** FR-API-01..05, FR-SES-09..10, G7, NFR-DET-01
 
 ## Design goals
 
-1. **Familiar.** A QuickFIX developer recognises the seven callbacks, the session ID and the settings on day one.
-2. **Zero-copy and zero-allocation** in steady state, with the cost of convenience explicit (`copy`, `detach`).
-3. **Hard to misuse.** View lifetimes are clear, sends return `Expected`, and protocol decisions are expressed as return values, not exceptions.
+1. **Familiar.** A QuickFIX/J developer recognises the seven callbacks, the session ID and the settings on day one.
+2. **Zero-GC** in steady state: flyweights in, flyweights out, and the cost of convenience is explicit (`…AsString()`, `copyTo`, `detach`).
+3. **Hard to misuse.** View lifetimes are clear, sends return a status, and protocol decisions are return values, not exceptions.
 4. **Wire-agnostic.** The same handler code runs over tagvalue/FIX and SBE/FIXP sessions.
 
 ## Application callbacks
 
-```cpp
-namespace tfx {
-class Application {
-public:
-    virtual ~Application() = default;
-    virtual void   on_create (const SessionId&) noexcept {}
-    virtual void   on_logon  (Session&) noexcept {}
-    virtual void   on_logout (Session&, LogoutReason) noexcept {}
-    // Outbound admin (e.g. add credentials to Logon). Return Proceed or DoNotSend (for non-Logon messages).
-    virtual Decision to_admin  (OutboundAdmin&, Session&) noexcept { return Decision::Proceed; }
-    // Inbound admin (e.g. validate Logon credentials). Return Proceed or RejectLogon{text}.
-    virtual Decision from_admin(const InboundMessage&, Session&) noexcept { return Decision::Proceed; }
-    // Outbound application message (also called for resends with possdup=true). DoNotSend → gap fill.
-    virtual Decision to_app    (OutboundApp&, Session&, PossDup) noexcept { return Decision::Proceed; }
-    // Inbound application message. Return Proceed, Reject::business(...), or Reject::session(...).
-    virtual Decision from_app  (const InboundMessage&, Session&) noexcept = 0;
-};
+```java
+package io.turingfix.engine;
+
+public interface Application {
+    default void onCreate(SessionId id) {}
+    default void onLogon(Session session) {}
+    default void onLogout(Session session, LogoutReason reason) {}
+
+    /** Outbound admin message (e.g. add credentials to Logon). Return PROCEED or DO_NOT_SEND (non-Logon only). */
+    default int toAdmin(OutboundMessage message, Session session) { return Decision.PROCEED; }
+
+    /** Inbound admin message (e.g. validate Logon credentials). Return PROCEED or Decision.rejectLogon(reasonCode). */
+    default int fromAdmin(MessageView message, Session session) { return Decision.PROCEED; }
+
+    /** Outbound application message, also called for resends with possDup = true. DO_NOT_SEND → gap fill. */
+    default int toApp(OutboundMessage message, Session session, boolean possDup) { return Decision.PROCEED; }
+
+    /** Inbound application message. Return PROCEED, Decision.businessReject(reason, refTag) or Decision.sessionReject(reason, refTag). */
+    int fromApp(MessageView message, Session session);
 }
 ```
 
-| QuickFIX | TuringFix | Difference |
-|---|---|---|
-| `onCreate(SessionID)` | `on_create(SessionId)` | Same |
-| `onLogon(SessionID)` | `on_logon(Session&)` | A session handle, so the app can send without a lookup |
-| `onLogout(SessionID)` | `on_logout(Session&, LogoutReason)` | The reason is provided |
-| `toAdmin(Message&, SessionID)` | `to_admin(OutboundAdmin&, Session&)` | Mutable outbound view |
-| `fromAdmin(...) throw(RejectLogon, …)` | `from_admin(...) → Decision` | Decision values instead of exceptions (ADR-0004) |
-| `toApp(...) throw(DoNotSend)` | `to_app(..., PossDup) → Decision` | `PossDup` explicit |
-| `fromApp(...) throw(FieldNotFound, IncorrectTagValue, UnsupportedMessageType)` | `from_app(...) → Decision` | Field errors are values; `Reject::business(BusinessRejectReason, text)` |
+Decisions are encoded `int`s (`io.turingfix.engine.Decision`), so returning a reject allocates nothing. Optional reject text is set on the session's reusable `RejectText` buffer before returning.
 
-Callbacks run on the **shard thread** that owns the session (`TFX.AppDispatch=inline`). With `TFX.AppDispatch=queue`, inbound messages are copied into an SPSC ring to an application thread, where the same callbacks run. In that mode `Decision` values for admin callbacks still execute on the shard thread, through a small synchronous admin hook, so Logon decisions never wait on a queue.
+| QuickFIX/J (`quickfix.Application`) | TuringFix | Difference |
+|---|---|---|
+| `onCreate(SessionID)` | `onCreate(SessionId)` | Same |
+| `onLogon(SessionID)` | `onLogon(Session)` | A session handle, so the app can send without a lookup |
+| `onLogout(SessionID)` | `onLogout(Session, LogoutReason)` | The reason is provided |
+| `toAdmin(Message, SessionID)` | `toAdmin(OutboundMessage, Session) → int` | Mutable outbound flyweight |
+| `fromAdmin(...) throws FieldNotFound, IncorrectDataFormat, IncorrectTagValue, RejectLogon` | `fromAdmin(MessageView, Session) → int` | Decision values instead of checked exceptions ([ADR-0008](adr/0008-zero-gc-programming-model.md)) |
+| `toApp(...) throws DoNotSend` | `toApp(OutboundMessage, Session, boolean possDup) → int` | `possDup` explicit |
+| `fromApp(...) throws FieldNotFound, IncorrectDataFormat, IncorrectTagValue, UnsupportedMessageType` | `fromApp(MessageView, Session) → int` | Field errors are values; `Decision.businessReject(...)` |
+
+Callbacks run on the **shard thread** that owns the session (`TFX.AppDispatch=inline`). With `TFX.AppDispatch=queue`, inbound messages are copied into an SPSC ring to an application thread, where `fromApp` runs. Admin callbacks (`fromAdmin`, `toAdmin`) still run on the shard thread, so Logon decisions never wait on a queue.
 
 ## Message views and builders
 
 ### Inbound
 
-`InboundMessage` is a wire-agnostic view (tagvalue `MessageView` or SBE decoder underneath):
+`MessageView` is the zero-copy flyweight over the received bytes. Generated decoders give typed access (see [Dictionaries and Code Generation](06-dictionary-and-codegen.md#generated-flyweight-example)):
 
-```cpp
-Decision from_app(const tfx::InboundMessage& msg, tfx::Session& s) noexcept override {
-    return fix44::dispatch(msg, *this);            // generated cracker → typed on(...) overloads
-}
+```java
+public final class OrderGateway implements Application, Fix44Handler {
+    private final Fix44Dispatcher dispatcher = new Fix44Dispatcher();   // owns reusable decoders
+    private final Decimal lastPx = new Decimal();                        // reusable holders
+    private final Decimal lastQty = new Decimal();
 
-Decision on(const fix44::ExecutionReport& er, tfx::Session& s) noexcept {
-    if (er.exec_type() == fix44::ExecType::Trade) {
-        book_.fill(er.cl_ord_id(), er.last_qty(), er.last_px());   // string_view + Decimal, no copies
+    @Override
+    public int fromApp(MessageView message, Session session) {
+        return dispatcher.dispatch(message, session, this);              // generated "message cracker"
     }
-    for (auto party : er.parties()) { /* group iteration, no allocation */ }
-    return Decision::Proceed;
-}
 
-Decision on_unhandled(const tfx::InboundMessage& msg, tfx::Session&) noexcept {
-    return tfx::Reject::business(tfx::BusinessRejectReason::UnsupportedMessageType);
+    @Override
+    public int onExecutionReport(ExecutionReportDecoder er, Session session) {
+        if (er.execType() == ExecType.TRADE) {
+            book.fill(er.clOrdId(), er.lastQty(lastQty), er.lastPx(lastPx));   // CharSequence + Decimal, no copies
+        }
+        PartiesDecoder parties = er.parties();
+        while (parties.next()) { /* group iteration, no allocation */ }
+        return Decision.PROCEED;
+    }
+
+    @Override
+    public int onUnhandled(MessageView message, Session session) {
+        return Decision.businessReject(BusinessRejectReason.UNSUPPORTED_MESSAGE_TYPE, 0);
+    }
 }
 ```
 
-**Lifetime rule:** views are valid until the callback returns. To keep a message, call `msg.copy_to(buffer)` (caller-owned) or `msg.detach(pool)` (pool-owned handle, returned to the pool on destruction).
+**Lifetime rule:** views and the `CharSequence`s they return are valid until the callback returns. To keep data, copy it into application-owned structures (`MutableAsciiBuffer`, primitives), or call `message.detach(pool)` to keep the whole message in a pooled holder.
 
 ### Outbound
 
 Three ways to build, from the most convenient to the fastest:
 
-```cpp
-// 1. Generated builder: typed, encodes straight into the session's send buffer.
-auto r = s.send([&](fix44::NewOrderSingleBuilder& b) {
-    b.cl_ord_id(next_id()).side(fix44::Side::Buy).symbol("VOD.L")
-     .order_qty(Decimal{1000}).ord_type(fix44::OrdType::Limit).price(Decimal{"72.15"})
-     .transact_time(s.now());
-});
-if (!r) handle(r.error());                        // e.g. Error::Backpressure, Error::NotLoggedOn
+```java
+// 1. Generated encoder: typed, encodes straight into the session's off-heap send buffer.
+long seq = session.send(NewOrderSingleEncoder.class, e -> e      // non-capturing lambda: allocated once
+    .clOrdId(nextId)                                             // CharSequence or long-to-ASCII
+    .side(Side.BUY).symbol("VOD.L")                              // String literals are constants: no allocation
+    .orderQty(1_000, 0)                                          // mantissa, scale
+    .ordType(OrdType.LIMIT).price(7_215, 2)                      // 72.15
+    .transactTime(session.epochNanos()));
+if (seq < 0) handle(Status.describe((int) seq));                 // e.g. BACKPRESSURE, NOT_LOGGED_ON
 
 // 2. Template: constant fields pre-rendered once, only variable slots set per send.
-auto tmpl = s.make_template<fix44::NewOrderSingleTemplate>([](auto& t) {
-    t.account("ACC1").handl_inst('1').ord_type(fix44::OrdType::Limit).time_in_force(fix44::TimeInForce::Day);
-});
-s.send(tmpl.cl_ord_id(id).side(side).symbol(sym).order_qty(q).price(px).transact_time(s.now()));
+NewOrderSingleTemplate tmpl = session.newTemplate(NewOrderSingleTemplate.class, t -> t
+    .account("ACC1").handlInst('1').ordType(OrdType.LIMIT).timeInForce(TimeInForce.DAY));
+session.send(tmpl.clOrdId(id).side(side).symbol(sym).orderQty(qty, 0).price(px, 2)
+                 .transactTime(session.epochNanos()));
 
 // 3. Generic (dictionary-free) writer for tools and dynamic dialects.
-s.send_generic("D", [&](tv::FieldWriter& w) { w.add(11, id).add(54, '1').add(55, "VOD.L"); });
+session.sendGeneric('D', w -> w.add(11, id).add(54, '1').add(55, "VOD.L"));
 ```
+
+To stay garbage-free, the lambdas passed to `send` must be **non-capturing**: they are then single static instances. They receive per-send values through the encoder or session state. Code that captures local variables allocates a lambda per call, which ArchUnit flags in `@HotPath` classes. The alternative is an explicit pre-allocated `EncoderCallback` object with fields.
 
 The session stamps BeginString, CompIDs, MsgSeqNum, SendingTime and the trailer. Applications never set them.
 
@@ -99,42 +116,49 @@ The session stamps BeginString, CompIDs, MsgSeqNum, SendingTime and the trailer.
 
 | Call site | Path | Cost |
 |---|---|---|
-| Inside a callback, on the shard thread | Direct encode into the send ring | Lowest: no hand-off |
-| `Session::send` from another thread | Body encoded on the caller's thread into the shard's MPSC ring; the shard stamps the header and writes on its next loop iteration | One hand-off (~100–300 ns + loop latency) |
-| `Engine::send(SessionId, …)` | Lookup + as above | Same, plus a hash lookup |
+| Inside a callback, on the shard thread | Direct encode into the send buffer | Lowest: no hand-off |
+| `Session.send` from another thread | Body encoded on the caller's thread into a claimed slot of the shard's off-heap MPSC ring; the shard stamps the header and writes on its next loop iteration | One hand-off (~150–400 ns + loop latency) |
+| `Engine.send(SessionId, …)` | Lookup + as above | Same, plus a primitive-map lookup |
 
-Return values: `Expected<SeqNum>` on the shard thread (the assigned sequence number), and `Expected<SendTicket>` from other threads (the sequence number is reported via `on_sent` if subscribed). Errors: `NotLoggedOn` (configurable: queue until logon, or fail), `Backpressure`, `MessageTooLarge`, `ValidationFailed` (when outbound validation is enabled).
+Return values: a `long`. On the shard thread a value ≥ 0 is the assigned sequence number. From other threads a value ≥ 0 is a send ticket; the sequence number is reported via `onSent` if subscribed. Negative values are `Status` codes: `NOT_LOGGED_ON` (configurable: queue until logon, or fail), `BACKPRESSURE`, `MESSAGE_TOO_LARGE`, `VALIDATION_FAILED` (when outbound validation is enabled).
 
 ## Engine lifecycle
 
-```cpp
-int main() {
-    auto settings = tfx::load_settings("sessions.cfg").value();
-    MyApp app;
-    tfx::Engine engine{settings, app};             // validates, creates sessions, maps journals
-    engine.start();                                // starts shards + service thread; initiators connect
-    wait_for_signal();
-    engine.stop(tfx::StopMode::GracefulLogout, 5s);
+```java
+public static void main(String[] args) throws Exception {
+    Settings settings = Settings.load(Path.of("sessions.cfg"));
+    OrderGateway app = new OrderGateway();
+    try (Engine engine = Engine.create(settings, app)) {   // validates, creates sessions, maps journals
+        engine.warmUp();                                   // drives every hot path until C2-compiled
+        engine.start();                                    // starts shards + service thread; initiators connect
+        ShutdownSignal.await();
+        engine.stop(StopMode.GRACEFUL_LOGOUT, Duration.ofSeconds(5));
+    }
 }
 ```
 
-`Engine` replaces QuickFIX's `SocketInitiator`/`SocketAcceptor`/`Threaded*`: roles are per session, and threading is configuration ([ADR-0002](adr/0002-shard-per-core-threading.md)). `tfx::Initiator` and `tfx::Acceptor` aliases exist for readability and for the compat shim.
+`Engine` replaces QuickFIX/J's `SocketInitiator`, `SocketAcceptor` and their `Threaded*` variants: roles are per session, and threading is configuration ([ADR-0002](adr/0002-shard-per-core-threading.md)).
 
-## QuickFIX migration shim (FR-API-04)
+## QuickFIX/J migration shim (FR-API-04)
 
-`#include <turingfix/compat/quickfix.hpp>` provides source-level look-alikes for the most-used QuickFIX types: `FIX::Application`, `FIX::SessionID`, `FIX::Message`, `FIX::Session::sendToTarget`, `FIX::SocketInitiator`, `FIX::SessionSettings`, `FIX::FileStoreFactory`, `FIX::MessageCracker` and the field classes (`FIX::ClOrdID`, …).
+The `turingfix-compat-qfj` module lets an existing QuickFIX/J application run on TuringFix with **source-level** changes limited to its bootstrap code:
 
-- The shim translates `Decision`s to and from QuickFIX exceptions and builds owning `FIX::Message` objects. It is **convenient, not fast**: it allocates like QuickFIX does.
-- Migration path: compile the existing app against the shim (hours), then move hot handlers to native views one at a time (days), measuring with `tfxbench`.
-- Coverage target: the QuickFIX `examples/` applications (tradeclient, executor, ordermatch) compile and pass their scenarios with minimal changes. This is an M9 exit criterion.
+- It implements QuickFIX/J's `quickfix.Application` callback contract on top of the TuringFix engine. It creates real QuickFIX/J `quickfix.Message` objects (using `quickfixj-core`'s message classes) from TuringFix views, and translates `Decision`s to and from QuickFIX/J exceptions (`RejectLogon`, `DoNotSend`, `FieldNotFound`, `IncorrectTagValue`, `UnsupportedMessageType`).
+- It provides `io.turingfix.compat.qfj.TfxInitiator` / `TfxAcceptor`, which take QuickFIX/J's `SessionSettings`, `Application`, `MessageStoreFactory`-style arguments, plus a `Session.sendToTarget` equivalent.
+- `MessageCracker` subclasses work unchanged.
+- It is **convenient, not zero-GC**: it allocates exactly as QuickFIX/J does, but still benefits from TuringFix's session layer, journal and transport.
+
+Migration path: switch the bootstrap to `TfxInitiator` (hours), confirm behaviour with the acceptance and interop suites, then move hot handlers to native flyweights one at a time (days), measuring with `tfxbench` and JFR allocation profiles.
+
+Coverage target: the QuickFIX/J `quickfixj-examples` applications (Banzai, Executor, OrderMatch) run on the shim and pass their scenarios. This is an M9 exit criterion.
 
 ## Examples (shipped in `examples/`)
 
 | Example | Shows |
 |---|---|
-| `tradeclient` | Initiator; interactive order entry; builders |
+| `tradeclient` | Initiator; interactive order entry; encoders |
 | `executor` | Acceptor that fills every order; dispatch + templates |
 | `ordermatch` | Small matching engine; multiple sessions; market data |
 | `dualstack` | The same handler over FIX 4.4 tagvalue and FIXP-SBE, switched by configuration |
-| `quickfix_port` | An unmodified QuickFIX app compiled against the shim |
-| `latency_probe` | Ping-pong between two engines with HdrHistogram output |
+| `qfj-port` | A QuickFIX/J application (Banzai-style) running on the shim |
+| `latency-probe` | Ping-pong between two engines with histogram output and a GC-count check |

@@ -80,8 +80,8 @@
 <li><a href="#configuration" id="toc-configuration">Configuration</a>
 <ul>
 <li><a href="#format" id="toc-format">Format</a></li>
-<li><a href="#quickfix-compatible-keys"
-id="toc-quickfix-compatible-keys">QuickFIX-compatible keys</a></li>
+<li><a href="#quickfixj-compatible-keys"
+id="toc-quickfixj-compatible-keys">QuickFIX/J-compatible keys</a></li>
 <li><a href="#turingfix-extensions-tfx-namespace"
 id="toc-turingfix-extensions-tfx-namespace">TuringFix extensions
 (<code>TFX.</code> namespace)</a></li>
@@ -100,11 +100,12 @@ changes</a></li>
 <article class="content">
 <h1 id="configuration">Configuration</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 7)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+14)<br />
 <strong>Satisfies:</strong> FR-CFG-01..04, G7</p>
 </blockquote>
 <h2 id="format">Format</h2>
-<p>TuringFix reads the <strong>QuickFIX settings format</strong>
+<p>TuringFix reads the <strong>QuickFIX/J settings format</strong>
 unchanged (FR-CFG-01): INI-style text with one <code>[DEFAULT]</code>
 section and any number of <code>[SESSION]</code> sections. Session
 values override defaults. Comments start with <code>#</code>.</p>
@@ -120,8 +121,8 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">ReconnectInterval</span><span class="ot">=</span><span class="dv">5</span></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">UseDataDictionary</span><span class="ot">=</span><span class="st">Y</span></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dt">ValidateUserDefinedFields</span><span class="ot">=</span><span class="st">N</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">TimestampPrecision</span><span class="ot">=</span><span class="dv">6</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># TuringFix extensions use the TFX. prefix and are ignored by QuickFIX</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">TimeStampPrecision</span><span class="ot">=</span><span class="st">MICROS</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># TuringFix extensions use the TFX. prefix and are ignored by QuickFIX/J</span></span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Shards</span><span class="ot">=</span><span class="dv">2</span></span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.ShardCpuAffinity</span><span class="ot">=</span><span class="st">2,3</span></span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.IdleStrategy</span><span class="ot">=</span><span class="st">busy-spin</span></span>
@@ -149,9 +150,9 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="dt">SocketConnectPort</span><span class="ot">=</span><span class="dv">7001</span></span>
 <span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Protocol</span><span class="ot">=</span><span class="st">FIX</span></span>
 <span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Shard</span><span class="ot">=</span><span class="dv">1</span></span></code></pre></div>
-<h2 id="quickfix-compatible-keys">QuickFIX-compatible keys</h2>
-<p>Keys are grouped as QuickFIX documents them. All keys below have
-QuickFIX semantics and defaults unless marked otherwise.</p>
+<h2 id="quickfixj-compatible-keys">QuickFIX/J-compatible keys</h2>
+<p>Keys are grouped as QuickFIX/J documents them. All keys below have
+QuickFIX/J semantics and defaults unless marked otherwise.</p>
 <table>
 <thead>
 <tr class="header">
@@ -172,20 +173,19 @@ QuickFIX semantics and defaults unless marked otherwise.</p>
 <td>Role and schedule</td>
 <td><code>ConnectionType</code>, <code>StartTime</code>,
 <code>EndTime</code>, <code>StartDay</code>, <code>EndDay</code>,
-<code>LogonTime</code>, <code>LogoutTime</code>, <code>LogonDay</code>,
-<code>LogoutDay</code>, <code>TimeZone</code>,
-<code>UseLocalTime</code>, <code>NonStopSession</code></td>
+<code>Weekdays</code>, <code>TimeZone</code>,
+<code>NonStopSession</code></td>
 </tr>
 <tr class="odd">
 <td>Validation</td>
 <td><code>UseDataDictionary</code>, <code>DataDictionary</code>,
 <code>TransportDataDictionary</code>, <code>AppDataDictionary</code>,
-<code>ValidateLengthAndChecksum</code>,
+<code>ValidateIncomingMessage</code>, <code>ValidateChecksum</code>,
 <code>ValidateFieldsOutOfOrder</code>,
 <code>ValidateFieldsHaveValues</code>,
 <code>ValidateUserDefinedFields</code>,
-<code>AllowUnknownMsgFields</code>,
-<code>PreserveMessageFieldsOrder</code>, <code>CheckCompID</code>,
+<code>ValidateUnorderedGroupFields</code>,
+<code>AllowUnknownMsgFields</code>, <code>CheckCompID</code>,
 <code>CheckLatency</code>, <code>MaxLatency</code></td>
 </tr>
 <tr class="even">
@@ -195,51 +195,58 @@ QuickFIX semantics and defaults unless marked otherwise.</p>
 <code>ResetOnLogout</code>, <code>ResetOnDisconnect</code>,
 <code>RefreshOnLogon</code>, <code>SendRedundantResendRequests</code>,
 <code>ResendRequestChunkSize</code>,
-<code>SendNextExpectedMsgSeqNum</code>, <code>PersistMessages</code>,
-<code>TimestampPrecision</code>, <code>MillisecondsInTimeStamp</code>
-(legacy)</td>
+<code>EnableNextExpectedMsgSeqNum</code>, <code>PersistMessages</code>,
+<code>TimeStampPrecision</code>,
+<code>TestRequestDelayMultiplier</code>,
+<code>HeartBeatTimeoutMultiplier</code>,
+<code>RejectGarbledMessage</code></td>
 </tr>
 <tr class="odd">
 <td>Initiator</td>
 <td><code>ReconnectInterval</code>, <code>SocketConnectHost[n]</code>,
-<code>SocketConnectPort[n]</code>, <code>SocketConnectSourceHost</code>,
-<code>SocketConnectSourcePort</code></td>
+<code>SocketConnectPort[n]</code>, <code>SocketLocalHost</code>,
+<code>SocketLocalPort</code></td>
 </tr>
 <tr class="even">
 <td>Acceptor</td>
-<td><code>SocketAcceptHost</code>, <code>SocketAcceptPort</code>,
+<td><code>SocketAcceptAddress</code>, <code>SocketAcceptPort</code>,
 <code>SocketReuseAddress</code></td>
 </tr>
 <tr class="odd">
 <td>Socket</td>
-<td><code>SocketNodelay</code>, <code>SocketSendBufferSize</code>,
-<code>SocketReceiveBufferSize</code></td>
+<td><code>SocketTcpNoDelay</code>, <code>SocketSendBufferSize</code>,
+<code>SocketReceiveBufferSize</code>, <code>SocketKeepAlive</code>,
+<code>SocketTrafficClass</code></td>
 </tr>
 <tr class="even">
 <td>Storage and logging</td>
 <td><code>FileStorePath</code>, <code>FileLogPath</code>,
-<code>FileLogBackupPath</code>, <code>ScreenLogShowIncoming</code>,
-<code>ScreenLogShowOutgoing</code>,
-<code>ScreenLogShowEvents</code></td>
+<code>ScreenLogShowIncoming</code>, <code>ScreenLogShowOutgoing</code>,
+<code>ScreenLogShowEvents</code>, <code>SLF4JLogEventCategory</code>,
+<code>SLF4JLogIncomingMessageCategory</code>,
+<code>SLF4JLogOutgoingMessageCategory</code></td>
 </tr>
 <tr class="odd">
 <td>SSL (mapped to FIXS)</td>
-<td><code>SocketUseSSL</code>, <code>SocketCertificateFile</code>,
-<code>SocketPrivateKeyFile</code>, <code>SocketCAFile</code>,
-<code>SocketCertificatePassword</code>, <code>SocketVerifyMode</code>,
-<code>SocketProtocols</code>, <code>SocketCiphers</code></td>
+<td><code>SocketUseSSL</code>, <code>SocketKeyStore</code>,
+<code>SocketKeyStorePassword</code>, <code>SocketTrustStore</code>,
+<code>SocketTrustStorePassword</code>,
+<code>KeyManagerFactoryAlgorithm</code>,
+<code>TrustManagerFactoryAlgorithm</code>,
+<code>EnabledProtocols</code>, <code>CipherSuites</code>,
+<code>NeedClientAuth</code>, <code>UseSNI</code></td>
 </tr>
 <tr class="even">
-<td>Database stores/logs (<code>MySQLStore…</code>,
-<code>PostgreSQLStore…</code>, <code>OdbcStore…</code>)</td>
+<td>JDBC stores and logs (<code>JdbcDriver</code>, <code>JdbcURL</code>,
+…)</td>
 <td>Recognised. Before an external-store adapter exists, start-up fails
 with a clear message rather than ignoring them</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Compatibility rule:</strong> a key QuickFIX accepts but
+<p><strong>Compatibility rule:</strong> a key QuickFIX/J accepts but
 TuringFix does not implement is a <strong>start-up error</strong> with
-an explanation, never silently ignored. A known QuickFIX key with
+an explanation, never silently ignored. A known QuickFIX/J key with
 identical semantics is never renamed.</p>
 <h2 id="turingfix-extensions-tfx-namespace">TuringFix extensions
 (<code>TFX.</code> namespace)</h2>
@@ -279,10 +286,10 @@ identical semantics is never renamed.</p>
 <code>blocking</code></td>
 </tr>
 <tr class="even">
-<td><code>TFX.Transport</code></td>
-<td><code>epoll</code></td>
-<td><code>epoll</code>, <code>busy-poll</code>, <code>io_uring</code>,
-<code>tcpdirect</code>, <code>wsapoll</code></td>
+<td><code>TFX.Poller</code></td>
+<td><code>selector</code></td>
+<td><code>selector</code>, <code>busy-poll</code>, <code>blocking</code>
+(native pollers post-1.0)</td>
 </tr>
 <tr class="odd">
 <td><code>TFX.Protocol</code></td>
@@ -315,7 +322,7 @@ identical semantics is never renamed.</p>
 <tr class="even">
 <td><code>TFX.SyncIntervalMs</code></td>
 <td>10</td>
-<td>Service-thread <code>msync</code> interval in async mode</td>
+<td>Service-thread <code>force()</code> interval in async mode</td>
 </tr>
 <tr class="odd">
 <td><code>TFX.CheckpointInterval</code></td>
@@ -331,7 +338,7 @@ identical semantics is never renamed.</p>
 <td><code>TFX.RecvBufferSize</code> /
 <code>TFX.SendBufferSize</code></td>
 <td>256 KiB</td>
-<td>Per-connection rings</td>
+<td>Per-connection off-heap buffers</td>
 </tr>
 <tr class="even">
 <td><code>MaxMessageSize</code> (TuringFix-defined)</td>
@@ -354,44 +361,60 @@ identical semantics is never renamed.</p>
 <td><code>loop</code> or <code>immediate</code></td>
 </tr>
 <tr class="even">
+<td><code>TFX.WarmUp</code></td>
+<td><code>auto</code></td>
+<td><code>auto</code> (warm up before sessions start), <code>off</code>,
+or an iteration count</td>
+</tr>
+<tr class="odd">
+<td><code>TFX.OnCallbackException</code></td>
+<td><code>disconnect</code></td>
+<td><code>disconnect</code> the session or <code>halt</code> the
+process</td>
+</tr>
+<tr class="even">
 <td><code>TFX.AppDispatch</code></td>
 <td><code>inline</code></td>
 <td><code>inline</code> (shard thread) or <code>queue</code>
 (application thread)</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.TestRequestDelayMultiplier</code>,
-<code>TFX.HeartBeatTimeoutMultiplier</code></td>
-<td>QuickFIX/J values</td>
-<td>Liveness tuning</td>
-</tr>
-<tr class="even">
 <td><code>TFX.ReconnectBackoffMax</code></td>
 <td>= ReconnectInterval</td>
 <td>Upper bound of exponential back-off</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>TFX.SlowConsumerTimeoutMs</code>,
 <code>TFX.SlowConsumerPolicy</code></td>
 <td>1000, <code>flag</code></td>
 <td>Back-pressure policy</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>TFX.Tls*</code>, <code>TFX.AllowedRemoteAddresses</code>,
 <code>TFX.Max*</code></td>
 <td>see <a href="12-security.html">Security</a></td>
 <td>Security limits</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>TFX.Admin.Listen</code></td>
 <td><code>127.0.0.1:7091</code></td>
 <td>Admin endpoint (<a
 href="15-observability-and-metrics.html#admin-interface">Observability</a>)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>TFX.Metrics.Listen</code></td>
 <td>disabled</td>
 <td>Prometheus endpoint</td>
+</tr>
+<tr class="even">
+<td><code>TFX.Jmx</code></td>
+<td><code>Y</code></td>
+<td>Register session and engine MBeans</td>
+</tr>
+<tr class="odd">
+<td><code>TFX.Jfr</code></td>
+<td><code>Y</code></td>
+<td>Emit JFR events for session lifecycle (never per message)</td>
 </tr>
 </tbody>
 </table>
@@ -407,8 +430,9 @@ starts (FR-CFG-02):</p>
 downgrades this to a warning, for files shared with other engines.</li>
 <li><strong>Types and ranges</strong>: times parse as
 <code>HH:MM:SS</code>, ports are in range, multipliers are positive,
-buffer sizes are powers of two and at least 2 ×
-<code>MaxMessageSize</code>.</li>
+buffer sizes are at least 2 × <code>MaxMessageSize</code>, and the total
+off-heap budget fits <code>-XX:MaxDirectMemorySize</code> (checked at
+start-up).</li>
 <li><strong>Cross-field rules</strong>: an initiator needs
 <code>SocketConnectHost/Port</code>; an acceptor needs
 <code>SocketAcceptPort</code>; FIXT needs <code>DefaultApplVerID</code>
@@ -423,15 +447,20 @@ validation offline (CI-friendly).</li>
 <h2 id="programmatic-configuration-fr-cfg-03">Programmatic configuration
 (FR-CFG-03)</h2>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">auto</span> settings <span class="op">=</span> tfx<span class="op">::</span>SettingsBuilder<span class="op">{}</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span>defaults<span class="op">([](</span><span class="kw">auto</span><span class="op">&amp;</span> d<span class="op">)</span> <span class="op">{</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        d<span class="op">.</span>heartbeat<span class="op">(</span><span class="dv">30</span><span class="bu">s</span><span class="op">).</span>store_path<span class="op">(</span><span class="st">&quot;/var/lib/tfx&quot;</span><span class="op">).</span>persist<span class="op">(</span>tfx<span class="op">::</span>PersistMode<span class="op">::</span>Async<span class="op">);</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">})</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span>session<span class="op">(</span><span class="st">&quot;FIX.4.4&quot;</span><span class="op">,</span> <span class="st">&quot;CLIENT1&quot;</span><span class="op">,</span> <span class="st">&quot;BROKER&quot;</span><span class="op">,</span> <span class="op">[](</span><span class="kw">auto</span><span class="op">&amp;</span> s<span class="op">)</span> <span class="op">{</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        s<span class="op">.</span>initiator<span class="op">().</span><span class="fu">connect</span><span class="op">(</span><span class="st">&quot;10.0.0.10&quot;</span><span class="op">,</span> <span class="dv">9876</span><span class="op">).</span>failover<span class="op">(</span><span class="st">&quot;10.0.1.10&quot;</span><span class="op">,</span> <span class="dv">9876</span><span class="op">)</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>         <span class="op">.</span>dictionary<span class="op">(</span><span class="st">&quot;spec/quickfix/FIX44.xml&quot;</span><span class="op">).</span>shard<span class="op">(</span><span class="dv">0</span><span class="op">);</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">})</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span>build<span class="op">();</span>               <span class="co">// → Expected&lt;Settings&gt;; same validation as files</span></span></code></pre></div>
+class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>Settings settings <span class="op">=</span> Settings<span class="op">.</span><span class="fu">builder</span><span class="op">()</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">defaults</span><span class="op">(</span>d <span class="op">-&gt;</span> d</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">heartbeatInterval</span><span class="op">(</span><span class="bu">Duration</span><span class="op">.</span><span class="fu">ofSeconds</span><span class="op">(</span><span class="dv">30</span><span class="op">))</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">storePath</span><span class="op">(</span>Path<span class="op">.</span><span class="fu">of</span><span class="op">(</span><span class="st">&quot;/var/lib/tfx&quot;</span><span class="op">))</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">persistMode</span><span class="op">(</span>PersistMode<span class="op">.</span><span class="fu">ASYNC</span><span class="op">))</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">session</span><span class="op">(</span><span class="st">&quot;FIX.4.4&quot;</span><span class="op">,</span> <span class="st">&quot;CLIENT1&quot;</span><span class="op">,</span> <span class="st">&quot;BROKER&quot;</span><span class="op">,</span> s <span class="op">-&gt;</span> s</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">initiator</span><span class="op">()</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">connect</span><span class="op">(</span><span class="st">&quot;10.0.0.10&quot;</span><span class="op">,</span> <span class="dv">9876</span><span class="op">).</span><span class="fu">failover</span><span class="op">(</span><span class="st">&quot;10.0.1.10&quot;</span><span class="op">,</span> <span class="dv">9876</span><span class="op">)</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">dictionary</span><span class="op">(</span>Path<span class="op">.</span><span class="fu">of</span><span class="op">(</span><span class="st">&quot;spec/quickfix/FIX44.xml&quot;</span><span class="op">))</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">shard</span><span class="op">(</span><span class="dv">0</span><span class="op">))</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">build</span><span class="op">();</span>             <span class="co">// throws SettingsException with all problems listed; same validation as files</span></span></code></pre></div>
+<p>Configuration runs once at start-up, so the builder may allocate
+freely (lambdas, <code>Duration</code>, <code>Path</code>). Nothing from
+it is touched on the hot path.</p>
 <p>The builder and the file parser produce the same immutable
 <code>Settings</code> object, so there is one validation path.</p>
 <h2 id="dynamic-sessions-fr-ses-11">Dynamic sessions (FR-SES-11)</h2>

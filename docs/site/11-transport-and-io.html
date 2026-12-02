@@ -82,10 +82,9 @@ I/O</a>
 <ul>
 <li><a href="#transport-abstraction"
 id="toc-transport-abstraction">Transport abstraction</a></li>
-<li><a href="#linux-backends" id="toc-linux-backends">Linux
-backends</a></li>
-<li><a href="#windows-backend" id="toc-windows-backend">Windows
-backend</a></li>
+<li><a href="#poller-implementations"
+id="toc-poller-implementations">Poller implementations</a></li>
+<li><a href="#platforms" id="toc-platforms">Platforms</a></li>
 <li><a href="#socket-configuration" id="toc-socket-configuration">Socket
 configuration</a></li>
 <li><a href="#connection-management"
@@ -97,49 +96,46 @@ id="toc-connection-management">Connection management</a>
 <li><a href="#write-path-and-back-pressure"
 id="toc-write-path-and-back-pressure">Write path and
 back-pressure</a></li>
-<li><a href="#kernel-bypass-considerations"
-id="toc-kernel-bypass-considerations">Kernel-bypass
-considerations</a></li>
+<li><a href="#latency-measurement-hooks"
+id="toc-latency-measurement-hooks">Latency measurement hooks</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="transport-and-io">Transport and I/O</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 6)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+14)<br />
 <strong>Satisfies:</strong> FR-TRN-01..05, FR-SES-08, NFR-LAT-02,
-NFR-POR-02</p>
+NFR-POR-02, NFR-DET-01</p>
 </blockquote>
 <h2 id="transport-abstraction">Transport abstraction</h2>
-<p>The transport layer (<code>tfx_transport</code>) moves bytes between
-sockets and the per-connection rings. It knows nothing about FIX. Each
-shard owns one <strong>reactor</strong>, chosen at start-up:</p>
+<p>The transport layer (<code>turingfix-transport</code>) moves bytes
+between <code>SocketChannel</code>s and the per-connection off-heap
+buffers. It knows nothing about FIX. Each shard owns one
+<strong>poller</strong>, chosen at start-up:</p>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>net <span class="op">{</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">template</span> <span class="op">&lt;</span><span class="kw">class</span> Backend<span class="op">&gt;</span>             <span class="co">// static polymorphism: no virtual calls per event</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Reactor <span class="op">{</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span><span class="op">:</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    Expected<span class="op">&lt;</span>ConnId<span class="op">&gt;</span> adopt<span class="op">(</span>Socket s<span class="op">,</span> ConnHandler<span class="op">&amp;</span> h<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span>      <span class="co">// after connect/accept hand-over</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  poll<span class="op">(</span>Timestamp now<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span>                               <span class="co">// returns work done</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    Expected<span class="op">&lt;</span><span class="dt">size_t</span><span class="op">&gt;</span> write<span class="op">(</span>ConnId c<span class="op">,</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> <span class="bu">std::</span>byte<span class="op">&gt;</span> bytes<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> close<span class="op">(</span>ConnId c<span class="op">,</span> CloseReason r<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> ConnHandler <span class="op">{</span>                  <span class="co">// implemented by the engine&#39;s connection object</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> RecvBuffer<span class="op">&amp;</span> recv_buffer<span class="op">()</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span>   <span class="co">// where to read into</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span> on_readable<span class="op">(</span><span class="dt">size_t</span> new_bytes<span class="op">,</span> Timestamp now<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span> on_writable<span class="op">(</span>Timestamp now<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span> on_closed<span class="op">(</span>CloseReason r<span class="op">,</span> Timestamp now<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>The backend is a template parameter, so each shard's loop is compiled
-for exactly one backend. The handler is called once per I/O event (not
-per field), so its virtual call is negligible.</p>
-<h2 id="linux-backends">Linux backends</h2>
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.transport</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> Poller <span class="op">{</span>                       <span class="co">// one per shard; each implementation is a final class</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">adopt</span><span class="op">(</span><span class="bu">SocketChannel</span> ch<span class="op">,</span> <span class="bu">SSLEngine</span> tlsOrNull<span class="op">,</span> ConnectionHandler h<span class="op">);</span>   <span class="co">// after connect/accept hand-over</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">poll</span><span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">);</span>                   <span class="co">// returns work done</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> <span class="fu">write</span><span class="op">(</span><span class="dt">int</span> connId<span class="op">,</span> Bytes src<span class="op">,</span> <span class="dt">int</span> offset<span class="op">,</span> <span class="dt">int</span> length<span class="op">);</span>                 <span class="co">// bytes written, or Status &lt; 0</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">close</span><span class="op">(</span><span class="dt">int</span> connId<span class="op">,</span> <span class="dt">int</span> reason<span class="op">);</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> ConnectionHandler <span class="op">{</span>            <span class="co">// implemented by the engine&#39;s connection object</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    Bytes <span class="fu">recvBuffer</span><span class="op">();</span>                         <span class="co">// where to read into (off-heap)</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">onReadable</span><span class="op">(</span><span class="dt">int</span> newBytes<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">);</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">onWritable</span><span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">);</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">onClosed</span><span class="op">(</span><span class="dt">int</span> reason<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">);</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Each shard uses exactly one poller implementation, so these call
+sites are monomorphic and inlined by C2.</p>
+<h2 id="poller-implementations">Poller implementations</h2>
 <table>
 <thead>
 <tr class="header">
-<th>Backend</th>
+<th>Poller</th>
 <th>Mechanism</th>
 <th>Latency</th>
 <th>CPU</th>
@@ -148,51 +144,58 @@ per field), so its virtual call is negligible.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>EpollBackend</code> (<strong>default</strong>)</td>
-<td><code>epoll_wait</code> edge-triggered; timeout 0 when busy-polling,
-otherwise up to the next timer</td>
+<td><code>SelectorPoller</code> (<strong>default</strong>)</td>
+<td>NIO <code>Selector</code> in non-blocking mode, using
+<code>selectNow(Consumer&lt;SelectionKey&gt;)</code> with a
+pre-allocated consumer, so no selected-key set is iterated</td>
 <td>Good</td>
 <td>Low to high, depending on idle strategy</td>
-<td>General use</td>
+<td>General use; many sessions per shard</td>
 </tr>
 <tr class="even">
-<td><code>BusyPollBackend</code></td>
-<td><code>epoll_wait(…, 0)</code> in a spin plus
-<code>SO_BUSY_POLL</code> / <code>SO_PREFER_BUSY_POLL</code> on
-sockets</td>
-<td>Better: avoids interrupt and wake-up latency</td>
+<td><code>BusyPollPoller</code></td>
+<td>No selector: loops over the shard's channels calling non-blocking
+<code>read()</code> directly</td>
+<td>Better: avoids selector overhead and wake-ups</td>
 <td>One core per shard at 100%</td>
-<td>Dedicated, isolated cores</td>
+<td>Few sessions per shard on isolated cores</td>
 </tr>
 <tr class="odd">
-<td><code>IoUringBackend</code> (opt.,
-<code>TFX_WITH_IOURING</code>)</td>
-<td>Multishot recv into registered buffers, linked sends,
-<code>SQPOLL</code> optional</td>
-<td>Good, with fewer syscalls at high session counts</td>
-<td>Medium</td>
-<td>Many sessions per shard</td>
+<td><code>BlockingPoller</code></td>
+<td><code>select(timeout)</code> to the next timer</td>
+<td>Worst</td>
+<td>Lowest</td>
+<td>Development, many idle sessions</td>
 </tr>
 <tr class="even">
-<td><code>TcpDirectBackend</code> (opt.,
-<code>TFX_WITH_TCPDIRECT</code>)</td>
-<td>Solarflare/AMD TCPDirect <code>zf_*</code> zero-copy API</td>
-<td>Best (sub-µs wire)</td>
+<td>Native pollers (post-1.0)</td>
+<td>io_uring or TCPDirect via FFM downcalls (Java 22+)</td>
+<td>Best</td>
 <td>One core per shard</td>
-<td>Co-located HFT</td>
+<td>Co-located HFT (<a href="02-requirements.html">FR-TRN-05</a>)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Onload</strong> (Solarflare/AMD) accelerates the default
-epoll backend transparently via <code>LD_PRELOAD</code>. TuringFix's
-benchmark suite has an Onload profile, because that is how most firms
-deploy (FR-TRN-04).</p>
-<h2 id="windows-backend">Windows backend</h2>
-<p><code>WsaPollBackend</code> uses <code>WSAPoll</code> on non-blocking
-sockets, plus a busy-poll variant. It is functionally complete and good
-for development and moderate-latency production, but it is
-<strong>not</strong> the performance reference (NFR-POR-02). An IOCP /
-Registered I/O (RIO) backend is a post-1.0 candidate.</p>
+<p><strong>Why the selector needs care:</strong> iterating
+<code>Selector.selectedKeys()</code> with the classic
+<code>Iterator</code> allocates on every <code>select</code>. Since JDK
+11, <code>Selector.select(Consumer&lt;SelectionKey&gt;)</code> and
+<code>selectNow(Consumer)</code> deliver ready keys to a callback
+without building or iterating the set. TuringFix uses those overloads
+with a <strong>pre-allocated, non-capturing</strong> consumer, and
+attaches each connection object to its <code>SelectionKey</code> once,
+at registration. The zero-allocation claim is verified by
+<code>AllocationGuard</code> tests and Epsilon-GC runs on every
+supported JDK, not assumed.</p>
+<p><strong>Onload</strong> (Solarflare/AMD) accelerates the JVM
+transparently (<code>onload java …</code>), because the JDK uses the
+standard socket syscalls that Onload intercepts. TuringFix's benchmark
+suite has an Onload profile, because that is how most firms deploy
+kernel bypass with Java (FR-TRN-04).</p>
+<h2 id="platforms">Platforms</h2>
+<p>The NIO pollers run unchanged on Linux (epoll underneath), Windows
+(WSAPoll/IOCP-based selector in the JDK) and macOS (kqueue). Linux
+x86-64 is the performance reference (NFR-POR-02).</p>
 <h2 id="socket-configuration">Socket configuration</h2>
 <table>
 <thead>
@@ -204,51 +207,48 @@ Registered I/O (RIO) backend is a post-1.0 candidate.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>SocketNodelay</code> (QuickFIX)</td>
+<td><code>SocketTcpNoDelay</code> (QuickFIX/J)</td>
 <td>Y</td>
-<td><code>TCP_NODELAY</code>: disable Nagle</td>
+<td><code>StandardSocketOptions.TCP_NODELAY</code></td>
 </tr>
 <tr class="even">
 <td><code>SocketSendBufferSize</code>,
-<code>SocketReceiveBufferSize</code> (QuickFIX)</td>
+<code>SocketReceiveBufferSize</code> (QuickFIX/J)</td>
 <td>OS default</td>
 <td><code>SO_SNDBUF</code> / <code>SO_RCVBUF</code></td>
 </tr>
 <tr class="odd">
+<td><code>SocketKeepAlive</code> (QuickFIX/J)</td>
+<td>N</td>
+<td><code>SO_KEEPALIVE</code> (FIX heartbeats already cover
+liveness)</td>
+</tr>
+<tr class="even">
+<td><code>SocketTrafficClass</code> (QuickFIX/J)</td>
+<td>unset</td>
+<td><code>IP_TOS</code> / DSCP marking</td>
+</tr>
+<tr class="odd">
 <td><code>TFX.TcpQuickAck</code></td>
 <td>Y (Linux)</td>
-<td><code>TCP_QUICKACK</code> re-armed after each read</td>
+<td><code>jdk.net.ExtendedSocketOptions.TCP_QUICKACK</code> where
+available</td>
 </tr>
 <tr class="even">
-<td><code>TFX.BusyPollMicros</code></td>
-<td>0</td>
-<td><code>SO_BUSY_POLL</code> budget</td>
-</tr>
-<tr class="odd">
-<td><code>TFX.IpTos</code></td>
-<td>unset</td>
-<td>DSCP marking</td>
-</tr>
-<tr class="even">
-<td><code>TFX.TcpKeepAlive</code></td>
-<td>N</td>
-<td>OS keep-alive (FIX heartbeats already cover liveness)</td>
-</tr>
-<tr class="odd">
 <td><code>SocketConnectHost[&lt;n&gt;]</code>,
-<code>SocketConnectPort[&lt;n&gt;]</code> (QuickFIX)</td>
+<code>SocketConnectPort[&lt;n&gt;]</code> (QuickFIX/J)</td>
 <td>—</td>
 <td>Failover list for initiators</td>
 </tr>
-<tr class="even">
-<td><code>SocketConnectSourceHost</code>,
-<code>SocketConnectSourcePort</code> (QuickFIX)</td>
+<tr class="odd">
+<td><code>SocketLocalHost</code>, <code>SocketLocalPort</code>
+(QuickFIX/J)</td>
 <td>—</td>
 <td>Bind the local address (multi-homed hosts)</td>
 </tr>
-<tr class="odd">
-<td><code>SocketAcceptHost</code>, <code>SocketAcceptPort</code>
-(QuickFIX)</td>
+<tr class="even">
+<td><code>SocketAcceptAddress</code>, <code>SocketAcceptPort</code>
+(QuickFIX/J)</td>
 <td>—</td>
 <td>Acceptor listener</td>
 </tr>
@@ -258,11 +258,14 @@ Registered I/O (RIO) backend is a post-1.0 candidate.</p>
 <h3 id="initiators">Initiators</h3>
 <ol type="1">
 <li>When a session is in schedule and disconnected, the shard asks the
-<strong>service thread</strong> to resolve and connect. DNS and connect
-can block or take milliseconds, so they never run on a shard.</li>
-<li>The service thread performs a non-blocking connect (and the TLS
-handshake, if configured), then hands the connected socket to the owning
-shard through a control ring.</li>
+<strong>service thread</strong> to resolve and connect. DNS resolution
+(<code>InetAddress</code>, which allocates) and connect can take
+milliseconds, so they never run on a shard.</li>
+<li>The service thread performs a non-blocking
+<code>SocketChannel.connect</code>, completes it with
+<code>finishConnect</code>, and runs the TLS handshake if configured. It
+then hands the connected channel (and <code>SSLEngine</code>) to the
+owning shard through a control ring.</li>
 <li>On failure, the next address in the failover list is tried. After a
 full cycle, the reconnect timer is armed
 (<code>ReconnectInterval</code>, optional exponential back-off with
@@ -270,54 +273,59 @@ jitter: <code>TFX.ReconnectBackoffMax</code>).</li>
 </ol>
 <h3 id="acceptors">Acceptors</h3>
 <ol type="1">
-<li>The listener runs on the service thread. On accept, it reads from
-the new socket until the first complete message (Logon) has arrived,
-with a <code>LogonTimeout</code> and a size cap.</li>
+<li>The listener (<code>ServerSocketChannel</code>) runs on the service
+thread. On accept, it reads from the new channel until the first
+complete message (Logon) has arrived, with a <code>LogonTimeout</code>
+and a size cap.</li>
 <li>It identifies the session from the Logon's CompIDs (or dynamic
 session templates, FR-SES-11) and checks the source IP allowlist (<a
 href="12-security.html">Security</a>).</li>
-<li>It hands the socket <strong>and the bytes already read</strong> to
+<li>It hands the channel <strong>and the bytes already read</strong> to
 the owning shard. The shard's session processes the Logon as if it had
 read it.</li>
-<li>Unknown sessions are rejected by closing the socket, without a FIX
+<li>Unknown sessions are rejected by closing the channel, without a FIX
 reply, as the specification recommends for unidentified
 counterparties.</li>
 </ol>
+<p>Connection set-up allocates (<code>SocketChannel</code>,
+<code>SelectionKey</code>, <code>InetSocketAddress</code>,
+<code>SSLEngine</code>). This is acceptable because it happens on the
+service thread, once per connection. The shard's steady state is
+unaffected. <a href="19-connections-initiator-acceptor.html">Connections:
+Initiator and Acceptor</a> shows the full component and sequence
+diagrams.</p>
 <h2 id="write-path-and-back-pressure">Write path and back-pressure</h2>
 <ul>
-<li>Messages are encoded into the connection's <strong>send
-ring</strong>, journaled, then written with <code>send()</code> (or
-<code>writev()</code> when two non-adjacent segments must be sent, for
-example after a ring wrap without mirroring).</li>
+<li>Messages are encoded into the connection's off-heap <strong>send
+buffer</strong>, journaled, then written with
+<code>channel.write(buffer)</code> from the message start. A direct
+buffer avoids the JDK's temporary native copy.</li>
 <li><strong>Write coalescing</strong> (<code>TFX.WriteCoalescing</code>,
 default <code>loop</code>): messages encoded during one loop iteration
-for the same connection go out in one <code>send()</code>. This saves
-syscalls under bursts. Setting <code>immediate</code> sends each message
-on its own for the lowest single-message latency.</li>
-<li><strong>Partial writes</strong> leave the tail in the send ring and
-arm writability. The session keeps encoding new messages behind it, up
-to the ring's high watermark.</li>
+for the same connection go out in one <code>write()</code>. This saves
+syscalls under bursts. <code>immediate</code> writes each message on its
+own for the lowest single-message latency.</li>
+<li><strong>Partial writes</strong> leave the tail in the send buffer,
+and <code>OP_WRITE</code> is set on the key (or the busy poller
+retries). The session keeps encoding new messages behind the tail, up to
+the high watermark.</li>
 <li><strong>High watermark reached</strong> → <code>send()</code>
-returns <code>Error::Backpressure</code> to the application, which may
-retry or drop. Resends pause until the ring drains below the low
+returns <code>Status.BACKPRESSURE</code> to the application, which may
+retry or drop. Resends pause until the buffer drains below the low
 watermark.</li>
-<li><strong>Slow consumer detection.</strong> If the ring stays above
+<li><strong>Slow consumer detection.</strong> If the buffer stays above
 the high watermark for longer than
 <code>TFX.SlowConsumerTimeoutMs</code>, the session is flagged (metric
 and event). By policy it either keeps going or disconnects
 (<code>TFX.SlowConsumerPolicy=flag|disconnect</code>).</li>
 </ul>
-<h2 id="kernel-bypass-considerations">Kernel-bypass considerations</h2>
-<ul>
-<li>The mirrored receive and send rings are compatible with Onload.
-TCPDirect provides its own zero-copy receive buffers. With TCPDirect the
-framer reads directly from the stack's buffers when a message is
-contiguous, and copies into the ring only when a message spans
-buffers.</li>
-<li>Timestamps for latency measurement can use NIC hardware timestamps
-(<code>SO_TIMESTAMPING</code>) where available. This lets benchmarks
-report true wire-to-wire latency, not just application-to-socket.</li>
-</ul>
+<h2 id="latency-measurement-hooks">Latency measurement hooks</h2>
+<p>Timestamps for latency measurement use <code>System.nanoTime()</code>
+at three points: after <code>read()</code> returns, before
+<code>write()</code> is called, and after it returns. NIC hardware
+timestamps are not available through NIO; wire-to-wire validation in the
+lab uses a packet-capture appliance or the Onload
+<code>onload_stackdump</code> tooling instead.</p>
 </article>
 
     <footer class="pager"><a class="prev" href="10-binary-stack-sbe-sofh-fixp.html">← Binary Stack: SBE, SOFH and FIXP</a><a class="next" href="12-security.html">Security →</a></footer>

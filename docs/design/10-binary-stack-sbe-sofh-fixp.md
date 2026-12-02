@@ -1,6 +1,6 @@
 # Binary Stack: SBE, SOFH and FIXP
 
-> **Status:** draft v1 (design commit 6)\
+> **Status:** draft v2 (Java rework, design commit 14)\
 > **Satisfies:** FR-BIN-01..06, FR-DIC-06, G4, ADR-0003
 
 ## Why a binary stack
@@ -38,7 +38,7 @@ Most of the saving on application messages comes from dropping tags, delimiters 
 ```
 
 - Encoding types recognised: SBE little-endian `0xEB50`, SBE big-endian `0x5BE0`, plus the other codes registered in the SOFH specification (tagvalue, FIXML, JSON, GPB, ASN.1). Unknown types are **skipped** using the length, as the standard requires. This lets one stream mix encodings (FR-BIN-01).
-- The SOFH framer is about 10 lines of hot code: read 6 bytes, bounds-check against `MaxMessageSize`, emit a span.
+- The SOFH framer is about 10 lines of hot code: read 6 bytes, bounds-check against `MaxMessageSize`, emit an (offset, length) pair.
 - Some venues use non-standard framing headers (for example little-endian lengths, or a length that excludes the header). Venue profiles parameterise the framer (byte order, inclusive/exclusive length, header size) instead of forking it.
 
 ## SBE codec
@@ -61,11 +61,11 @@ An SBE message is a **message header**, a **fixed-size root block**, then zero o
 
 ### Implementation
 
-- **Generated flyweights.** `tfxgen` emits, per message, a decoder and encoder class that wraps a `std::span<std::byte>`. Field accessors are inline loads and stores at constant offsets with explicit endianness. They compile to single `mov` instructions on little-endian hosts.
+- **Generated flyweights.** The code generator emits, per message, a decoder and an encoder class that wrap a `Bytes` region (offset + length). Field accessors are loads and stores at constant offsets with explicit endianness (`getLongLE`, `putIntLE`). After C2 inlining they compile to single load and store instructions on little-endian hosts. One decoder instance is reused per connection, so nothing is allocated per message.
 - **Schema evolution** (SBE extension rules): decoders always advance by the *received* `blockLength` (not the compiled one), so newer senders with appended fields are readable. Fields added in later versions are presented as absent (null) when `version` is older. Groups and var-data added in SBE 2.0 at the end of a message or group are handled the same way (FR-BIN-02).
-- **Null values** use the SBE sentinels (for example `INT64_MIN` for optional int64 and `0` for an optional char), surfaced as `std::optional` in the generated API, mirroring the tagvalue views.
-- **Bounds safety.** Decoders validate `blockLength`, `numInGroup × entry blockLength` and var-data lengths against the frame size **before** exposing accessors. This is one check per group, not per field, and every decoder is fuzzed (NFR-REL-02).
-- **Runtime schema mode.** A schema loaded at runtime (from XML) drives a generic interpreter. It is used by tools and for logging unknown venues, not on the hot path.
+- **Null values** use the SBE sentinels (for example `INT64_MIN` for optional int64 and `0` for an optional char), surfaced as `hasX()` / `x()` pairs in the generated API (no `Optional`, no boxing), mirroring the tagvalue flyweights.
+- **Bounds safety.** Decoders validate `blockLength`, `numInGroup × entry blockLength` and var-data lengths against the frame size **before** exposing accessors. This is one check per group, not per field, and every decoder is fuzzed with Jazzer (NFR-REL-02).
+- **Runtime schema mode.** A schema loaded at runtime (from XML, via StAX) drives a generic interpreter. It is used by tools and for logging unknown venues, not on the hot path.
 
 ### Mapping FIX semantics to SBE (FR-DIC-06)
 
@@ -89,11 +89,11 @@ For dictionaries that originate as tagvalue (FIX 4.4, FIX 5.0 SP2, dialects), `t
 
 ### One application, two wire stacks (FR-BIN-05)
 
-Generated code provides a **wire-agnostic facade** per message (`fix44::NewOrderSingle`) that both `tv::NewOrderSingleView` and `sbe::NewOrderSingleDecoder` satisfy (a C++20 concept). Application handlers are templates over the concept, or use the facade's type-erased variant, which costs one indirect call. Switching a session from `Protocol=FIX` to `Protocol=FIXP-SBE` is a configuration change.
+Generated code provides a **wire-agnostic interface** per message (`io.turingfix.fix44.NewOrderSingle`), implemented by both the tagvalue flyweight (`NewOrderSingleDecoder`) and the SBE flyweight (`NewOrderSingleSbeDecoder`). Application handlers are written against the interface. Each session uses only one implementation, so the call site stays monomorphic in practice and C2 inlines it. Switching a session from `Protocol=FIX` to `Protocol=FIXP-SBE` is a configuration change.
 
 ## FIXP session
 
-FIXP (version 1.1) is implemented in `tfx_fixp` as a sans-I/O state machine, exactly like the [FIX session layer](08-session-layer.md#design-principle-a-sans-io-state-machine).
+FIXP (version 1.1) is implemented in `turingfix-fixp` as a sans-I/O state machine, exactly like the [FIX session layer](08-session-layer.md#design-principle-a-sans-io-state-machine).
 
 ### Flow types
 

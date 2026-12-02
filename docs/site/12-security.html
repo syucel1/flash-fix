@@ -83,9 +83,9 @@
 <li><a href="#fixs--tls-fr-trn-03" id="toc-fixs--tls-fr-trn-03">FIXS /
 TLS (FR-TRN-03)</a>
 <ul>
-<li><a href="#keeping-tls-off-the-critical-path"
-id="toc-keeping-tls-off-the-critical-path">Keeping TLS off the critical
-path</a></li>
+<li><a href="#keeping-tls-off-the-critical-path-and-garbage-free"
+id="toc-keeping-tls-off-the-critical-path-and-garbage-free">Keeping TLS
+off the critical path, and garbage-free</a></li>
 </ul></li>
 <li><a href="#authentication-fr-ses-10"
 id="toc-authentication-fr-ses-10">Authentication (FR-SES-10)</a></li>
@@ -103,7 +103,8 @@ id="toc-operational-security">Operational security</a></li>
 <article class="content">
 <h1 id="security">Security</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 6)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+14)<br />
 <strong>Satisfies:</strong> FR-TRN-03, FR-SES-10, NFR-SEC-01..03,
 NFR-REL-02</p>
 </blockquote>
@@ -151,36 +152,39 @@ per-IP limits</td>
 <tr class="even">
 <td>Supply chain</td>
 <td>Compromised dependency</td>
-<td>Minimal pinned dependencies with hashes (ADR-0006), SBOM,
-reproducible builds</td>
+<td>Dependency-free core, pinned test/tool dependencies with Gradle
+checksum verification (ADR-0009), SBOM, reproducible builds</td>
 </tr>
 </tbody>
 </table>
 <h2 id="fixs--tls-fr-trn-03">FIXS / TLS (FR-TRN-03)</h2>
-<p>TuringFix implements the FIX-over-TLS (FIXS) recommendations with
-<strong>OpenSSL 3</strong>:</p>
+<p>TuringFix implements the FIX-over-TLS (FIXS) recommendations with the
+JDK's <strong><code>SSLEngine</code></strong> (JSSE). This needs no
+native library and works on every supported platform:</p>
 <ul>
 <li><strong>Protocols:</strong> TLS 1.3 preferred, TLS 1.2 minimum. SSL
-and TLS ≤ 1.1 are disabled.</li>
+and TLS ≤ 1.1 are disabled (<code>setEnabledProtocols</code>).</li>
 <li><strong>Ciphers:</strong> AEAD suites only (AES-GCM,
 ChaCha20-Poly1305), with ECDHE key exchange for TLS 1.2. Configurable
-via <code>TFX.TlsCipherSuites</code> /
-<code>TFX.TlsCiphers12</code>.</li>
+via <code>TFX.TlsCipherSuites</code>.</li>
 <li><strong>Authentication:</strong> server certificate verification
-against the configured CA bundle and hostname (initiator); optional
+against the configured trust store, plus endpoint identification
+(<code>HTTPS</code>-style hostname checks) for initiators. Optional
 client certificates (mutual TLS) with
 <code>TFX.TlsRequireClientCert=Y</code> on acceptors.</li>
 <li><strong>Identity binding:</strong>
-<code>TFX.TlsAllowedSubjects</code> maps certificate subject / SAN to
-the session's CompIDs, so a valid certificate for firm A cannot log on
-as firm B.</li>
-<li><strong>Settings compatibility:</strong> QuickFIX's SSL keys
-(<code>SocketUseSSL</code>, <code>SocketCertificateFile</code>,
-<code>SocketPrivateKeyFile</code>, <code>SocketCAFile</code>, …) are
-accepted and mapped.</li>
+<code>TFX.TlsAllowedSubjects</code> maps the certificate subject / SAN
+to the session's CompIDs, so a valid certificate for firm A cannot log
+on as firm B.</li>
+<li><strong>Settings compatibility:</strong> QuickFIX/J's SSL keys
+(<code>SocketUseSSL</code>, <code>SocketKeyStore</code>,
+<code>SocketKeyStorePassword</code>, <code>SocketTrustStore</code>,
+<code>SocketTrustStorePassword</code>, <code>EnabledProtocols</code>,
+<code>CipherSuites</code>, <code>NeedClientAuth</code>, …) are accepted
+and mapped.</li>
 </ul>
-<h3 id="keeping-tls-off-the-critical-path">Keeping TLS off the critical
-path</h3>
+<h3 id="keeping-tls-off-the-critical-path-and-garbage-free">Keeping TLS
+off the critical path, and garbage-free</h3>
 <table>
 <thead>
 <tr class="header">
@@ -193,30 +197,45 @@ path</h3>
 <tr class="odd">
 <td>Handshake</td>
 <td>Service thread, before hand-over to the shard</td>
-<td>Expensive (asymmetric crypto); never on a shard</td>
+<td>Expensive (asymmetric crypto) and allocating; never on a shard</td>
 </tr>
 <tr class="even">
-<td>Record encryption/decryption, mode 1 (<strong>default on Linux ≥
-5.x</strong>)</td>
-<td><strong>Kernel TLS (kTLS)</strong>: after the handshake, keys are
-installed with <code>setsockopt(SOL_TLS, TLS_TX/TLS_RX)</code></td>
-<td>The shard keeps using plain <code>send</code>/<code>recv</code>; the
-kernel (or a NIC with TLS offload) does the AES-GCM. No user-space TLS
-state on the hot path</td>
+<td>Record wrap / unwrap</td>
+<td>Shard thread, <code>SSLEngine.wrap</code> / <code>unwrap</code>
+between the off-heap plaintext buffers and pre-sized direct network
+buffers</td>
+<td>AES-GCM uses CPU intrinsics (AES-NI, CLMUL). Roughly 0.5–1.5 µs per
+small record</td>
 </tr>
 <tr class="odd">
-<td>Record encryption/decryption, mode 2 (fallback)</td>
-<td>OpenSSL with memory BIOs on the shard</td>
-<td>About 0.3–1 µs per small record with AES-NI; data still flows
-through the same rings</td>
+<td>Buffer sizing</td>
+<td>Network and application buffers sized from
+<code>SSLSession.getPacketBufferSize()</code> /
+<code>getApplicationBufferSize()</code> once, at hand-over</td>
+<td>No growth or reallocation in steady state</td>
 </tr>
 <tr class="even">
-<td>Renegotiation / key update</td>
-<td>Handled by OpenSSL or the kernel</td>
-<td>TLS 1.2 renegotiation disabled</td>
+<td>Key update / renegotiation</td>
+<td>TLS 1.3 key updates handled by the engine; TLS 1.2 renegotiation
+disabled</td>
+<td>Delegated tasks (<code>getDelegatedTask</code>) run on the service
+thread</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Zero-GC caveat, stated honestly:</strong> the JDK does not
+promise that <code>SSLEngine.wrap/unwrap</code> is allocation-free in
+steady state on every JDK version and cipher suite. TuringFix
+therefore:</p>
+<ol type="1">
+<li>Measures it. <code>AllocationGuard</code> tests and Epsilon-GC runs
+cover TLS sessions on each supported JDK in CI.</li>
+<li>Reports any residual allocation in the release notes, per JDK and
+cipher.</li>
+<li>Offers <strong>TLS offload</strong> as a supported deployment for
+the strictest latency budgets: an stunnel / HAProxy / NIC TLS proxy on
+the same host, with the engine speaking plain TCP on loopback.</li>
+</ol>
 <h2 id="authentication-fr-ses-10">Authentication (FR-SES-10)</h2>
 <ul>
 <li>Logon fields Username(553), Password(554), NewPassword(925),
@@ -290,7 +309,7 @@ done:</p>
 </table>
 <p>All decoders (tagvalue framer and tokenizer, structurer, validator,
 SOFH, SBE flyweights, FIXP state machine, settings parser, dictionary
-loaders) have libFuzzer targets running in CI and nightly (<a
+loaders) have Jazzer fuzzer targets running in CI and nightly (<a
 href="16-testing-and-compliance.html#property-and-fuzz-tests">Testing and
 Compliance</a>).</p>
 <h2 id="secrets-handling-nfr-sec-02">Secrets handling (NFR-SEC-02)</h2>
@@ -306,8 +325,10 @@ the filesystem.</li>
 <code>Password=${env:ACME_FIX_PW}</code> or
 <code>${file:/run/secrets/acme_pw}</code>. Literal passwords in config
 files trigger a start-up warning.</li>
-<li>Key material for TLS is loaded once and held only by OpenSSL or the
-kernel. TuringFix never copies private keys into its own buffers.</li>
+<li>Key material is loaded once into a <code>KeyStore</code> and held by
+the JDK's <code>KeyManager</code>. TuringFix never copies private keys
+into its own buffers, and keystore passwords are cleared
+(<code>char[]</code> zeroed) after loading.</li>
 </ul>
 <h2 id="operational-security">Operational security</h2>
 <ul>
@@ -315,8 +336,8 @@ kernel. TuringFix never copies private keys into its own buffers.</li>
 with optional token auth. It is never exposed on the trading network (<a
 href="15-observability-and-metrics.html#admin-interface">Observability and
 Metrics</a>).</li>
-<li>Releases are signed and ship with an SPDX SBOM. CI runs dependency
-vulnerability scanning.</li>
+<li>Releases are signed and ship with a CycloneDX SBOM. CI runs
+dependency vulnerability scanning.</li>
 <li>A <code>SECURITY.md</code> defines the vulnerability disclosure
 process before the first public release.</li>
 </ul>

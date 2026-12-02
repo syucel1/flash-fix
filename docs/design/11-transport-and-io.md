@@ -1,87 +1,86 @@
 # Transport and I/O
 
-> **Status:** draft v1 (design commit 6)\
-> **Satisfies:** FR-TRN-01..05, FR-SES-08, NFR-LAT-02, NFR-POR-02
+> **Status:** draft v2 (Java rework, design commit 14)\
+> **Satisfies:** FR-TRN-01..05, FR-SES-08, NFR-LAT-02, NFR-POR-02, NFR-DET-01
 
 ## Transport abstraction
 
-The transport layer (`tfx_transport`) moves bytes between sockets and the per-connection rings. It knows nothing about FIX. Each shard owns one **reactor**, chosen at start-up:
+The transport layer (`turingfix-transport`) moves bytes between `SocketChannel`s and the per-connection off-heap buffers. It knows nothing about FIX. Each shard owns one **poller**, chosen at start-up:
 
-```cpp
-namespace tfx::net {
-template <class Backend>             // static polymorphism: no virtual calls per event
-class Reactor {
-public:
-    Expected<ConnId> adopt(Socket s, ConnHandler& h) noexcept;      // after connect/accept hand-over
-    int  poll(Timestamp now) noexcept;                               // returns work done
-    Expected<size_t> write(ConnId c, std::span<const std::byte> bytes) noexcept;
-    void close(ConnId c, CloseReason r) noexcept;
-};
+```java
+// io.turingfix.transport
+public interface Poller {                       // one per shard; each implementation is a final class
+    int  adopt(SocketChannel ch, SSLEngine tlsOrNull, ConnectionHandler h);   // after connect/accept hand-over
+    int  poll(long nowNanos);                   // returns work done
+    long write(int connId, Bytes src, int offset, int length);                 // bytes written, or Status < 0
+    void close(int connId, int reason);
+}
 
-struct ConnHandler {                  // implemented by the engine's connection object
-    virtual RecvBuffer& recv_buffer() noexcept = 0;   // where to read into
-    virtual void on_readable(size_t new_bytes, Timestamp now) noexcept = 0;
-    virtual void on_writable(Timestamp now) noexcept = 0;
-    virtual void on_closed(CloseReason r, Timestamp now) noexcept = 0;
-};
+public interface ConnectionHandler {            // implemented by the engine's connection object
+    Bytes recvBuffer();                         // where to read into (off-heap)
+    void onReadable(int newBytes, long nowNanos);
+    void onWritable(long nowNanos);
+    void onClosed(int reason, long nowNanos);
 }
 ```
 
-The backend is a template parameter, so each shard's loop is compiled for exactly one backend. The handler is called once per I/O event (not per field), so its virtual call is negligible.
+Each shard uses exactly one poller implementation, so these call sites are monomorphic and inlined by C2.
 
-## Linux backends
+## Poller implementations
 
-| Backend | Mechanism | Latency | CPU | When to use |
+| Poller | Mechanism | Latency | CPU | When to use |
 |---|---|---|---|---|
-| `EpollBackend` (**default**) | `epoll_wait` edge-triggered; timeout 0 when busy-polling, otherwise up to the next timer | Good | Low to high, depending on idle strategy | General use |
-| `BusyPollBackend` | `epoll_wait(…, 0)` in a spin plus `SO_BUSY_POLL` / `SO_PREFER_BUSY_POLL` on sockets | Better: avoids interrupt and wake-up latency | One core per shard at 100% | Dedicated, isolated cores |
-| `IoUringBackend` (opt., `TFX_WITH_IOURING`) | Multishot recv into registered buffers, linked sends, `SQPOLL` optional | Good, with fewer syscalls at high session counts | Medium | Many sessions per shard |
-| `TcpDirectBackend` (opt., `TFX_WITH_TCPDIRECT`) | Solarflare/AMD TCPDirect `zf_*` zero-copy API | Best (sub-µs wire) | One core per shard | Co-located HFT |
+| `SelectorPoller` (**default**) | NIO `Selector` in non-blocking mode, using `selectNow(Consumer<SelectionKey>)` with a pre-allocated consumer, so no selected-key set is iterated | Good | Low to high, depending on idle strategy | General use; many sessions per shard |
+| `BusyPollPoller` | No selector: loops over the shard's channels calling non-blocking `read()` directly | Better: avoids selector overhead and wake-ups | One core per shard at 100% | Few sessions per shard on isolated cores |
+| `BlockingPoller` | `select(timeout)` to the next timer | Worst | Lowest | Development, many idle sessions |
+| Native pollers (post-1.0) | io_uring or TCPDirect via FFM downcalls (Java 22+) | Best | One core per shard | Co-located HFT ([FR-TRN-05](02-requirements.md)) |
 
-**Onload** (Solarflare/AMD) accelerates the default epoll backend transparently via `LD_PRELOAD`. TuringFix's benchmark suite has an Onload profile, because that is how most firms deploy (FR-TRN-04).
+**Why the selector needs care:** iterating `Selector.selectedKeys()` with the classic `Iterator` allocates on every `select`. Since JDK 11, `Selector.select(Consumer<SelectionKey>)` and `selectNow(Consumer)` deliver ready keys to a callback without building or iterating the set. TuringFix uses those overloads with a **pre-allocated, non-capturing** consumer, and attaches each connection object to its `SelectionKey` once, at registration. The zero-allocation claim is verified by `AllocationGuard` tests and Epsilon-GC runs on every supported JDK, not assumed.
 
-## Windows backend
+**Onload** (Solarflare/AMD) accelerates the JVM transparently (`onload java …`), because the JDK uses the standard socket syscalls that Onload intercepts. TuringFix's benchmark suite has an Onload profile, because that is how most firms deploy kernel bypass with Java (FR-TRN-04).
 
-`WsaPollBackend` uses `WSAPoll` on non-blocking sockets, plus a busy-poll variant. It is functionally complete and good for development and moderate-latency production, but it is **not** the performance reference (NFR-POR-02). An IOCP / Registered I/O (RIO) backend is a post-1.0 candidate.
+## Platforms
+
+The NIO pollers run unchanged on Linux (epoll underneath), Windows (WSAPoll/IOCP-based selector in the JDK) and macOS (kqueue). Linux x86-64 is the performance reference (NFR-POR-02).
 
 ## Socket configuration
 
 | Setting | Default | Effect |
 |---|---|---|
-| `SocketNodelay` (QuickFIX) | Y | `TCP_NODELAY`: disable Nagle |
-| `SocketSendBufferSize`, `SocketReceiveBufferSize` (QuickFIX) | OS default | `SO_SNDBUF` / `SO_RCVBUF` |
-| `TFX.TcpQuickAck` | Y (Linux) | `TCP_QUICKACK` re-armed after each read |
-| `TFX.BusyPollMicros` | 0 | `SO_BUSY_POLL` budget |
-| `TFX.IpTos` | unset | DSCP marking |
-| `TFX.TcpKeepAlive` | N | OS keep-alive (FIX heartbeats already cover liveness) |
-| `SocketConnectHost[<n>]`, `SocketConnectPort[<n>]` (QuickFIX) | — | Failover list for initiators |
-| `SocketConnectSourceHost`, `SocketConnectSourcePort` (QuickFIX) | — | Bind the local address (multi-homed hosts) |
-| `SocketAcceptHost`, `SocketAcceptPort` (QuickFIX) | — | Acceptor listener |
+| `SocketTcpNoDelay` (QuickFIX/J) | Y | `StandardSocketOptions.TCP_NODELAY` |
+| `SocketSendBufferSize`, `SocketReceiveBufferSize` (QuickFIX/J) | OS default | `SO_SNDBUF` / `SO_RCVBUF` |
+| `SocketKeepAlive` (QuickFIX/J) | N | `SO_KEEPALIVE` (FIX heartbeats already cover liveness) |
+| `SocketTrafficClass` (QuickFIX/J) | unset | `IP_TOS` / DSCP marking |
+| `TFX.TcpQuickAck` | Y (Linux) | `jdk.net.ExtendedSocketOptions.TCP_QUICKACK` where available |
+| `SocketConnectHost[<n>]`, `SocketConnectPort[<n>]` (QuickFIX/J) | — | Failover list for initiators |
+| `SocketLocalHost`, `SocketLocalPort` (QuickFIX/J) | — | Bind the local address (multi-homed hosts) |
+| `SocketAcceptAddress`, `SocketAcceptPort` (QuickFIX/J) | — | Acceptor listener |
 
 ## Connection management
 
 ### Initiators
 
-1. When a session is in schedule and disconnected, the shard asks the **service thread** to resolve and connect. DNS and connect can block or take milliseconds, so they never run on a shard.
-2. The service thread performs a non-blocking connect (and the TLS handshake, if configured), then hands the connected socket to the owning shard through a control ring.
+1. When a session is in schedule and disconnected, the shard asks the **service thread** to resolve and connect. DNS resolution (`InetAddress`, which allocates) and connect can take milliseconds, so they never run on a shard.
+2. The service thread performs a non-blocking `SocketChannel.connect`, completes it with `finishConnect`, and runs the TLS handshake if configured. It then hands the connected channel (and `SSLEngine`) to the owning shard through a control ring.
 3. On failure, the next address in the failover list is tried. After a full cycle, the reconnect timer is armed (`ReconnectInterval`, optional exponential back-off with jitter: `TFX.ReconnectBackoffMax`).
 
 ### Acceptors
 
-1. The listener runs on the service thread. On accept, it reads from the new socket until the first complete message (Logon) has arrived, with a `LogonTimeout` and a size cap.
+1. The listener (`ServerSocketChannel`) runs on the service thread. On accept, it reads from the new channel until the first complete message (Logon) has arrived, with a `LogonTimeout` and a size cap.
 2. It identifies the session from the Logon's CompIDs (or dynamic session templates, FR-SES-11) and checks the source IP allowlist ([Security](12-security.md)).
-3. It hands the socket **and the bytes already read** to the owning shard. The shard's session processes the Logon as if it had read it.
-4. Unknown sessions are rejected by closing the socket, without a FIX reply, as the specification recommends for unidentified counterparties.
+3. It hands the channel **and the bytes already read** to the owning shard. The shard's session processes the Logon as if it had read it.
+4. Unknown sessions are rejected by closing the channel, without a FIX reply, as the specification recommends for unidentified counterparties.
+
+Connection set-up allocates (`SocketChannel`, `SelectionKey`, `InetSocketAddress`, `SSLEngine`). This is acceptable because it happens on the service thread, once per connection. The shard's steady state is unaffected. [Connections: Initiator and Acceptor](19-connections-initiator-acceptor.md) shows the full component and sequence diagrams.
 
 ## Write path and back-pressure
 
-- Messages are encoded into the connection's **send ring**, journaled, then written with `send()` (or `writev()` when two non-adjacent segments must be sent, for example after a ring wrap without mirroring).
-- **Write coalescing** (`TFX.WriteCoalescing`, default `loop`): messages encoded during one loop iteration for the same connection go out in one `send()`. This saves syscalls under bursts. Setting `immediate` sends each message on its own for the lowest single-message latency.
-- **Partial writes** leave the tail in the send ring and arm writability. The session keeps encoding new messages behind it, up to the ring's high watermark.
-- **High watermark reached** → `send()` returns `Error::Backpressure` to the application, which may retry or drop. Resends pause until the ring drains below the low watermark.
-- **Slow consumer detection.** If the ring stays above the high watermark for longer than `TFX.SlowConsumerTimeoutMs`, the session is flagged (metric and event). By policy it either keeps going or disconnects (`TFX.SlowConsumerPolicy=flag|disconnect`).
+- Messages are encoded into the connection's off-heap **send buffer**, journaled, then written with `channel.write(buffer)` from the message start. A direct buffer avoids the JDK's temporary native copy.
+- **Write coalescing** (`TFX.WriteCoalescing`, default `loop`): messages encoded during one loop iteration for the same connection go out in one `write()`. This saves syscalls under bursts. `immediate` writes each message on its own for the lowest single-message latency.
+- **Partial writes** leave the tail in the send buffer, and `OP_WRITE` is set on the key (or the busy poller retries). The session keeps encoding new messages behind the tail, up to the high watermark.
+- **High watermark reached** → `send()` returns `Status.BACKPRESSURE` to the application, which may retry or drop. Resends pause until the buffer drains below the low watermark.
+- **Slow consumer detection.** If the buffer stays above the high watermark for longer than `TFX.SlowConsumerTimeoutMs`, the session is flagged (metric and event). By policy it either keeps going or disconnects (`TFX.SlowConsumerPolicy=flag|disconnect`).
 
-## Kernel-bypass considerations
+## Latency measurement hooks
 
-- The mirrored receive and send rings are compatible with Onload. TCPDirect provides its own zero-copy receive buffers. With TCPDirect the framer reads directly from the stack's buffers when a message is contiguous, and copies into the ring only when a message spans buffers.
-- Timestamps for latency measurement can use NIC hardware timestamps (`SO_TIMESTAMPING`) where available. This lets benchmarks report true wire-to-wire latency, not just application-to-socket.
+Timestamps for latency measurement use `System.nanoTime()` at three points: after `read()` returns, before `write()` is called, and after it returns. NIC hardware timestamps are not available through NIO; wire-to-wire validation in the lab uses a packet-capture appliance or the Onload `onload_stackdump` tooling instead.

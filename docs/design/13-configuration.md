@@ -1,11 +1,11 @@
 # Configuration
 
-> **Status:** draft v1 (design commit 7)\
+> **Status:** draft v2 (Java rework, design commit 14)\
 > **Satisfies:** FR-CFG-01..04, G7
 
 ## Format
 
-TuringFix reads the **QuickFIX settings format** unchanged (FR-CFG-01): INI-style text with one `[DEFAULT]` section and any number of `[SESSION]` sections. Session values override defaults. Comments start with `#`.
+TuringFix reads the **QuickFIX/J settings format** unchanged (FR-CFG-01): INI-style text with one `[DEFAULT]` section and any number of `[SESSION]` sections. Session values override defaults. Comments start with `#`.
 
 ```ini
 [DEFAULT]
@@ -19,8 +19,8 @@ HeartBtInt=30
 ReconnectInterval=5
 UseDataDictionary=Y
 ValidateUserDefinedFields=N
-TimestampPrecision=6
-# TuringFix extensions use the TFX. prefix and are ignored by QuickFIX
+TimeStampPrecision=MICROS
+# TuringFix extensions use the TFX. prefix and are ignored by QuickFIX/J
 TFX.Shards=2
 TFX.ShardCpuAffinity=2,3
 TFX.IdleStrategy=busy-spin
@@ -50,24 +50,24 @@ TFX.Protocol=FIX
 TFX.Shard=1
 ```
 
-## QuickFIX-compatible keys
+## QuickFIX/J-compatible keys
 
-Keys are grouped as QuickFIX documents them. All keys below have QuickFIX semantics and defaults unless marked otherwise.
+Keys are grouped as QuickFIX/J documents them. All keys below have QuickFIX/J semantics and defaults unless marked otherwise.
 
 | Group | Keys |
 |---|---|
 | Session identity | `BeginString`, `SenderCompID`, `SenderSubID`, `SenderLocationID`, `TargetCompID`, `TargetSubID`, `TargetLocationID`, `SessionQualifier`, `DefaultApplVerID` |
-| Role and schedule | `ConnectionType`, `StartTime`, `EndTime`, `StartDay`, `EndDay`, `LogonTime`, `LogoutTime`, `LogonDay`, `LogoutDay`, `TimeZone`, `UseLocalTime`, `NonStopSession` |
-| Validation | `UseDataDictionary`, `DataDictionary`, `TransportDataDictionary`, `AppDataDictionary`, `ValidateLengthAndChecksum`, `ValidateFieldsOutOfOrder`, `ValidateFieldsHaveValues`, `ValidateUserDefinedFields`, `AllowUnknownMsgFields`, `PreserveMessageFieldsOrder`, `CheckCompID`, `CheckLatency`, `MaxLatency` |
-| Session behaviour | `HeartBtInt`, `LogonTimeout`, `LogoutTimeout`, `ResetOnLogon`, `ResetOnLogout`, `ResetOnDisconnect`, `RefreshOnLogon`, `SendRedundantResendRequests`, `ResendRequestChunkSize`, `SendNextExpectedMsgSeqNum`, `PersistMessages`, `TimestampPrecision`, `MillisecondsInTimeStamp` (legacy) |
-| Initiator | `ReconnectInterval`, `SocketConnectHost[n]`, `SocketConnectPort[n]`, `SocketConnectSourceHost`, `SocketConnectSourcePort` |
-| Acceptor | `SocketAcceptHost`, `SocketAcceptPort`, `SocketReuseAddress` |
-| Socket | `SocketNodelay`, `SocketSendBufferSize`, `SocketReceiveBufferSize` |
-| Storage and logging | `FileStorePath`, `FileLogPath`, `FileLogBackupPath`, `ScreenLogShowIncoming`, `ScreenLogShowOutgoing`, `ScreenLogShowEvents` |
-| SSL (mapped to FIXS) | `SocketUseSSL`, `SocketCertificateFile`, `SocketPrivateKeyFile`, `SocketCAFile`, `SocketCertificatePassword`, `SocketVerifyMode`, `SocketProtocols`, `SocketCiphers` |
-| Database stores/logs (`MySQLStore…`, `PostgreSQLStore…`, `OdbcStore…`) | Recognised. Before an external-store adapter exists, start-up fails with a clear message rather than ignoring them |
+| Role and schedule | `ConnectionType`, `StartTime`, `EndTime`, `StartDay`, `EndDay`, `Weekdays`, `TimeZone`, `NonStopSession` |
+| Validation | `UseDataDictionary`, `DataDictionary`, `TransportDataDictionary`, `AppDataDictionary`, `ValidateIncomingMessage`, `ValidateChecksum`, `ValidateFieldsOutOfOrder`, `ValidateFieldsHaveValues`, `ValidateUserDefinedFields`, `ValidateUnorderedGroupFields`, `AllowUnknownMsgFields`, `CheckCompID`, `CheckLatency`, `MaxLatency` |
+| Session behaviour | `HeartBtInt`, `LogonTimeout`, `LogoutTimeout`, `ResetOnLogon`, `ResetOnLogout`, `ResetOnDisconnect`, `RefreshOnLogon`, `SendRedundantResendRequests`, `ResendRequestChunkSize`, `EnableNextExpectedMsgSeqNum`, `PersistMessages`, `TimeStampPrecision`, `TestRequestDelayMultiplier`, `HeartBeatTimeoutMultiplier`, `RejectGarbledMessage` |
+| Initiator | `ReconnectInterval`, `SocketConnectHost[n]`, `SocketConnectPort[n]`, `SocketLocalHost`, `SocketLocalPort` |
+| Acceptor | `SocketAcceptAddress`, `SocketAcceptPort`, `SocketReuseAddress` |
+| Socket | `SocketTcpNoDelay`, `SocketSendBufferSize`, `SocketReceiveBufferSize`, `SocketKeepAlive`, `SocketTrafficClass` |
+| Storage and logging | `FileStorePath`, `FileLogPath`, `ScreenLogShowIncoming`, `ScreenLogShowOutgoing`, `ScreenLogShowEvents`, `SLF4JLogEventCategory`, `SLF4JLogIncomingMessageCategory`, `SLF4JLogOutgoingMessageCategory` |
+| SSL (mapped to FIXS) | `SocketUseSSL`, `SocketKeyStore`, `SocketKeyStorePassword`, `SocketTrustStore`, `SocketTrustStorePassword`, `KeyManagerFactoryAlgorithm`, `TrustManagerFactoryAlgorithm`, `EnabledProtocols`, `CipherSuites`, `NeedClientAuth`, `UseSNI` |
+| JDBC stores and logs (`JdbcDriver`, `JdbcURL`, …) | Recognised. Before an external-store adapter exists, start-up fails with a clear message rather than ignoring them |
 
-**Compatibility rule:** a key QuickFIX accepts but TuringFix does not implement is a **start-up error** with an explanation, never silently ignored. A known QuickFIX key with identical semantics is never renamed.
+**Compatibility rule:** a key QuickFIX/J accepts but TuringFix does not implement is a **start-up error** with an explanation, never silently ignored. A known QuickFIX/J key with identical semantics is never renamed.
 
 ## TuringFix extensions (`TFX.` namespace)
 
@@ -78,27 +78,30 @@ Keys are grouped as QuickFIX documents them. All keys below have QuickFIX semant
 | `TFX.ShardCpuAffinity` | none | CPU per shard (list) |
 | `TFX.ServiceCpuAffinity` | none | CPU for the service thread |
 | `TFX.IdleStrategy` | `backoff` | `busy-spin`, `yield`, `backoff`, `blocking` |
-| `TFX.Transport` | `epoll` | `epoll`, `busy-poll`, `io_uring`, `tcpdirect`, `wsapoll` |
+| `TFX.Poller` | `selector` | `selector`, `busy-poll`, `blocking` (native pollers post-1.0) |
 | `TFX.Protocol` | `FIX` | `FIX` (tagvalue + FIX session) or `FIXP-SBE` |
 | `TFX.FixpProfile` | `fixp-generic` | Venue profile for FIXP sessions |
 | `TFX.SbeSchema` | generated | SBE schema file for FIXP-SBE sessions |
 | `TFX.FixpFlowOutbound` / `TFX.FixpFlowInbound` | `Idempotent` / `Recoverable` | FIXP flow types |
 | `TFX.PersistMode` | `async` | `none`, `async`, `sync`, `group` |
-| `TFX.SyncIntervalMs` | 10 | Service-thread `msync` interval in async mode |
+| `TFX.SyncIntervalMs` | 10 | Service-thread `force()` interval in async mode |
 | `TFX.CheckpointInterval` | 10000 | Journal checkpoint frequency (messages) |
 | `TFX.JournalSegmentSize` | 64 MiB | Journal segment file size |
-| `TFX.RecvBufferSize` / `TFX.SendBufferSize` | 256 KiB | Per-connection rings |
+| `TFX.RecvBufferSize` / `TFX.SendBufferSize` | 256 KiB | Per-connection off-heap buffers |
 | `MaxMessageSize` (TuringFix-defined) | 64 KiB | Maximum accepted inbound message |
 | `TFX.ValidateTypes` | `full` | `full` or `accessed` |
 | `TFX.HoldQueueMessages` | 1024 | Out-of-order hold queue during gaps |
 | `TFX.WriteCoalescing` | `loop` | `loop` or `immediate` |
+| `TFX.WarmUp` | `auto` | `auto` (warm up before sessions start), `off`, or an iteration count |
+| `TFX.OnCallbackException` | `disconnect` | `disconnect` the session or `halt` the process |
 | `TFX.AppDispatch` | `inline` | `inline` (shard thread) or `queue` (application thread) |
-| `TFX.TestRequestDelayMultiplier`, `TFX.HeartBeatTimeoutMultiplier` | QuickFIX/J values | Liveness tuning |
 | `TFX.ReconnectBackoffMax` | = ReconnectInterval | Upper bound of exponential back-off |
 | `TFX.SlowConsumerTimeoutMs`, `TFX.SlowConsumerPolicy` | 1000, `flag` | Back-pressure policy |
 | `TFX.Tls*`, `TFX.AllowedRemoteAddresses`, `TFX.Max*` | see [Security](12-security.md) | Security limits |
 | `TFX.Admin.Listen` | `127.0.0.1:7091` | Admin endpoint ([Observability](15-observability-and-metrics.md#admin-interface)) |
 | `TFX.Metrics.Listen` | disabled | Prometheus endpoint |
+| `TFX.Jmx` | `Y` | Register session and engine MBeans |
+| `TFX.Jfr` | `Y` | Emit JFR events for session lifecycle (never per message) |
 
 Values support **substitution**: `${env:NAME}`, `${file:/path}` (secret files) and `${section:DEFAULT.Key}`.
 
@@ -107,24 +110,28 @@ Values support **substitution**: `${env:NAME}`, `${file:/path}` (secret files) a
 Configuration is validated completely at start-up, before any thread starts (FR-CFG-02):
 
 - **Unknown keys** produce an error with a "did you mean …?" suggestion (edit distance). `TFX.AllowUnknownKeys=Y` downgrades this to a warning, for files shared with other engines.
-- **Types and ranges**: times parse as `HH:MM:SS`, ports are in range, multipliers are positive, buffer sizes are powers of two and at least 2 × `MaxMessageSize`.
+- **Types and ranges**: times parse as `HH:MM:SS`, ports are in range, multipliers are positive, buffer sizes are at least 2 × `MaxMessageSize`, and the total off-heap budget fits `-XX:MaxDirectMemorySize` (checked at start-up).
 - **Cross-field rules**: an initiator needs `SocketConnectHost/Port`; an acceptor needs `SocketAcceptPort`; FIXT needs `DefaultApplVerID` and a transport dictionary; `TFX.Protocol=FIXP-SBE` needs an SBE schema; no duplicate SessionIDs; shards in range; CPU affinities do not overlap.
 - Errors report the file, line, section and key: `sessions.cfg:42 [SESSION CLIENT1->VENUE] HeartBtInt: must be > 0 (got "0")`.
 - `tfxadmin config check sessions.cfg` runs the same validation offline (CI-friendly).
 
 ## Programmatic configuration (FR-CFG-03)
 
-```cpp
-auto settings = tfx::SettingsBuilder{}
-    .defaults([](auto& d) {
-        d.heartbeat(30s).store_path("/var/lib/tfx").persist(tfx::PersistMode::Async);
-    })
-    .session("FIX.4.4", "CLIENT1", "BROKER", [](auto& s) {
-        s.initiator().connect("10.0.0.10", 9876).failover("10.0.1.10", 9876)
-         .dictionary("spec/quickfix/FIX44.xml").shard(0);
-    })
-    .build();               // → Expected<Settings>; same validation as files
+```java
+Settings settings = Settings.builder()
+    .defaults(d -> d
+        .heartbeatInterval(Duration.ofSeconds(30))
+        .storePath(Path.of("/var/lib/tfx"))
+        .persistMode(PersistMode.ASYNC))
+    .session("FIX.4.4", "CLIENT1", "BROKER", s -> s
+        .initiator()
+        .connect("10.0.0.10", 9876).failover("10.0.1.10", 9876)
+        .dictionary(Path.of("spec/quickfix/FIX44.xml"))
+        .shard(0))
+    .build();             // throws SettingsException with all problems listed; same validation as files
 ```
+
+Configuration runs once at start-up, so the builder may allocate freely (lambdas, `Duration`, `Path`). Nothing from it is touched on the hot path.
 
 The builder and the file parser produce the same immutable `Settings` object, so there is one validation path.
 
