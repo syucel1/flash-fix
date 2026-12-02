@@ -1,0 +1,82 @@
+# FIXT11 FIXT.1.1: 71 fields, 2 components, 8 messages
+header fields=33 required=7 groups=1 depth=2 crc=a97c9720
+trailer fields=3 required=1 groups=0 depth=1 crc=cff8ad0d
+field 7 BeginSeqNo SEQNUM
+field 8 BeginString STRING
+field 9 BodyLength LENGTH
+field 10 CheckSum STRING
+field 16 EndSeqNo SEQNUM
+field 34 MsgSeqNum SEQNUM
+field 35 MsgType STRING
+field 36 NewSeqNo SEQNUM
+field 43 PossDupFlag BOOLEAN enum[2] N,Y
+field 45 RefSeqNum SEQNUM
+field 49 SenderCompID STRING
+field 50 SenderSubID STRING
+field 52 SendingTime UTCTIMESTAMP
+field 56 TargetCompID STRING
+field 57 TargetSubID STRING
+field 58 Text STRING
+field 89 Signature DATA
+field 90 SecureDataLen LENGTH
+field 91 SecureData DATA
+field 93 SignatureLength LENGTH
+field 95 RawDataLength LENGTH
+field 96 RawData DATA
+field 97 PossResend BOOLEAN enum[2] N,Y
+field 98 EncryptMethod INT enum[7] 0,1,2,3,4,5,6
+field 108 HeartBtInt INT
+field 112 TestReqID STRING
+field 115 OnBehalfOfCompID STRING
+field 116 OnBehalfOfSubID STRING
+field 122 OrigSendingTime UTCTIMESTAMP
+field 123 GapFillFlag BOOLEAN enum[2] N,Y
+field 128 DeliverToCompID STRING
+field 129 DeliverToSubID STRING
+field 141 ResetSeqNumFlag BOOLEAN enum[2] N,Y
+field 142 SenderLocationID STRING
+field 143 TargetLocationID STRING
+field 144 OnBehalfOfLocationID STRING
+field 145 DeliverToLocationID STRING
+field 212 XmlDataLen LENGTH
+field 213 XmlData DATA
+field 347 MessageEncoding STRING
+field 354 EncodedTextLen LENGTH
+field 355 EncodedText DATA
+field 369 LastMsgSeqNumProcessed SEQNUM
+field 371 RefTagID INT
+field 372 RefMsgType STRING
+field 373 SessionRejectReason INT enum[20] 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,99
+field 383 MaxMessageSize LENGTH
+field 464 TestMessageIndicator BOOLEAN enum[2] N,Y
+field 553 Username STRING
+field 554 Password STRING
+field 627 NoHops NUMINGROUP
+field 628 HopCompID STRING
+field 629 HopSendingTime UTCTIMESTAMP
+field 630 HopRefID SEQNUM
+field 789 NextExpectedMsgSeqNum SEQNUM
+field 925 NewPassword STRING
+field 1128 ApplVerID STRING enum[10] 0,1,2,3,4,5,6,7,8,9
+field 1129 CstmApplVerID STRING
+field 1130 RefApplVerID STRING
+field 1131 RefCstmApplVerID STRING
+field 1137 DefaultApplVerID STRING
+field 1156 ApplExtID INT
+field 1400 EncryptedPasswordMethod INT
+field 1401 EncryptedPasswordLen LENGTH
+field 1402 EncryptedPassword DATA
+field 1403 EncryptedNewPasswordLen LENGTH
+field 1404 EncryptedNewPassword DATA
+field 1406 RefApplExtID INT
+field 1407 DefaultApplExtID INT
+field 1408 DefaultCstmApplVerID STRING
+field 1409 SessionStatus INT enum[9] 0,1,2,3,4,5,6,7,8
+message 0 Heartbeat admin fields=1 required=0 groups=0 depth=1 crc=6c5e625a
+message 1 TestRequest admin fields=1 required=1 groups=0 depth=1 crc=a341ebd7
+message 2 ResendRequest admin fields=2 required=2 groups=0 depth=1 crc=76b13769
+message 3 Reject admin fields=10 required=1 groups=0 depth=1 crc=32aa21d7
+message 4 SequenceReset admin fields=2 required=1 groups=0 depth=1 crc=6858b088
+message 5 Logout admin fields=4 required=0 groups=0 depth=1 crc=b63ee5a5
+message A Logon admin fields=23 required=3 groups=0 depth=1 crc=1f9fb732
+message n XMLnonFIX admin fields=0 required=0 groups=0 depth=0 crc=00000000

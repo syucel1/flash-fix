@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Cut-down repository in the shape of the FIX Latest Orchestra file -->
+<fixr:repository xmlns:fixr="http://fixprotocol.io/2026/orchestra/repository"
+                 xmlns:dcterms="http://purl.org/dc/terms/"
+                 name="FIX.Latest" version="FIX.Latest">
+  <fixr:metadata>
+    <dcterms:title>Sample</dcterms:title>
+  </fixr:metadata>
+  <fixr:datatypes>
+    <fixr:datatype name="String"/>
+    <fixr:datatype name="char"/>
+    <fixr:datatype name="Qty"/>
+  </fixr:datatypes>
+  <fixr:codeSets>
+    <fixr:codeSet name="SideCodeSet" id="54" type="char">
+      <fixr:code name="Buy" id="54001" value="1" sort="1">
+        <fixr:annotation><fixr:documentation>Buy</fixr:documentation></fixr:annotation>
+      </fixr:code>
+      <fixr:code name="Sell" id="54002" value="2" sort="2"/>
+    </fixr:codeSet>
+    <fixr:codeSet name="PartyRoleCodeSet" id="452" type="int">
+      <fixr:code name="ExecutingFirm" id="452001" value="1"/>
+      <fixr:code name="ClientID" id="452003" value="3"/>
+    </fixr:codeSet>
+  </fixr:codeSets>
+  <fixr:fields>
+    <fixr:field id="8" name="BeginString" type="String"/>
+    <fixr:field id="9" name="BodyLength" type="Length"/>
+    <fixr:field id="10" name="CheckSum" type="String"/>
+    <fixr:field id="11" name="ClOrdID" type="String">
+      <fixr:annotation><fixr:documentation>Unique id</fixr:documentation></fixr:annotation>
+    </fixr:field>
+    <fixr:field id="35" name="MsgType" type="String"/>
+    <fixr:field id="38" name="OrderQty" type="Qty"/>
+    <fixr:field id="49" name="SenderCompID" type="String"/>
+    <fixr:field id="54" name="Side" type="SideCodeSet"/>
+    <fixr:field id="55" name="Symbol" type="String"/>
+    <fixr:field id="56" name="TargetCompID" type="String"/>
+    <fixr:field id="58" name="Text" type="String"/>
+    <fixr:field id="448" name="PartyID" type="String"/>
+    <fixr:field id="452" name="PartyRole" type="PartyRoleCodeSet"/>
+    <fixr:field id="453" name="NoPartyIDs" type="NumInGroup"/>
+    <fixr:field id="1128" name="ApplVerID" type="String"/>
+  </fixr:fields>
+  <fixr:components>
+    <fixr:component id="1024" name="StandardHeader" category="Session">
+      <fixr:fieldRef id="8" presence="required"/>
+      <fixr:fieldRef id="9" presence="required"/>
+      <fixr:fieldRef id="35" presence="required"/>
+      <fixr:fieldRef id="1128"/>
+      <fixr:fieldRef id="49" presence="required"/>
+      <fixr:fieldRef id="56" presence="required"/>
+    </fixr:component>
+    <fixr:component id="1025" name="StandardTrailer" category="Session">
+      <fixr:fieldRef id="10" presence="required"/>
+    </fixr:component>
+    <fixr:component id="1003" name="Instrument" category="Common">
+      <fixr:fieldRef id="55" presence="required">
+        <fixr:rule name="SymbolRule" presence="required">
+          <fixr:when>SecurityID == nil</fixr:when>
+        </fixr:rule>
+      </fixr:fieldRef>
+    </fixr:component>
+  </fixr:components>
+  <fixr:groups>
+    <fixr:group id="1012" name="Parties" category="Common">
+      <fixr:numInGroup id="453"/>
+      <fixr:fieldRef id="448"/>
+      <fixr:fieldRef id="452"/>
+    </fixr:group>
+  </fixr:groups>
+  <fixr:messages>
+    <fixr:message name="NewOrderSingle" id="14" msgType="D" category="SingleGeneralOrderHandling">
+      <fixr:structure>
+        <fixr:componentRef id="1024" presence="required"/>
+        <fixr:fieldRef id="11" presence="required"/>
+        <fixr:groupRef id="1012"/>
+        <fixr:componentRef id="1003" presence="required"/>
+        <fixr:fieldRef id="54" presence="required"/>
+        <fixr:fieldRef id="38" presence="required"/>
+        <fixr:fieldRef id="58" presence="forbidden"/>
+        <fixr:componentRef id="1025" presence="required"/>
+      </fixr:structure>
+      <fixr:responses>
+        <fixr:response name="accepted"><fixr:messageRef name="ExecutionReport" msgType="8"/></fixr:response>
+      </fixr:responses>
+    </fixr:message>
+    <fixr:message name="Heartbeat" id="1" msgType="0" category="Session">
+      <fixr:structure>
+        <fixr:componentRef id="1024" presence="required"/>
+        <fixr:fieldRef id="58"/>
+        <fixr:componentRef id="1025" presence="required"/>
+      </fixr:structure>
+    </fixr:message>
+  </fixr:messages>
+</fixr:repository>

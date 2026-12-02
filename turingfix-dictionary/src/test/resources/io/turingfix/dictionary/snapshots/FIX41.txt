@@ -1,0 +1,237 @@
+# FIX41 FIX.4.1: 206 fields, 0 components, 28 messages
+header fields=22 required=7 groups=0 depth=1 crc=b74938c6
+trailer fields=3 required=1 groups=0 depth=1 crc=cff8ad0d
+field 1 Account CHAR
+field 2 AdvId CHAR
+field 3 AdvRefID CHAR
+field 4 AdvSide CHAR enum[4] B,S,T,X
+field 5 AdvTransType CHAR enum[3] C,N,R
+field 6 AvgPx FLOAT
+field 7 BeginSeqNo INT
+field 8 BeginString CHAR
+field 9 BodyLength INT
+field 10 CheckSum CHAR
+field 11 ClOrdID CHAR
+field 12 Commission FLOAT
+field 13 CommType CHAR enum[3] 1,2,3
+field 14 CumQty INT
+field 15 Currency CHAR
+field 16 EndSeqNo INT
+field 17 ExecID CHAR
+field 18 ExecInst CHAR enum[27] 0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F,G,I,L,M,N,O,P,R,S,U,V
+field 19 ExecRefID CHAR
+field 20 ExecTransType CHAR enum[4] 0,1,2,3
+field 21 HandlInst CHAR enum[3] 1,2,3
+field 22 IDSource CHAR enum[7] 1,2,3,4,5,6,7
+field 23 IOIid CHAR
+field 24 IOIOthSvc CHAR enum[2] A,B
+field 25 IOIQltyInd CHAR enum[3] H,L,M
+field 26 IOIRefID CHAR
+field 27 IOIShares CHAR enum[3] L,M,S
+field 28 IOITransType CHAR enum[3] C,N,R
+field 29 LastCapacity CHAR enum[4] 1,2,3,4
+field 30 LastMkt CHAR
+field 31 LastPx FLOAT
+field 32 LastShares INT
+field 33 LinesOfText INT
+field 34 MsgSeqNum INT
+field 35 MsgType CHAR enum[28] 0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F,G,H,J,K,L,M,N,P,Q,R,S,T
+field 36 NewSeqNo INT
+field 37 OrderID CHAR
+field 38 OrderQty INT
+field 39 OrdStatus CHAR enum[13] 0,1,2,3,4,5,6,7,8,9,A,B,C
+field 40 OrdType CHAR enum[18] 1,2,3,4,5,6,7,8,9,A,B,C,D,E,F,G,H,P
+field 41 OrigClOrdID CHAR
+field 42 OrigTime TIME
+field 43 PossDupFlag CHAR enum[2] N,Y
+field 44 Price FLOAT
+field 45 RefSeqNum INT
+field 46 RelatdSym CHAR
+field 47 Rule80A CHAR enum[23] A,B,C,D,E,F,H,I,J,K,L,M,N,O,P,R,S,T,U,W,X,Y,Z
+field 48 SecurityID CHAR
+field 49 SenderCompID CHAR
+field 50 SenderSubID CHAR
+field 52 SendingTime TIME
+field 53 Shares INT
+field 54 Side CHAR enum[8] 1,2,3,4,5,6,7,8
+field 55 Symbol CHAR
+field 56 TargetCompID CHAR
+field 57 TargetSubID CHAR
+field 58 Text CHAR
+field 59 TimeInForce CHAR enum[7] 0,1,2,3,4,5,6
+field 60 TransactTime TIME
+field 61 Urgency CHAR enum[3] 0,1,2
+field 62 ValidUntilTime TIME
+field 63 SettlmntTyp CHAR enum[10] 0,1,2,3,4,5,6,7,8,9
+field 64 FutSettDate DATE
+field 65 SymbolSfx CHAR
+field 66 ListID CHAR
+field 67 ListSeqNo INT
+field 68 ListNoOrds INT
+field 69 ListExecInst CHAR
+field 70 AllocID CHAR
+field 71 AllocTransType CHAR enum[5] 0,1,2,3,4
+field 72 RefAllocID CHAR
+field 73 NoOrders INT
+field 74 AvgPrxPrecision INT
+field 75 TradeDate DATE
+field 76 ExecBroker CHAR
+field 77 OpenClose CHAR enum[2] C,O
+field 78 NoAllocs INT
+field 79 AllocAccount CHAR
+field 80 AllocShares INT
+field 81 ProcessCode CHAR enum[7] 0,1,2,3,4,5,6
+field 82 NoRpts INT
+field 83 RptSeq INT
+field 84 CxlQty INT
+field 87 AllocStatus INT enum[4] 0,1,2,3
+field 88 AllocRejCode INT enum[8] 0,1,2,3,4,5,6,7
+field 89 Signature DATA
+field 90 SecureDataLen LENGTH
+field 91 SecureData DATA
+field 92 BrokerOfCredit CHAR
+field 93 SignatureLength LENGTH
+field 94 EmailType CHAR enum[3] 0,1,2
+field 95 RawDataLength LENGTH
+field 96 RawData DATA
+field 97 PossResend CHAR enum[2] N,Y
+field 98 EncryptMethod INT enum[7] 0,1,2,3,4,5,6
+field 99 StopPx FLOAT
+field 100 ExDestination CHAR
+field 102 CxlRejReason INT enum[2] 0,1
+field 103 OrdRejReason INT enum[7] 0,1,2,3,4,5,6
+field 104 IOIQualifier CHAR enum[15] A,C,I,L,M,O,P,Q,S,T,V,W,X,Y,Z
+field 105 WaveNo CHAR
+field 106 Issuer CHAR
+field 107 SecurityDesc CHAR
+field 108 HeartBtInt INT
+field 109 ClientID CHAR
+field 110 MinQty INT
+field 111 MaxFloor INT
+field 112 TestReqID CHAR
+field 113 ReportToExch CHAR enum[2] N,Y
+field 114 LocateReqd CHAR enum[2] N,Y
+field 115 OnBehalfOfCompID CHAR
+field 116 OnBehalfOfSubID CHAR
+field 117 QuoteID CHAR
+field 118 NetMoney FLOAT
+field 119 SettlCurrAmt FLOAT
+field 120 SettlCurrency CHAR
+field 121 ForexReq CHAR enum[2] N,Y
+field 122 OrigSendingTime TIME
+field 123 GapFillFlag CHAR enum[2] N,Y
+field 124 NoExecs INT
+field 126 ExpireTime TIME
+field 127 DKReason CHAR enum[6] A,B,C,D,E,Z
+field 128 DeliverToCompID CHAR
+field 129 DeliverToSubID CHAR
+field 130 IOINaturalFlag CHAR enum[2] N,Y
+field 131 QuoteReqID CHAR
+field 132 BidPx FLOAT
+field 133 OfferPx FLOAT
+field 134 BidSize INT
+field 135 OfferSize INT
+field 136 NoMiscFees INT
+field 137 MiscFeeAmt FLOAT
+field 138 MiscFeeCurr CHAR
+field 139 MiscFeeType CHAR enum[8] 1,2,3,4,5,6,7,8
+field 140 PrevClosePx FLOAT
+field 141 ResetSeqNumFlag CHAR enum[2] N,Y
+field 142 SenderLocationID CHAR
+field 143 TargetLocationID CHAR
+field 144 OnBehalfOfLocationID CHAR
+field 145 DeliverToLocationID CHAR
+field 146 NoRelatedSym INT
+field 147 Subject CHAR
+field 148 Headline CHAR
+field 149 URLLink CHAR
+field 150 ExecType CHAR enum[13] 0,1,2,3,4,5,6,7,8,9,A,B,C
+field 151 LeavesQty INT
+field 152 CashOrderQty FLOAT
+field 153 AllocAvgPx FLOAT
+field 154 AllocNetMoney FLOAT
+field 155 SettlCurrFxRate FLOAT
+field 156 SettlCurrFxRateCalc CHAR
+field 157 NumDaysInterest INT
+field 158 AccruedInterestRate FLOAT
+field 159 AccruedInterestAmt FLOAT
+field 160 SettlInstMode CHAR enum[4] 0,1,2,3
+field 161 AllocText CHAR
+field 162 SettlInstID CHAR
+field 163 SettlInstTransType CHAR enum[3] C,N,R
+field 164 EmailThreadID CHAR
+field 165 SettlInstSource CHAR enum[2] 1,2
+field 166 SettlLocation STRING enum[7] CED,DTC,EUR,FED,ISO Country Code,PNY,PTC
+field 167 SecurityType STRING enum[30] 2ebb6254
+field 168 EffectiveTime TIME
+field 169 StandInstDbType INT enum[4] 0,1,2,3
+field 170 StandInstDbName CHAR
+field 171 StandInstDbID CHAR
+field 172 SettlDeliveryType INT
+field 173 SettlDepositoryCode CHAR
+field 174 SettlBrkrCode CHAR
+field 175 SettlInstCode CHAR
+field 176 SecuritySettlAgentName CHAR
+field 177 SecuritySettlAgentCode CHAR
+field 178 SecuritySettlAgentAcctNum CHAR
+field 179 SecuritySettlAgentAcctName CHAR
+field 180 SecuritySettlAgentContactName CHAR
+field 181 SecuritySettlAgentContactPhone CHAR
+field 182 CashSettlAgentName CHAR
+field 183 CashSettlAgentCode CHAR
+field 184 CashSettlAgentAcctNum CHAR
+field 185 CashSettlAgentAcctName CHAR
+field 186 CashSettlAgentContactName CHAR
+field 187 CashSettlAgentContactPhone CHAR
+field 188 BidSpotRate FLOAT
+field 189 BidForwardPoints FLOAT
+field 190 OfferSpotRate FLOAT
+field 191 OfferForwardPoints FLOAT
+field 192 OrderQty2 FLOAT
+field 193 FutSettDate2 DATE
+field 194 LastSpotRate FLOAT
+field 195 LastForwardPoints FLOAT
+field 196 AllocLinkID CHAR
+field 197 AllocLinkType INT enum[2] 0,1
+field 198 SecondaryOrderID CHAR
+field 199 NoIOIQualifiers INT
+field 200 MaturityMonthYear MONTHYEAR
+field 201 PutOrCall INT enum[2] 0,1
+field 202 StrikePrice FLOAT
+field 203 CoveredOrUncovered INT enum[2] 0,1
+field 204 CustomerOrFirm INT enum[2] 0,1
+field 205 MaturityDay DAYOFMONTH
+field 206 OptAttribute CHAR
+field 207 SecurityExchange CHAR
+field 208 NotifyBrokerOfCredit CHAR enum[2] N,Y
+field 209 AllocHandlInst INT enum[3] 1,2,3
+field 210 MaxShow INT
+field 211 PegDifference FLOAT
+message 0 Heartbeat admin fields=1 required=0 groups=0 depth=1 crc=6c5e625a
+message 1 TestRequest admin fields=1 required=1 groups=0 depth=1 crc=a341ebd7
+message 2 ResendRequest admin fields=2 required=2 groups=0 depth=1 crc=76b13769
+message 3 Reject admin fields=2 required=1 groups=0 depth=1 crc=52efe867
+message 4 SequenceReset admin fields=2 required=1 groups=0 depth=1 crc=6858b088
+message 5 Logout admin fields=1 required=0 groups=0 depth=1 crc=2d963cf5
+message 6 IOI app fields=29 required=5 groups=1 depth=2 crc=1959a4c9
+message 7 Advertisement app fields=25 required=5 groups=0 depth=1 crc=e4476e8b
+message 8 ExecutionReport app fields=59 required=13 groups=0 depth=1 crc=a30c2db5
+message 9 OrderCancelReject app fields=10 required=4 groups=0 depth=1 crc=e17b1c9f
+message A Logon admin fields=5 required=2 groups=0 depth=1 crc=db6bcad4
+message B News app fields=22 required=3 groups=2 depth=2 crc=9708657c
+message C Email app fields=24 required=5 groups=2 depth=2 crc=dfd5eda6
+message D NewOrderSingle app fields=51 required=5 groups=0 depth=1 crc=08969f41
+message E NewOrderList app fields=53 required=9 groups=0 depth=1 crc=2ac6e6b0
+message F OrderCancelRequest app fields=23 required=4 groups=0 depth=1 crc=26dde6f8
+message G OrderCancelReplaceRequest app fields=50 required=6 groups=0 depth=1 crc=6980c63c
+message H OrderStatusRequest app fields=18 required=3 groups=0 depth=1 crc=7639628f
+message J Allocation app fields=68 required=8 groups=4 depth=3 crc=2ee8521d
+message K ListCancelRequest app fields=3 required=1 groups=0 depth=1 crc=30370014
+message L ListExecute app fields=3 required=1 groups=0 depth=1 crc=30370014
+message M ListStatusRequest app fields=3 required=1 groups=0 depth=1 crc=30370014
+message N ListStatus app fields=10 required=9 groups=1 depth=2 crc=840207d6
+message P AllocationInstructionAck app fields=8 required=3 groups=0 depth=1 crc=fb3b630b
+message Q DontKnowTrade app fields=22 required=3 groups=0 depth=1 crc=eb9778f3
+message R QuoteRequest app fields=21 required=2 groups=0 depth=1 crc=aa5e5008
+message S Quote app fields=29 required=2 groups=0 depth=1 crc=5e613717
+message T SettlementInstructions app fields=34 required=6 groups=0 depth=1 crc=7179cef2

@@ -1,0 +1,23 @@
+<!-- A venue's changes on top of FIX 4.4 -->
+<fix type='FIX' major='4' minor='4' servicepack='0'>
+ <header>
+  <field name='OnBehalfOfCompID' required='Y'/>
+ </header>
+ <messages>
+  <message name='NewOrderSingle' msgtype='D' msgcat='app'>
+   <field name='Account' required='Y'/>
+   <field name='VenueStrategy' required='N'/>
+  </message>
+  <message name='VenueStatus' msgtype='U1' msgcat='app'>
+   <field name='VenueStrategy' required='Y'/>
+   <field name='Text' required='N'/>
+  </message>
+ </messages>
+ <fields>
+  <field number='54' name='Side' type='CHAR'>
+   <value enum='1' description='BUY_ORDER'/>
+   <value enum='Z' description='VENUE_SPECIAL'/>
+  </field>
+  <field number='6001' name='VenueStrategy' type='STRING'/>
+ </fields>
+</fix>
