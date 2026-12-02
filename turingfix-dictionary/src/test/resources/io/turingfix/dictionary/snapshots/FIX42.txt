@@ -1,0 +1,454 @@
+# FIX42 FIX.4.2: 405 fields, 0 components, 46 messages
+header fields=27 required=7 groups=0 depth=1 crc=61b4089c
+trailer fields=3 required=1 groups=0 depth=1 crc=cff8ad0d
+field 1 Account STRING
+field 2 AdvId STRING
+field 3 AdvRefID STRING
+field 4 AdvSide CHAR enum[4] B,S,T,X
+field 5 AdvTransType STRING enum[3] C,N,R
+field 6 AvgPx PRICE
+field 7 BeginSeqNo INT
+field 8 BeginString STRING
+field 9 BodyLength INT
+field 10 CheckSum STRING
+field 11 ClOrdID STRING
+field 12 Commission AMT
+field 13 CommType CHAR enum[3] 1,2,3
+field 14 CumQty QTY
+field 15 Currency CURRENCY
+field 16 EndSeqNo INT
+field 17 ExecID STRING
+field 18 ExecInst MULTIPLEVALUESTRING enum[29] 0,1,2,3,4,5,6,7,8,9,A,B,C,D,E,F,G,I,L,M,N,O,P,R,S,T,U,V,W
+field 19 ExecRefID STRING
+field 20 ExecTransType CHAR enum[4] 0,1,2,3
+field 21 HandlInst CHAR enum[3] 1,2,3
+field 22 IDSource STRING enum[9] 1,2,3,4,5,6,7,8,9
+field 23 IOIid STRING
+field 24 IOIOthSvc CHAR
+field 25 IOIQltyInd CHAR enum[3] H,L,M
+field 26 IOIRefID STRING
+field 27 IOIShares STRING enum[3] L,M,S
+field 28 IOITransType CHAR enum[3] C,N,R
+field 29 LastCapacity CHAR enum[4] 1,2,3,4
+field 30 LastMkt EXCHANGE
+field 31 LastPx PRICE
+field 32 LastShares QTY
+field 33 LinesOfText INT
+field 34 MsgSeqNum INT
+field 35 MsgType STRING enum[46] 395fa7f5
+field 36 NewSeqNo INT
+field 37 OrderID STRING
+field 38 OrderQty QTY
+field 39 OrdStatus CHAR enum[15] 0,1,2,3,4,5,6,7,8,9,A,B,C,D,E
+field 40 OrdType CHAR enum[19] 1,2,3,4,5,6,7,8,9,A,B,C,D,E,F,G,H,I,P
+field 41 OrigClOrdID STRING
+field 42 OrigTime UTCTIMESTAMP
+field 43 PossDupFlag BOOLEAN enum[2] N,Y
+field 44 Price PRICE
+field 45 RefSeqNum INT
+field 46 RelatdSym STRING
+field 47 Rule80A CHAR enum[23] A,B,C,D,E,F,H,I,J,K,L,M,N,O,P,R,S,T,U,W,X,Y,Z
+field 48 SecurityID STRING
+field 49 SenderCompID STRING
+field 50 SenderSubID STRING
+field 51 SendingDate LOCALMKTDATE
+field 52 SendingTime UTCTIMESTAMP
+field 53 Shares QTY
+field 54 Side CHAR enum[9] 1,2,3,4,5,6,7,8,9
+field 55 Symbol STRING
+field 56 TargetCompID STRING
+field 57 TargetSubID STRING
+field 58 Text STRING
+field 59 TimeInForce CHAR enum[7] 0,1,2,3,4,5,6
+field 60 TransactTime UTCTIMESTAMP
+field 61 Urgency CHAR enum[3] 0,1,2
+field 62 ValidUntilTime UTCTIMESTAMP
+field 63 SettlmntTyp CHAR enum[10] 0,1,2,3,4,5,6,7,8,9
+field 64 FutSettDate LOCALMKTDATE
+field 65 SymbolSfx STRING
+field 66 ListID STRING
+field 67 ListSeqNo INT
+field 68 TotNoOrders INT
+field 69 ListExecInst STRING
+field 70 AllocID STRING
+field 71 AllocTransType CHAR enum[6] 0,1,2,3,4,5
+field 72 RefAllocID STRING
+field 73 NoOrders INT
+field 74 AvgPrxPrecision INT
+field 75 TradeDate LOCALMKTDATE
+field 76 ExecBroker STRING
+field 77 OpenClose CHAR enum[2] C,O
+field 78 NoAllocs INT
+field 79 AllocAccount STRING
+field 80 AllocShares QTY
+field 81 ProcessCode CHAR enum[7] 0,1,2,3,4,5,6
+field 82 NoRpts INT
+field 83 RptSeq INT
+field 84 CxlQty QTY
+field 85 NoDlvyInst INT
+field 86 DlvyInst STRING
+field 87 AllocStatus INT enum[4] 0,1,2,3
+field 88 AllocRejCode INT enum[8] 0,1,2,3,4,5,6,7
+field 89 Signature DATA
+field 90 SecureDataLen LENGTH
+field 91 SecureData DATA
+field 92 BrokerOfCredit STRING
+field 93 SignatureLength LENGTH
+field 94 EmailType CHAR enum[3] 0,1,2
+field 95 RawDataLength LENGTH
+field 96 RawData DATA
+field 97 PossResend BOOLEAN enum[2] N,Y
+field 98 EncryptMethod INT enum[7] 0,1,2,3,4,5,6
+field 99 StopPx PRICE
+field 100 ExDestination EXCHANGE
+field 102 CxlRejReason INT enum[4] 0,1,2,3
+field 103 OrdRejReason INT enum[9] 0,1,2,3,4,5,6,7,8
+field 104 IOIQualifier CHAR enum[16] A,C,I,L,M,O,P,Q,R,S,T,V,W,X,Y,Z
+field 105 WaveNo STRING
+field 106 Issuer STRING
+field 107 SecurityDesc STRING
+field 108 HeartBtInt INT
+field 109 ClientID STRING
+field 110 MinQty QTY
+field 111 MaxFloor QTY
+field 112 TestReqID STRING
+field 113 ReportToExch BOOLEAN enum[2] N,Y
+field 114 LocateReqd BOOLEAN enum[2] N,Y
+field 115 OnBehalfOfCompID STRING
+field 116 OnBehalfOfSubID STRING
+field 117 QuoteID STRING
+field 118 NetMoney AMT
+field 119 SettlCurrAmt AMT
+field 120 SettlCurrency CURRENCY
+field 121 ForexReq BOOLEAN enum[2] N,Y
+field 122 OrigSendingTime UTCTIMESTAMP
+field 123 GapFillFlag BOOLEAN enum[2] N,Y
+field 124 NoExecs INT
+field 125 CxlType CHAR
+field 126 ExpireTime UTCTIMESTAMP
+field 127 DKReason CHAR enum[6] A,B,C,D,E,Z
+field 128 DeliverToCompID STRING
+field 129 DeliverToSubID STRING
+field 130 IOINaturalFlag BOOLEAN enum[2] N,Y
+field 131 QuoteReqID STRING
+field 132 BidPx PRICE
+field 133 OfferPx PRICE
+field 134 BidSize QTY
+field 135 OfferSize QTY
+field 136 NoMiscFees INT
+field 137 MiscFeeAmt AMT
+field 138 MiscFeeCurr CURRENCY
+field 139 MiscFeeType CHAR enum[9] 1,2,3,4,5,6,7,8,9
+field 140 PrevClosePx PRICE
+field 141 ResetSeqNumFlag BOOLEAN enum[2] N,Y
+field 142 SenderLocationID STRING
+field 143 TargetLocationID STRING
+field 144 OnBehalfOfLocationID STRING
+field 145 DeliverToLocationID STRING
+field 146 NoRelatedSym INT
+field 147 Subject STRING
+field 148 Headline STRING
+field 149 URLLink STRING
+field 150 ExecType CHAR enum[15] 0,1,2,3,4,5,6,7,8,9,A,B,C,D,E
+field 151 LeavesQty QTY
+field 152 CashOrderQty QTY
+field 153 AllocAvgPx PRICE
+field 154 AllocNetMoney AMT
+field 155 SettlCurrFxRate FLOAT
+field 156 SettlCurrFxRateCalc CHAR
+field 157 NumDaysInterest INT
+field 158 AccruedInterestRate FLOAT
+field 159 AccruedInterestAmt AMT
+field 160 SettlInstMode CHAR enum[4] 0,1,2,3
+field 161 AllocText STRING
+field 162 SettlInstID STRING
+field 163 SettlInstTransType CHAR enum[3] C,N,R
+field 164 EmailThreadID STRING
+field 165 SettlInstSource CHAR enum[2] 1,2
+field 166 SettlLocation STRING enum[7] CED,DTC,EUR,FED,ISO Country Code,PNY,PTC
+field 167 SecurityType STRING enum[33] 7a2266f8
+field 168 EffectiveTime UTCTIMESTAMP
+field 169 StandInstDbType INT enum[4] 0,1,2,3
+field 170 StandInstDbName STRING
+field 171 StandInstDbID STRING
+field 172 SettlDeliveryType INT
+field 173 SettlDepositoryCode STRING
+field 174 SettlBrkrCode STRING
+field 175 SettlInstCode STRING
+field 176 SecuritySettlAgentName STRING
+field 177 SecuritySettlAgentCode STRING
+field 178 SecuritySettlAgentAcctNum STRING
+field 179 SecuritySettlAgentAcctName STRING
+field 180 SecuritySettlAgentContactName STRING
+field 181 SecuritySettlAgentContactPhone STRING
+field 182 CashSettlAgentName STRING
+field 183 CashSettlAgentCode STRING
+field 184 CashSettlAgentAcctNum STRING
+field 185 CashSettlAgentAcctName STRING
+field 186 CashSettlAgentContactName STRING
+field 187 CashSettlAgentContactPhone STRING
+field 188 BidSpotRate PRICE
+field 189 BidForwardPoints PRICEOFFSET
+field 190 OfferSpotRate PRICE
+field 191 OfferForwardPoints PRICEOFFSET
+field 192 OrderQty2 QTY
+field 193 FutSettDate2 LOCALMKTDATE
+field 194 LastSpotRate PRICE
+field 195 LastForwardPoints PRICEOFFSET
+field 196 AllocLinkID STRING
+field 197 AllocLinkType INT enum[2] 0,1
+field 198 SecondaryOrderID STRING
+field 199 NoIOIQualifiers INT
+field 200 MaturityMonthYear MONTHYEAR
+field 201 PutOrCall INT enum[2] 0,1
+field 202 StrikePrice PRICE
+field 203 CoveredOrUncovered INT enum[2] 0,1
+field 204 CustomerOrFirm INT enum[2] 0,1
+field 205 MaturityDay DAYOFMONTH
+field 206 OptAttribute CHAR
+field 207 SecurityExchange EXCHANGE
+field 208 NotifyBrokerOfCredit BOOLEAN enum[2] N,Y
+field 209 AllocHandlInst INT enum[3] 1,2,3
+field 210 MaxShow QTY
+field 211 PegDifference PRICEOFFSET
+field 212 XmlDataLen LENGTH
+field 213 XmlData DATA
+field 214 SettlInstRefID STRING
+field 215 NoRoutingIDs INT
+field 216 RoutingType INT enum[4] 1,2,3,4
+field 217 RoutingID STRING
+field 218 SpreadToBenchmark PRICEOFFSET
+field 219 Benchmark CHAR enum[9] 1,2,3,4,5,6,7,8,9
+field 223 CouponRate FLOAT
+field 231 ContractMultiplier FLOAT
+field 262 MDReqID STRING
+field 263 SubscriptionRequestType CHAR enum[3] 0,1,2
+field 264 MarketDepth INT
+field 265 MDUpdateType INT enum[2] 0,1
+field 266 AggregatedBook BOOLEAN enum[2] N,Y
+field 267 NoMDEntryTypes INT
+field 268 NoMDEntries INT
+field 269 MDEntryType CHAR enum[10] 0,1,2,3,4,5,6,7,8,9
+field 270 MDEntryPx PRICE
+field 271 MDEntrySize QTY
+field 272 MDEntryDate UTCDATE
+field 273 MDEntryTime UTCTIMEONLY
+field 274 TickDirection CHAR enum[4] 0,1,2,3
+field 275 MDMkt EXCHANGE
+field 276 QuoteCondition MULTIPLEVALUESTRING enum[9] A,B,C,D,E,F,G,H,I
+field 277 TradeCondition MULTIPLEVALUESTRING enum[14] A,B,C,D,E,F,G,H,I,J,K,L,M,N
+field 278 MDEntryID STRING
+field 279 MDUpdateAction CHAR enum[3] 0,1,2
+field 280 MDEntryRefID STRING
+field 281 MDReqRejReason CHAR enum[9] 0,1,2,3,4,5,6,7,8
+field 282 MDEntryOriginator STRING
+field 283 LocationID STRING
+field 284 DeskID STRING
+field 285 DeleteReason CHAR enum[2] 0,1
+field 286 OpenCloseSettleFlag CHAR enum[3] 0,1,2
+field 287 SellerDays INT
+field 288 MDEntryBuyer STRING
+field 289 MDEntrySeller STRING
+field 290 MDEntryPositionNo INT
+field 291 FinancialStatus CHAR enum[1] 1
+field 292 CorporateAction CHAR enum[5] A,B,C,D,E
+field 293 DefBidSize QTY
+field 294 DefOfferSize QTY
+field 295 NoQuoteEntries INT
+field 296 NoQuoteSets INT
+field 297 QuoteStatus INT enum[6] 0,1,2,3,4,5
+field 298 QuoteCancelType INT enum[4] 1,2,3,4
+field 299 QuoteEntryID STRING
+field 300 QuoteRejectReason INT enum[9] 1,2,3,4,5,6,7,8,9
+field 301 QuoteResponseLevel INT enum[3] 0,1,2
+field 302 QuoteSetID STRING
+field 303 QuoteRequestType INT enum[2] 1,2
+field 304 TotQuoteEntries INT
+field 305 UnderlyingIDSource STRING
+field 306 UnderlyingIssuer STRING
+field 307 UnderlyingSecurityDesc STRING
+field 308 UnderlyingSecurityExchange EXCHANGE
+field 309 UnderlyingSecurityID STRING
+field 310 UnderlyingSecurityType STRING
+field 311 UnderlyingSymbol STRING
+field 312 UnderlyingSymbolSfx STRING
+field 313 UnderlyingMaturityMonthYear MONTHYEAR
+field 314 UnderlyingMaturityDay DAYOFMONTH
+field 315 UnderlyingPutOrCall INT
+field 316 UnderlyingStrikePrice PRICE
+field 317 UnderlyingOptAttribute CHAR
+field 318 UnderlyingCurrency CURRENCY
+field 319 RatioQty QTY
+field 320 SecurityReqID STRING
+field 321 SecurityRequestType INT enum[4] 0,1,2,3
+field 322 SecurityResponseID STRING
+field 323 SecurityResponseType INT enum[6] 1,2,3,4,5,6
+field 324 SecurityStatusReqID STRING
+field 325 UnsolicitedIndicator BOOLEAN enum[2] N,Y
+field 326 SecurityTradingStatus INT enum[19] 1,10,12,13,14,15,16,17,18,19,2,20,3,4,5,6,7,8,9
+field 327 HaltReasonChar CHAR enum[6] D,E,I,M,P,X
+field 328 InViewOfCommon BOOLEAN enum[2] N,Y
+field 329 DueToRelated BOOLEAN enum[2] N,Y
+field 330 BuyVolume QTY
+field 331 SellVolume QTY
+field 332 HighPx PRICE
+field 333 LowPx PRICE
+field 334 Adjustment INT enum[3] 1,2,3
+field 335 TradSesReqID STRING
+field 336 TradingSessionID STRING
+field 337 ContraTrader STRING
+field 338 TradSesMethod INT enum[3] 1,2,3
+field 339 TradSesMode INT enum[3] 1,2,3
+field 340 TradSesStatus INT enum[5] 1,2,3,4,5
+field 341 TradSesStartTime UTCTIMESTAMP
+field 342 TradSesOpenTime UTCTIMESTAMP
+field 343 TradSesPreCloseTime UTCTIMESTAMP
+field 344 TradSesCloseTime UTCTIMESTAMP
+field 345 TradSesEndTime UTCTIMESTAMP
+field 346 NumberOfOrders INT
+field 347 MessageEncoding STRING enum[4] EUC-JP,ISO-2022-JP,Shift_JIS,UTF-8
+field 348 EncodedIssuerLen LENGTH
+field 349 EncodedIssuer DATA
+field 350 EncodedSecurityDescLen LENGTH
+field 351 EncodedSecurityDesc DATA
+field 352 EncodedListExecInstLen LENGTH
+field 353 EncodedListExecInst DATA
+field 354 EncodedTextLen LENGTH
+field 355 EncodedText DATA
+field 356 EncodedSubjectLen LENGTH
+field 357 EncodedSubject DATA
+field 358 EncodedHeadlineLen LENGTH
+field 359 EncodedHeadline DATA
+field 360 EncodedAllocTextLen LENGTH
+field 361 EncodedAllocText DATA
+field 362 EncodedUnderlyingIssuerLen LENGTH
+field 363 EncodedUnderlyingIssuer DATA
+field 364 EncodedUnderlyingSecurityDescLen LENGTH
+field 365 EncodedUnderlyingSecurityDesc DATA
+field 366 AllocPrice PRICE
+field 367 QuoteSetValidUntilTime UTCTIMESTAMP
+field 368 QuoteEntryRejectReason INT enum[9] 1,2,3,4,5,6,7,8,9
+field 369 LastMsgSeqNumProcessed INT
+field 370 OnBehalfOfSendingTime UTCTIMESTAMP
+field 371 RefTagID INT
+field 372 RefMsgType STRING
+field 373 SessionRejectReason INT enum[12] 0,1,10,11,2,3,4,5,6,7,8,9
+field 374 BidRequestTransType CHAR enum[2] C,N
+field 375 ContraBroker STRING
+field 376 ComplianceID STRING
+field 377 SolicitedFlag BOOLEAN enum[2] N,Y
+field 378 ExecRestatementReason INT enum[6] 0,1,2,3,4,5
+field 379 BusinessRejectRefID STRING
+field 380 BusinessRejectReason INT enum[6] 0,1,2,3,4,5
+field 381 GrossTradeAmt AMT
+field 382 NoContraBrokers INT
+field 383 MaxMessageSize INT
+field 384 NoMsgTypes INT
+field 385 MsgDirection CHAR enum[2] R,S
+field 386 NoTradingSessions INT
+field 387 TotalVolumeTraded QTY
+field 388 DiscretionInst CHAR enum[6] 0,1,2,3,4,5
+field 389 DiscretionOffset PRICEOFFSET
+field 390 BidID STRING
+field 391 ClientBidID STRING
+field 392 ListName STRING
+field 393 TotalNumSecurities INT
+field 394 BidType INT
+field 395 NumTickets INT
+field 396 SideValue1 AMT
+field 397 SideValue2 AMT
+field 398 NoBidDescriptors INT
+field 399 BidDescriptorType INT
+field 400 BidDescriptor STRING
+field 401 SideValueInd INT
+field 402 LiquidityPctLow FLOAT
+field 403 LiquidityPctHigh FLOAT
+field 404 LiquidityValue AMT
+field 405 EFPTrackingError FLOAT
+field 406 FairValue AMT
+field 407 OutsideIndexPct FLOAT
+field 408 ValueOfFutures AMT
+field 409 LiquidityIndType INT enum[4] 1,2,3,4
+field 410 WtAverageLiquidity FLOAT
+field 411 ExchangeForPhysical BOOLEAN enum[2] N,Y
+field 412 OutMainCntryUIndex AMT
+field 413 CrossPercent FLOAT
+field 414 ProgRptReqs INT enum[3] 1,2,3
+field 415 ProgPeriodInterval INT
+field 416 IncTaxInd INT enum[2] 1,2
+field 417 NumBidders INT
+field 418 TradeType CHAR enum[4] A,G,J,R
+field 419 BasisPxType CHAR enum[13] 2,3,4,5,6,7,8,9,A,B,C,D,Z
+field 420 NoBidComponents INT
+field 421 Country STRING
+field 422 TotNoStrikes INT
+field 423 PriceType INT enum[3] 1,2,3
+field 424 DayOrderQty QTY
+field 425 DayCumQty QTY
+field 426 DayAvgPx PRICE
+field 427 GTBookingInst INT enum[3] 0,1,2
+field 428 NoStrikes INT
+field 429 ListStatusType INT
+field 430 NetGrossInd INT enum[2] 1,2
+field 431 ListOrderStatus INT
+field 432 ExpireDate LOCALMKTDATE
+field 433 ListExecInstType CHAR enum[2] 1,2
+field 434 CxlRejResponseTo CHAR enum[2] 1,2
+field 435 UnderlyingCouponRate FLOAT
+field 436 UnderlyingContractMultiplier FLOAT
+field 437 ContraTradeQty QTY
+field 438 ContraTradeTime UTCTIMESTAMP
+field 439 ClearingFirm STRING
+field 440 ClearingAccount STRING
+field 441 LiquidityNumSecurities INT
+field 442 MultiLegReportingType CHAR enum[3] 1,2,3
+field 443 StrikeTime UTCTIMESTAMP
+field 444 ListStatusText STRING
+field 445 EncodedListStatusTextLen LENGTH
+field 446 EncodedListStatusText DATA
+message 0 Heartbeat admin fields=1 required=0 groups=0 depth=1 crc=6c5e625a
+message 1 TestRequest admin fields=1 required=1 groups=0 depth=1 crc=a341ebd7
+message 2 ResendRequest admin fields=2 required=2 groups=0 depth=1 crc=76b13769
+message 3 Reject admin fields=7 required=1 groups=0 depth=1 crc=26da312c
+message 4 SequenceReset admin fields=2 required=1 groups=0 depth=1 crc=6858b088
+message 5 Logout admin fields=3 required=0 groups=0 depth=1 crc=d01c95a4
+message 6 IOI app fields=41 required=5 groups=2 depth=2 crc=5595540b
+message 7 Advertisement app fields=34 required=5 groups=0 depth=1 crc=9482c962
+message 8 ExecutionReport app fields=96 required=10 groups=1 depth=2 crc=822e4b56
+message 9 OrderCancelReject app fields=15 required=5 groups=0 depth=1 crc=68b394a6
+message A Logon admin fields=9 required=2 groups=1 depth=2 crc=782d9bbd
+message B News app fields=35 required=3 groups=3 depth=2 crc=1ef25cf1
+message C Email app fields=37 required=5 groups=3 depth=2 crc=04cc853d
+message D NewOrderSingle app fields=74 required=6 groups=2 depth=2 crc=55523e7c
+message E NewOrderList app fields=89 required=8 groups=3 depth=3 crc=65e2dc78
+message F OrderCancelRequest app fields=35 required=5 groups=0 depth=1 crc=8a5d31a7
+message G OrderCancelReplaceRequest app fields=73 required=7 groups=2 depth=2 crc=58d0ab1a
+message H OrderStatusRequest app fields=25 required=3 groups=0 depth=1 crc=ecf870e5
+message J Allocation app fields=81 required=8 groups=4 depth=3 crc=167fe700
+message K ListCancelRequest app fields=5 required=2 groups=0 depth=1 crc=4475647a
+message L ListExecute app fields=7 required=2 groups=0 depth=1 crc=89f42a40
+message M ListStatusRequest app fields=4 required=1 groups=0 depth=1 crc=6b25dcef
+message N ListStatus app fields=21 required=13 groups=1 depth=2 crc=b08e5029
+message P AllocationInstructionAck app fields=10 required=3 groups=0 depth=1 crc=58a76636
+message Q DontKnowTrade app fields=30 required=5 groups=0 depth=1 crc=70c015c5
+message R QuoteRequest app fields=33 required=3 groups=1 depth=2 crc=f5ea8fa9
+message S Quote app fields=38 required=2 groups=0 depth=1 crc=e879e26c
+message T SettlementInstructions app fields=36 required=7 groups=0 depth=1 crc=a3c2554f
+message V MarketDataRequest app fields=28 required=7 groups=2 depth=2 crc=82164341
+message W MarketDataSnapshotFullRefresh app fields=54 required=4 groups=1 depth=2 crc=1819584f
+message X MarketDataIncrementalRefresh app fields=58 required=2 groups=1 depth=2 crc=e6796bf7
+message Y MarketDataRequestReject app fields=5 required=1 groups=0 depth=1 crc=81087715
+message Z QuoteCancel app fields=26 required=4 groups=1 depth=2 crc=c167402d
+message a QuoteStatusRequest app fields=22 required=1 groups=0 depth=1 crc=1df8bdf3
+message b QuoteAcknowledgement app fields=51 required=1 groups=2 depth=3 crc=1289aae2
+message c SecurityDefinitionRequest app fields=49 required=2 groups=1 depth=2 crc=9639dff2
+message d SecurityDefinition app fields=51 required=3 groups=1 depth=2 crc=9dceebeb
+message e SecurityStatusRequest app fields=23 required=3 groups=0 depth=1 crc=dcab2940
+message f SecurityStatus app fields=36 required=1 groups=0 depth=1 crc=71b29c67
+message g TradingSessionStatusRequest app fields=5 required=2 groups=0 depth=1 crc=1add1c11
+message h TradingSessionStatus app fields=15 required=2 groups=0 depth=1 crc=077269da
+message i MassQuote app fields=65 required=7 groups=2 depth=3 crc=df8ad15f
+message j BusinessMessageReject app fields=7 required=2 groups=0 depth=1 crc=23b197bf
+message k BidRequest app fields=47 required=6 groups=2 depth=2 crc=3fb68bc1
+message l BidResponse app fields=18 required=3 groups=1 depth=2 crc=18a39e2c
+message m ListStrikePrice app fields=30 required=5 groups=1 depth=2 crc=62690e3a
