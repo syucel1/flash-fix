@@ -15,8 +15,9 @@ import java.util.Arrays;
  * received it returns).
  *
  * <p>Without a dictionary there are no groups, so lookups return the <em>first</em> occurrence of
- * a tag - the same thing QuickFIX/J does when UseDataDictionary=N. Dictionary-aware structure
- * comes in M3.
+ * a tag - the same thing QuickFIX/J does when UseDataDictionary=N. That includes the header
+ * fields: a repeated 34 or 43 is the session layer's problem (reject reason 13), not the view's.
+ * Dictionary-aware structure comes in M3.
  *
  * <p>Getters that return text hand out a shared {@link AsciiView}; copy it if you need it after
  * the next call.
@@ -42,18 +43,26 @@ public final class MessageView {
   private final int[] hashFields;
   private final int[] hashStamps;
   private final int hashMask;
+  private final int maxIndexedFields;
   private int generation;
   private boolean indexed;
 
   private final AsciiView text = new AsciiView();
   private final AsciiView msgTypeText = new AsciiView();
 
+  /**
+   * @param maxFields the most fields a message is expected to have, normally the capacity of the
+   *     {@link FieldIndex} it is used with. Bigger messages still work, they just fall back to a
+   *     linear search.
+   */
   public MessageView(int maxFields) {
     int size = Integer.highestOneBit(Math.max(16, maxFields * 2) - 1) << 1;
     hashTags = new int[size];
     hashFields = new int[size];
     hashStamps = new int[size];
     hashMask = size - 1;
+    // keep the table at most half full, so probe chains stay short and always hit an empty slot
+    maxIndexedFields = size / 2;
   }
 
   /** Points the view at a message that {@code fields} was just filled from. */
@@ -69,27 +78,26 @@ public final class MessageView {
     }
 
     msgTypeField = -1;
-    seqNum = -1;
-    possDup = false;
-    possResend = false;
+    int seqNumField = -1;
+    int possDupField = -1;
+    int possResendField = -1;
     int n = fields.count;
-    for (int i = 0; i < n; i++) {
-      switch (fields.tags[i]) {
-        case Tags.MSG_TYPE -> {
-          if (msgTypeField < 0) {
-            msgTypeField = i;
-          }
-        }
-        case Tags.MSG_SEQ_NUM -> {
-          if (seqNum < 0) {
-            seqNum = AsciiLongs.parse(buffer, fields.offsets[i], fields.lengths[i]);
-          }
-        }
-        case Tags.POSS_DUP_FLAG -> possDup = isYes(i);
-        case Tags.POSS_RESEND -> possResend = isYes(i);
+    int[] tags = fields.tags;
+    for (int i = n - 1; i >= 0; i--) { // backwards, so the first occurrence is the one that sticks
+      switch (tags[i]) {
+        case Tags.MSG_TYPE -> msgTypeField = i;
+        case Tags.MSG_SEQ_NUM -> seqNumField = i;
+        case Tags.POSS_DUP_FLAG -> possDupField = i;
+        case Tags.POSS_RESEND -> possResendField = i;
         default -> {}
       }
     }
+    seqNum =
+        seqNumField < 0
+            ? -1
+            : AsciiLongs.parse(buffer, fields.offsets[seqNumField], fields.lengths[seqNumField]);
+    possDup = possDupField >= 0 && isYes(possDupField);
+    possResend = possResendField >= 0 && isYes(possResendField);
     if (msgTypeField >= 0) {
       msgTypeText.wrap(buffer, fields.offsets[msgTypeField], fields.lengths[msgTypeField]);
     } else {
@@ -159,7 +167,7 @@ public final class MessageView {
   /** Field position of the first occurrence of {@code tag}, or -1. */
   public int indexOf(int tag) {
     int n = fields.count;
-    if (n <= LINEAR_SCAN_LIMIT) {
+    if (n <= LINEAR_SCAN_LIMIT || n > maxIndexedFields) {
       int[] tags = fields.tags;
       for (int i = 0; i < n; i++) {
         if (tags[i] == tag) {

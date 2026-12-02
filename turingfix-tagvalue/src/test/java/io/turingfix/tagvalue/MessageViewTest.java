@@ -108,6 +108,33 @@ class MessageViewTest {
   }
 
   @Test
+  void repeatedHeaderFieldsKeepTheFirstValue() {
+    MessageView m = parse("35=D|34=5|43=Y|97=Y|49=A|56=B|35=8|34=6|43=N|97=N");
+    assertThat(m.msgType().toString()).isEqualTo("D");
+    assertThat(m.seqNum()).isEqualTo(5);
+    assertThat(m.possDup()).isTrue();
+    assertThat(m.possResend()).isTrue();
+
+    MessageView bad = parse("35=D|34=x|49=A|56=B|34=6");
+    assertThat(bad.seqNum()).isEqualTo(AsciiLongs.INVALID);
+  }
+
+  @Test
+  void viewSmallerThanTheMessageFallsBackToScanning() {
+    StringBuilder body = new StringBuilder("35=8|34=10|49=A|56=B");
+    for (int t = 5000; t < 5100; t++) {
+      body.append('|').append(t).append("=v").append(t);
+    }
+    String wire = FixMessages.build("FIX.4.4", body.toString());
+    Bytes b = FixMessages.bytes(wire);
+    assertThat(tokenizer.tokenize(b, 0, wire.length(), index)).isEqualTo(107);
+
+    MessageView small = new MessageView(8).wrap(b, 0, wire.length(), index);
+    assertThat(small.ascii(5099).toString()).isEqualTo("v5099");
+    assertThat(small.has(4999)).isFalse();
+  }
+
+  @Test
   void lookupsDoNotAllocate() {
     StringBuilder body = new StringBuilder("35=8|34=10|49=A|56=B|52=20261201-10:00:00|44=1.5");
     for (int t = 5000; t < 5030; t++) {
