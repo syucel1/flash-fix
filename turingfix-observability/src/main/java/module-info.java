@@ -9,6 +9,7 @@ module io.turingfix.observability {
   requires java.management;
   requires jdk.httpserver;
 
+  exports io.turingfix.observability.codec;
   exports io.turingfix.observability.metrics;
   exports io.turingfix.observability.prometheus;
 }
