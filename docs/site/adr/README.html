@@ -61,6 +61,9 @@
 <li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
 <div class="navgroup"><h4>Appendix</h4><ul>
 <li><a href="../appendix/glossary.html">Glossary</a></li>
@@ -138,7 +141,7 @@ class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb1-1"><
 <tr class="odd">
 <td><a href="0001-language-cpp20.html">ADR-0001</a></td>
 <td>Implement TuringFix in C++20</td>
-<td>Accepted</td>
+<td>Superseded by ADR-0007</td>
 </tr>
 <tr class="even">
 <td><a href="0002-shard-per-core-threading.html">ADR-0002</a></td>
@@ -153,7 +156,7 @@ class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb1-1"><
 <tr class="even">
 <td><a href="0004-error-handling.html">ADR-0004</a></td>
 <td>Error handling without exceptions on the hot path</td>
-<td>Accepted</td>
+<td>Superseded by ADR-0008</td>
 </tr>
 <tr class="odd">
 <td><a href="0005-licence.html">ADR-0005</a></td>
@@ -163,6 +166,21 @@ class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb1-1"><
 <tr class="even">
 <td><a href="0006-dependencies.html">ADR-0006</a></td>
 <td>Minimal, pinned third-party dependencies</td>
+<td>Superseded by ADR-0009</td>
+</tr>
+<tr class="odd">
+<td><a href="0007-language-java-zero-gc.html">ADR-0007</a></td>
+<td>Implement TuringFix in Java 21+ with a zero-GC design</td>
+<td>Accepted</td>
+</tr>
+<tr class="even">
+<td><a href="0008-zero-gc-programming-model.html">ADR-0008</a></td>
+<td>Zero-GC programming model and error handling</td>
+<td>Accepted</td>
+</tr>
+<tr class="odd">
+<td><a href="0009-off-heap-memory-and-dependencies.html">ADR-0009</a></td>
+<td>Off-heap memory through standard JDK APIs; minimal dependencies</td>
 <td>Accepted</td>
 </tr>
 </tbody>

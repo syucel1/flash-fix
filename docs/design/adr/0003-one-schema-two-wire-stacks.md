@@ -1,6 +1,6 @@
 # ADR-0003: One schema IR, two wire stacks
 
-- **Status:** Accepted
+- **Status:** Accepted (language-neutral; still applies with Java)
 - **Date:** 2026-12-01
 - **Drivers:** G4, FR-DIC-01..06, FR-BIN-01..05, FR-COD-01..07
 

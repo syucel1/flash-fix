@@ -1,6 +1,6 @@
 # ADR-0006: Minimal, pinned third-party dependencies
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0009](0009-off-heap-memory-and-dependencies.md)
 - **Date:** 2026-12-01
 - **Drivers:** NFR-SEC-03, NFR-POR-01, NFR-DET-01
 

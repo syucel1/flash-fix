@@ -1,6 +1,6 @@
 # ADR-0004: Error handling without exceptions on the hot path
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0008](0008-zero-gc-programming-model.md)
 - **Date:** 2026-12-01
 - **Drivers:** NFR-DET-02, NFR-LAT-03, NFR-REL-02
 

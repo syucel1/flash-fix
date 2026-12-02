@@ -2,9 +2,9 @@
 
 <div class="hero">
 <div class="hero-title">FIX at <span>machine speed</span>.</div>
-<p>A low-latency FIX engine in modern C++. It is fully compliant with the FIX standards a QuickFIX user expects, and it adds the FIX Trading Community's binary stack (SBE, SOFH, FIXP) for smaller, faster messages.</p>
+<p>A low-latency, zero-GC FIX engine for Java 21+. It is fully compliant with the FIX standards a QuickFIX/J user expects, and it adds the FIX Trading Community's binary stack (SBE, SOFH, FIXP) for smaller, faster messages.</p>
 <p>This is the design, written before any code and evolving in small, reviewable commits. Every requirement, decision and test target is numbered, so the implementation can trace back to it.</p>
-<div class="pills"><span class="pill">C++20</span><span class="pill">FIX 4.0 – 5.0 SP2 · FIXT 1.1 · FIX Latest</span><span class="pill">SBE · SOFH · FIXP</span><span class="pill">Zero-allocation hot path</span><span class="pill">ISO 3531-3 conformance</span></div>
+<div class="pills"><span class="pill">Java 21+ LTS</span><span class="pill">Zero GC</span><span class="pill">FIX 4.0 – 5.0 SP2 · FIXT 1.1 · FIX Latest</span><span class="pill">SBE · SOFH · FIXP</span><span class="pill">QuickFIX/J compatible</span><span class="pill">ISO 3531-3 conformance</span></div>
 </div>
 
 <div class="cards">
@@ -64,7 +64,7 @@
 
 ## Design commit plan
 
-The design was delivered in eight commits: commit 1 laid out the skeleton, and each of the next seven filled in and refined one area. Two review follow-ups then improved readability and diagrams.
+The design was delivered in eight commits: commit 1 laid out the skeleton, and each of the next seven filled in and refined one area. Two review follow-ups then improved readability and diagrams, and commits 11–15 moved the design from C++ to Java with a zero-GC steady state.
 
 | Commit | Scope |
 |---|---|
@@ -78,6 +78,7 @@ The design was delivered in eight commits: commit 1 laid out the skeleton, and e
 | 8 | Testing and compliance, performance engineering, implementation roadmap, references |
 | 9 | Restyled design site: dark theme, navigation, theme-aware diagrams |
 | 10 | Stacked architecture, component interactions, initiator/acceptor and sequence diagrams |
+| 11–15 | Switch to Java 21+ with a zero-GC design (ADR-0007 to ADR-0009) and rework of every affected page |
 
 ## Design status
 

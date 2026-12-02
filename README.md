@@ -2,7 +2,7 @@
 
 **TuringFix — FIX at machine speed.**
 
-TuringFix is a low-latency [FIX protocol](https://www.fixtrading.org/) engine in modern C++. It aims to be as complete as QuickFIX (FIX 4.0–5.0 SP2, FIXT 1.1, FIX Latest), and an order of magnitude faster. It also natively supports the FIX Trading Community's high-performance stack: Simple Binary Encoding (SBE), the Simple Open Framing Header (SOFH) and the FIX Performance Session Layer (FIXP).
+TuringFix is a low-latency, **zero-GC** [FIX protocol](https://www.fixtrading.org/) engine for **Java 21+**. It aims to be as complete as QuickFIX/J (FIX 4.0–5.0 SP2, FIXT 1.1, FIX Latest), configurable with the same settings files, and an order of magnitude faster, with no garbage collection in steady state. It also natively supports the FIX Trading Community's high-performance stack: Simple Binary Encoding (SBE), the Simple Open Framing Header (SOFH) and the FIX Performance Session Layer (FIXP).
 
 > **Status:** design phase. No engine code yet. See the design documentation below.
 

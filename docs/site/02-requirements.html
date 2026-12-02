@@ -61,6 +61,9 @@
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
 <div class="navgroup"><h4>Appendix</h4><ul>
 <li><a href="appendix/glossary.html">Glossary</a></li>
@@ -128,7 +131,7 @@ quality (NFR-MNT, NFR-TST)</a></li>
 <article class="content">
 <h1 id="requirements">Requirements</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 2)</p>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 11)</p>
 </blockquote>
 <h2 id="requirement-conventions">Requirement conventions</h2>
 <ul>
@@ -182,8 +185,9 @@ stable tag, message and enum identities.</td>
 </tr>
 <tr class="even">
 <td>FR-DIC-04</td>
-<td>Generate C++ field constants, enums, typed message views and
-builders from the IR (<code>tfxgen</code>).</td>
+<td>Generate Java field constants, enums, typed flyweight views and
+builders from the IR (<code>tfxgen</code>, also as a Gradle
+plugin).</td>
 <td>M</td>
 <td>Generated-code compile tests; codec tests use generated types</td>
 </tr>
@@ -231,10 +235,10 @@ fragmentation.</td>
 </tr>
 <tr class="even">
 <td>FR-COD-02</td>
-<td>Parse into a zero-copy field index (tag → offset/length) without
-heap allocation.</td>
+<td>Parse into a zero-copy field index (tag → offset/length) in
+preallocated primitive arrays, without heap allocation.</td>
 <td>M</td>
-<td>Allocation-counting tests</td>
+<td><code>AllocationGuard</code> tests</td>
 </tr>
 <tr class="odd">
 <td>FR-COD-03</td>
@@ -254,7 +258,7 @@ contain SOH), e.g. RawData(96)/RawDataLength(95), XmlData(213).</td>
 <td>FR-COD-05</td>
 <td>Validate: required fields, value types, enumerations, field order
 (header/body/trailer), duplicate tags, group counts, checksum and body
-length, each configurable as QuickFIX does.</td>
+length, each configurable as QuickFIX/J does.</td>
 <td>M</td>
 <td>Validation matrix tests</td>
 </tr>
@@ -527,10 +531,10 @@ socket options (TCP_NODELAY, buffer sizes, CPU affinity).</td>
 </tr>
 <tr class="even">
 <td>FR-TRN-02</td>
-<td>Linux: epoll and busy-poll backends. Windows: a portable backend
-sufficient for development and functional use.</td>
+<td>Non-blocking NIO transport with a zero-allocation selector loop and
+a busy-poll mode, on Linux, Windows and macOS.</td>
 <td>M</td>
-<td>CI on both OSes</td>
+<td>CI on all three OSes</td>
 </tr>
 <tr class="odd">
 <td>FR-TRN-03</td>
@@ -541,14 +545,15 @@ TLS.</td>
 </tr>
 <tr class="even">
 <td>FR-TRN-04</td>
-<td>Work unmodified under Solarflare Onload; optional TCPDirect / ef_vi
-backend behind a build flag.</td>
+<td>Work unmodified under Solarflare/AMD Onload (transparent kernel
+bypass for the JVM).</td>
 <td>S</td>
 <td>Lab benchmark job</td>
 </tr>
 <tr class="odd">
 <td>FR-TRN-05</td>
-<td>Optional io_uring backend on Linux.</td>
+<td>Optional native transports (io_uring, TCPDirect) via FFM downcalls
+on Java 22+.</td>
 <td>C</td>
 <td>—</td>
 </tr>
@@ -567,10 +572,10 @@ backend behind a build flag.</td>
 <tbody>
 <tr class="odd">
 <td>FR-CFG-01</td>
-<td>Read QuickFIX-style settings files ([DEFAULT] and [SESSION]
-sections) with the same key names and semantics.</td>
+<td>Read QuickFIX/J settings files ([DEFAULT] and [SESSION] sections)
+with the same key names and semantics.</td>
 <td>M</td>
-<td>Parse every QuickFIX example config</td>
+<td>Parse every QuickFIX/J example config</td>
 </tr>
 <tr class="even">
 <td>FR-CFG-02</td>
@@ -588,7 +593,7 @@ sections) with the same key names and semantics.</td>
 <tr class="even">
 <td>FR-CFG-04</td>
 <td>TuringFix-specific keys live in a <code>TFX.</code> namespace so
-QuickFIX files stay valid.</td>
+QuickFIX/J files stay valid.</td>
 <td>M</td>
 <td>Config tests</td>
 </tr>
@@ -607,31 +612,33 @@ QuickFIX files stay valid.</td>
 <tbody>
 <tr class="odd">
 <td>FR-API-01</td>
-<td>Callbacks equivalent to QuickFIX's <code>Application</code>:
-onCreate, onLogon, onLogout, toAdmin, fromAdmin, toApp, fromApp.</td>
+<td>Callbacks equivalent to QuickFIX/J's
+<code>quickfix.Application</code>: onCreate, onLogon, onLogout, toAdmin,
+fromAdmin, toApp, fromApp.</td>
 <td>M</td>
 <td>API tests</td>
 </tr>
 <tr class="even">
 <td>FR-API-02</td>
-<td>Inbound messages delivered as zero-copy views; typed generated views
-for each message type.</td>
+<td>Inbound messages delivered as zero-copy flyweights; typed generated
+flyweights for each message type.</td>
 <td>M</td>
-<td>Allocation tests</td>
+<td><code>AllocationGuard</code> tests</td>
 </tr>
 <tr class="odd">
 <td>FR-API-03</td>
 <td>Thread-safe send from any thread via a lock-free hand-off; fastest
 path when sending from the session's own thread.</td>
 <td>M</td>
-<td>Concurrency tests (TSan)</td>
+<td>Concurrency tests (jcstress)</td>
 </tr>
 <tr class="even">
 <td>FR-API-04</td>
-<td>Source-level QuickFIX migration shim
-(<code>turingfix/compat/quickfix.hpp</code>) covering common usage.</td>
+<td>Source-level QuickFIX/J migration shim (module
+<code>turingfix-compat-qfj</code>, <code>quickfix.*</code> look-alike
+API) covering common usage.</td>
 <td>S</td>
-<td>Ported example apps</td>
+<td>QuickFIX/J example apps run on the shim</td>
 </tr>
 <tr class="odd">
 <td>FR-API-05</td>
@@ -656,7 +663,8 @@ dictionary.</td>
 <tr class="odd">
 <td>FR-OBS-01</td>
 <td>Binary asynchronous message and event logging with a decoder tool
-producing QuickFIX-compatible text logs.</td>
+producing QuickFIX/J-compatible text logs; JFR events for session
+lifecycle.</td>
 <td>M</td>
 <td>Log round-trip tests</td>
 </tr>
@@ -704,19 +712,19 @@ thread.</td>
 <tbody>
 <tr class="odd">
 <td>NFR-LAT-01</td>
-<td>Tagvalue decode of a ~200-byte ExecutionReport ≤ 150 ns on the
-reference machine.</td>
+<td>Tagvalue decode + validate of a ~200-byte ExecutionReport ≤ 250 ns
+on the reference machine (C2-compiled, after warm-up).</td>
 <td>M</td>
 </tr>
 <tr class="even">
 <td>NFR-LAT-02</td>
-<td>Application-to-wire p50 ≤ 1.5 µs, p99 ≤ 4 µs on kernel TCP; ≤ 500 ns
-/ ≤ 2 µs with kernel bypass.</td>
+<td>Application-to-wire p50 ≤ 2 µs, p99 ≤ 6 µs on kernel TCP; ≤ 1 µs / ≤
+3 µs under Onload.</td>
 <td>M</td>
 </tr>
 <tr class="odd">
 <td>NFR-LAT-03</td>
-<td>p99.9 ≤ 3 × p50 in steady state at 50% of maximum throughput.</td>
+<td>p99.9 ≤ 4 × p50 in steady state at 50% of maximum throughput.</td>
 <td>S</td>
 </tr>
 <tr class="even">
@@ -728,7 +736,8 @@ linearly with threads across independent sessions.</td>
 <tr class="odd">
 <td>NFR-THR-02</td>
 <td>Support ≥ 1,000 concurrent sessions per process with idle sessions
-costing &lt; 64 KiB each.</td>
+costing &lt; 64 KiB of heap each (buffers off-heap, sized by
+configuration).</td>
 <td>S</td>
 </tr>
 </tbody>
@@ -746,14 +755,27 @@ costing &lt; 64 KiB each.</td>
 <tbody>
 <tr class="odd">
 <td>NFR-DET-01</td>
-<td>Zero heap allocations on the inbound and outbound hot paths after
-warm-up.</td>
+<td>Zero heap allocation on shard threads (inbound and outbound hot
+paths, timers, journal, logging) after warm-up, hence zero GC in steady
+state.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-DET-04</td>
+<td>No GC events during a 1-hour steady-state run at 50% of maximum
+throughput; all integration tests also pass under Epsilon GC.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-DET-05</td>
+<td>Explicit warm-up API that brings every hot path to C2-compiled
+steady state before sessions go live.</td>
 <td>M</td>
 </tr>
 <tr class="even">
 <td>NFR-DET-02</td>
-<td>No locks, no blocking syscalls other than socket I/O, and no
-exceptions on the hot path.</td>
+<td>No locks, no blocking syscalls other than socket I/O, no exceptions,
+no boxing and no capturing lambdas on the hot path.</td>
 <td>M</td>
 </tr>
 <tr class="odd">
@@ -806,19 +828,22 @@ with no leaks and consistent sequence state.</td>
 <tbody>
 <tr class="odd">
 <td>NFR-POR-01</td>
-<td>C++20; GCC ≥ 12, Clang ≥ 16, MSVC 19.38+ (VS 2022 17.8+).</td>
+<td>Java 21 LTS baseline; tested on Java 21, 25 and the latest GA JDK;
+HotSpot is the reference JVM. No <code>sun.misc.Unsafe</code>, no
+<code>--add-opens</code>.</td>
 <td>M</td>
 </tr>
 <tr class="even">
 <td>NFR-POR-02</td>
-<td>Linux x86-64 is the performance reference platform; Linux aarch64
-and Windows x64 are supported functionally.</td>
+<td>Linux x86-64 is the performance reference platform; Linux aarch64,
+Windows x64 and macOS are supported functionally.</td>
 <td>M</td>
 </tr>
 <tr class="odd">
 <td>NFR-POR-03</td>
-<td>SIMD paths (AVX2, AVX-512, NEON) are optional, with a scalar
-fallback chosen at runtime.</td>
+<td>The default parser is portable (8-byte SWAR scanning); a Vector API
+scanner (<code>jdk.incubator.vector</code>) is optional and off by
+default.</td>
 <td>M</td>
 </tr>
 </tbody>
@@ -877,19 +902,21 @@ dependencies).</td>
 </tr>
 <tr class="odd">
 <td>NFR-MNT-03</td>
-<td>clang-format and clang-tidy clean; warnings are errors in CI.</td>
+<td>Spotless (google-java-format), Error Prone and ArchUnit hot-path
+rules clean; <code>-Werror</code> for javac warnings in CI.</td>
 <td>M</td>
 </tr>
 <tr class="even">
 <td>NFR-TST-01</td>
 <td>≥ 90% line and ≥ 80% branch coverage on <code>core</code>,
-<code>codec</code>, <code>session</code>, <code>store</code>,
-<code>sbe</code>, <code>fixp</code>.</td>
+<code>tagvalue</code>, <code>sbe</code>, <code>session</code>,
+<code>fixp</code>, <code>store</code> (JaCoCo).</td>
 <td>M</td>
 </tr>
 <tr class="odd">
 <td>NFR-TST-02</td>
-<td>ASan, UBSan and TSan jobs in CI.</td>
+<td>jcstress for every concurrent structure; Epsilon-GC test runs; JFR
+allocation profiling job in CI.</td>
 <td>M</td>
 </tr>
 <tr class="even">
@@ -902,9 +929,12 @@ regresses &gt; 5% (median of repeated runs).</td>
 </table>
 <h2 id="constraints">Constraints</h2>
 <ul>
-<li><strong>Language and build:</strong> C++20 with CMake ≥ 3.25 (<a
-href="adr/0001-language-cpp20.html">ADR-0001</a>, arriving in design
-commit 3).</li>
+<li><strong>Language and build:</strong> Java 21+ with Gradle (Kotlin
+DSL) (<a href="adr/0007-language-java-zero-gc.html">ADR-0007</a>); zero-GC
+programming model (<a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>); standard JDK
+off-heap APIs only (<a
+href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>).</li>
 <li><strong>Licensing:</strong> dependencies must be compatible with
 Apache-2.0 distribution.</li>
 <li><strong>Standards:</strong> FIX specifications are used under the
@@ -917,10 +947,11 @@ servers, no telemetry).</li>
 <h2 id="traceability">Traceability</h2>
 <p>Each design document states which requirements it satisfies, and each
 test suite is tagged with requirement IDs
-(<code>TFX_REQ("FR-SES-04")</code>). A generated traceability report
-(<code>tools/trace</code>) lists every requirement with its design
-section, implementing module and passing tests. The report is a release
-gate: no <code>M</code> requirement may lack a passing test at 1.0.</p>
+(<code>@Requirement("FR-SES-04")</code>). A generated traceability
+report (<code>tools/trace</code>) lists every requirement with its
+design section, implementing module and passing tests. The report is a
+release gate: no <code>M</code> requirement may lack a passing test at
+1.0.</p>
 </article>
 
     <footer class="pager"><a class="prev" href="01-vision-and-goals.html">← Vision and Goals</a><a class="next" href="03-fix-standards-support.html">FIX Standards Support Matrix →</a></footer>

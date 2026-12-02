@@ -1,6 +1,6 @@
 # Requirements
 
-> **Status:** draft v1 (design commit 2)
+> **Status:** draft v2 (Java rework, design commit 11)
 
 ## Requirement conventions
 
@@ -19,7 +19,7 @@
 | FR-DIC-01 | Load QuickFIX-format XML data dictionaries (FIX 4.0–4.4, FIX 5.0/SP1/SP2 application, FIXT 1.1 transport). | M | Load all bundled dictionaries; round-trip IR snapshot tests |
 | FR-DIC-02 | Load FIX Orchestra 1.0 repositories (messages, components, groups, fields, code sets). | M | Import FIX Latest Orchestra file; compare IR with QuickFIX-XML import |
 | FR-DIC-03 | Normalise both inputs into one internal representation (IR) with stable tag, message and enum identities. | M | IR golden files |
-| FR-DIC-04 | Generate C++ field constants, enums, typed message views and builders from the IR (`tfxgen`). | M | Generated-code compile tests; codec tests use generated types |
+| FR-DIC-04 | Generate Java field constants, enums, typed flyweight views and builders from the IR (`tfxgen`, also as a Gradle plugin). | M | Generated-code compile tests; codec tests use generated types |
 | FR-DIC-05 | Support custom dialects: user-defined fields (tag ≥ 5000), custom messages, custom enum values, venue overrides. | M | Dialect fixture tests |
 | FR-DIC-06 | Generate SBE message schemas from the IR for the binary stack, preserving FIX semantics (ids = tag numbers). | S | SBE schema validation against the SBE XSD |
 | FR-DIC-07 | Provide a runtime (non-generated) dictionary for generic tools and dynamic validation. | M | Runtime vs generated validation equivalence tests |
@@ -29,10 +29,10 @@
 | ID | Requirement | Pri | Verification |
 |---|---|---|---|
 | FR-COD-01 | Frame messages from a byte stream using BeginString(8), BodyLength(9) and CheckSum(10), and tolerate arbitrary TCP fragmentation. | M | Fragmentation property tests |
-| FR-COD-02 | Parse into a zero-copy field index (tag → offset/length) without heap allocation. | M | Allocation-counting tests |
+| FR-COD-02 | Parse into a zero-copy field index (tag → offset/length) in preallocated primitive arrays, without heap allocation. | M | `AllocationGuard` tests |
 | FR-COD-03 | Correctly handle repeating groups (nested to any depth) using dictionary-driven delimiters. | M | Group fixture corpus, including nested groups |
 | FR-COD-04 | Correctly handle `data`-type fields (length-prefixed, may contain SOH), e.g. RawData(96)/RawDataLength(95), XmlData(213). | M | Binary-payload fixtures |
-| FR-COD-05 | Validate: required fields, value types, enumerations, field order (header/body/trailer), duplicate tags, group counts, checksum and body length, each configurable as QuickFIX does. | M | Validation matrix tests |
+| FR-COD-05 | Validate: required fields, value types, enumerations, field order (header/body/trailer), duplicate tags, group counts, checksum and body length, each configurable as QuickFIX/J does. | M | Validation matrix tests |
 | FR-COD-06 | Serialise messages with correct BodyLength and CheckSum, supporting pre-built templates where only changed fields are rewritten. | M | Round-trip and template tests |
 | FR-COD-07 | Support every FIX datatype: int, Length, SeqNum, NumInGroup, TagNum, DayOfMonth, float, Qty, Price, PriceOffset, Amt, Percentage, char, Boolean, String, MultipleCharValue, MultipleStringValue, Country, Currency, Exchange, MonthYear, UTCTimestamp, UTCTimeOnly, UTCDateOnly, LocalMktDate, LocalMktTime, TZTimeOnly, TZTimestamp, data, XMLData, Language, Pattern, Tenor, Reserved. | M | Per-type codec tests |
 | FR-COD-08 | Represent prices and quantities as exact decimals (no binary floating point on the wire path). | M | Decimal round-trip property tests |
@@ -83,35 +83,35 @@
 | ID | Requirement | Pri | Verification |
 |---|---|---|---|
 | FR-TRN-01 | TCP initiator and acceptor over IPv4 and IPv6 with configurable socket options (TCP_NODELAY, buffer sizes, CPU affinity). | M | Integration tests |
-| FR-TRN-02 | Linux: epoll and busy-poll backends. Windows: a portable backend sufficient for development and functional use. | M | CI on both OSes |
+| FR-TRN-02 | Non-blocking NIO transport with a zero-allocation selector loop and a busy-poll mode, on Linux, Windows and macOS. | M | CI on all three OSes |
 | FR-TRN-03 | TLS 1.2/1.3 (FIXS) for initiators and acceptors, including mutual TLS. | M | TLS interop tests |
-| FR-TRN-04 | Work unmodified under Solarflare Onload; optional TCPDirect / ef_vi backend behind a build flag. | S | Lab benchmark job |
-| FR-TRN-05 | Optional io_uring backend on Linux. | C | — |
+| FR-TRN-04 | Work unmodified under Solarflare/AMD Onload (transparent kernel bypass for the JVM). | S | Lab benchmark job |
+| FR-TRN-05 | Optional native transports (io_uring, TCPDirect) via FFM downcalls on Java 22+. | C | — |
 
 ### Configuration (FR-CFG)
 
 | ID | Requirement | Pri | Verification |
 |---|---|---|---|
-| FR-CFG-01 | Read QuickFIX-style settings files ([DEFAULT] and [SESSION] sections) with the same key names and semantics. | M | Parse every QuickFIX example config |
+| FR-CFG-01 | Read QuickFIX/J settings files ([DEFAULT] and [SESSION] sections) with the same key names and semantics. | M | Parse every QuickFIX/J example config |
 | FR-CFG-02 | Validate configuration at start-up with precise error messages (unknown keys, bad values, conflicting options). | M | Negative config tests |
 | FR-CFG-03 | Configure programmatically (builder API) without files. | M | API tests |
-| FR-CFG-04 | TuringFix-specific keys live in a `TFX.` namespace so QuickFIX files stay valid. | M | Config tests |
+| FR-CFG-04 | TuringFix-specific keys live in a `TFX.` namespace so QuickFIX/J files stay valid. | M | Config tests |
 
 ### Application API (FR-API)
 
 | ID | Requirement | Pri | Verification |
 |---|---|---|---|
-| FR-API-01 | Callbacks equivalent to QuickFIX's `Application`: onCreate, onLogon, onLogout, toAdmin, fromAdmin, toApp, fromApp. | M | API tests |
-| FR-API-02 | Inbound messages delivered as zero-copy views; typed generated views for each message type. | M | Allocation tests |
-| FR-API-03 | Thread-safe send from any thread via a lock-free hand-off; fastest path when sending from the session's own thread. | M | Concurrency tests (TSan) |
-| FR-API-04 | Source-level QuickFIX migration shim (`turingfix/compat/quickfix.hpp`) covering common usage. | S | Ported example apps |
+| FR-API-01 | Callbacks equivalent to QuickFIX/J's `quickfix.Application`: onCreate, onLogon, onLogout, toAdmin, fromAdmin, toApp, fromApp. | M | API tests |
+| FR-API-02 | Inbound messages delivered as zero-copy flyweights; typed generated flyweights for each message type. | M | `AllocationGuard` tests |
+| FR-API-03 | Thread-safe send from any thread via a lock-free hand-off; fastest path when sending from the session's own thread. | M | Concurrency tests (jcstress) |
+| FR-API-04 | Source-level QuickFIX/J migration shim (module `turingfix-compat-qfj`, `quickfix.*` look-alike API) covering common usage. | S | QuickFIX/J example apps run on the shim |
 | FR-API-05 | Message cracker / dispatcher by MsgType generated from the dictionary. | M | Generated dispatch tests |
 
 ### Observability (FR-OBS)
 
 | ID | Requirement | Pri | Verification |
 |---|---|---|---|
-| FR-OBS-01 | Binary asynchronous message and event logging with a decoder tool producing QuickFIX-compatible text logs. | M | Log round-trip tests |
+| FR-OBS-01 | Binary asynchronous message and event logging with a decoder tool producing QuickFIX/J-compatible text logs; JFR events for session lifecycle. | M | Log round-trip tests |
 | FR-OBS-02 | Counters and gauges per session (messages, bytes, resends, rejects, gaps, heartbeats, queue depths). | M | Metrics tests |
 | FR-OBS-03 | Latency histograms (HdrHistogram) for decode, application, encode and wire stages. | M | Benchmark harness |
 | FR-OBS-04 | Admin interface: list sessions, state, sequence numbers; logon, logout, reset, set sequence numbers. | M | Admin API tests |
@@ -123,18 +123,20 @@
 
 | ID | Requirement | Pri |
 |---|---|---|
-| NFR-LAT-01 | Tagvalue decode of a ~200-byte ExecutionReport ≤ 150 ns on the reference machine. | M |
-| NFR-LAT-02 | Application-to-wire p50 ≤ 1.5 µs, p99 ≤ 4 µs on kernel TCP; ≤ 500 ns / ≤ 2 µs with kernel bypass. | M |
-| NFR-LAT-03 | p99.9 ≤ 3 × p50 in steady state at 50% of maximum throughput. | S |
+| NFR-LAT-01 | Tagvalue decode + validate of a ~200-byte ExecutionReport ≤ 250 ns on the reference machine (C2-compiled, after warm-up). | M |
+| NFR-LAT-02 | Application-to-wire p50 ≤ 2 µs, p99 ≤ 6 µs on kernel TCP; ≤ 1 µs / ≤ 3 µs under Onload. | M |
+| NFR-LAT-03 | p99.9 ≤ 4 × p50 in steady state at 50% of maximum throughput. | S |
 | NFR-THR-01 | ≥ 1 M messages/s on one session over loopback; throughput scales linearly with threads across independent sessions. | M |
-| NFR-THR-02 | Support ≥ 1,000 concurrent sessions per process with idle sessions costing < 64 KiB each. | S |
+| NFR-THR-02 | Support ≥ 1,000 concurrent sessions per process with idle sessions costing < 64 KiB of heap each (buffers off-heap, sized by configuration). | S |
 
 ### Determinism and resources (NFR-DET)
 
 | ID | Requirement | Pri |
 |---|---|---|
-| NFR-DET-01 | Zero heap allocations on the inbound and outbound hot paths after warm-up. | M |
-| NFR-DET-02 | No locks, no blocking syscalls other than socket I/O, and no exceptions on the hot path. | M |
+| NFR-DET-01 | Zero heap allocation on shard threads (inbound and outbound hot paths, timers, journal, logging) after warm-up, hence zero GC in steady state. | M |
+| NFR-DET-04 | No GC events during a 1-hour steady-state run at 50% of maximum throughput; all integration tests also pass under Epsilon GC. | M |
+| NFR-DET-05 | Explicit warm-up API that brings every hot path to C2-compiled steady state before sessions go live. | M |
+| NFR-DET-02 | No locks, no blocking syscalls other than socket I/O, no exceptions, no boxing and no capturing lambdas on the hot path. | M |
 | NFR-DET-03 | All memory pre-sized from configuration; behaviour on exhaustion is defined (back-pressure or reject), never undefined. | M |
 
 ### Reliability (NFR-REL)
@@ -149,9 +151,9 @@
 
 | ID | Requirement | Pri |
 |---|---|---|
-| NFR-POR-01 | C++20; GCC ≥ 12, Clang ≥ 16, MSVC 19.38+ (VS 2022 17.8+). | M |
-| NFR-POR-02 | Linux x86-64 is the performance reference platform; Linux aarch64 and Windows x64 are supported functionally. | M |
-| NFR-POR-03 | SIMD paths (AVX2, AVX-512, NEON) are optional, with a scalar fallback chosen at runtime. | M |
+| NFR-POR-01 | Java 21 LTS baseline; tested on Java 21, 25 and the latest GA JDK; HotSpot is the reference JVM. No `sun.misc.Unsafe`, no `--add-opens`. | M |
+| NFR-POR-02 | Linux x86-64 is the performance reference platform; Linux aarch64, Windows x64 and macOS are supported functionally. | M |
+| NFR-POR-03 | The default parser is portable (8-byte SWAR scanning); a Vector API scanner (`jdk.incubator.vector`) is optional and off by default. | M |
 
 ### Security (NFR-SEC)
 
@@ -167,18 +169,18 @@
 |---|---|---|
 | NFR-MNT-01 | Module dependency rules enforced in the build (no upward or cyclic dependencies). | M |
 | NFR-MNT-02 | Public API documented; every public header compiles standalone. | M |
-| NFR-MNT-03 | clang-format and clang-tidy clean; warnings are errors in CI. | M |
-| NFR-TST-01 | ≥ 90% line and ≥ 80% branch coverage on `core`, `codec`, `session`, `store`, `sbe`, `fixp`. | M |
-| NFR-TST-02 | ASan, UBSan and TSan jobs in CI. | M |
+| NFR-MNT-03 | Spotless (google-java-format), Error Prone and ArchUnit hot-path rules clean; `-Werror` for javac warnings in CI. | M |
+| NFR-TST-01 | ≥ 90% line and ≥ 80% branch coverage on `core`, `tagvalue`, `sbe`, `session`, `fixp`, `store` (JaCoCo). | M |
+| NFR-TST-02 | jcstress for every concurrent structure; Epsilon-GC test runs; JFR allocation profiling job in CI. | M |
 | NFR-TST-03 | Performance regression gate: CI fails if a tracked benchmark regresses > 5% (median of repeated runs). | S |
 
 ## Constraints
 
-- **Language and build:** C++20 with CMake ≥ 3.25 ([ADR-0001](adr/0001-language-cpp20.md), arriving in design commit 3).
+- **Language and build:** Java 21+ with Gradle (Kotlin DSL) ([ADR-0007](adr/0007-language-java-zero-gc.md)); zero-GC programming model ([ADR-0008](adr/0008-zero-gc-programming-model.md)); standard JDK off-heap APIs only ([ADR-0009](adr/0009-off-heap-memory-and-dependencies.md)).
 - **Licensing:** dependencies must be compatible with Apache-2.0 distribution.
 - **Standards:** FIX specifications are used under the FIX Trading Community licence terms. Dictionaries shipped in the repository must be redistributable (QuickFIX dictionaries are BSD-style; Orchestra FIX Latest is Creative Commons).
 - **No runtime network dependencies** (no licence servers, no telemetry).
 
 ## Traceability
 
-Each design document states which requirements it satisfies, and each test suite is tagged with requirement IDs (`TFX_REQ("FR-SES-04")`). A generated traceability report (`tools/trace`) lists every requirement with its design section, implementing module and passing tests. The report is a release gate: no `M` requirement may lack a passing test at 1.0.
+Each design document states which requirements it satisfies, and each test suite is tagged with requirement IDs (`@Requirement("FR-SES-04")`). A generated traceability report (`tools/trace`) lists every requirement with its design section, implementing module and passing tests. The report is a release gate: no `M` requirement may lack a passing test at 1.0.

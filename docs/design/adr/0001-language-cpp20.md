@@ -1,6 +1,6 @@
 # ADR-0001: Implement TuringFix in C++20
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0007](0007-language-java-zero-gc.md)
 - **Date:** 2026-12-01
 - **Drivers:** NFR-LAT-01..02, NFR-DET-01..02, NFR-POR-01..03, G1, G7
 

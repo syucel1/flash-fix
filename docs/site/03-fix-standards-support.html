@@ -61,6 +61,9 @@
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
 <div class="navgroup"><h4>Appendix</h4><ul>
 <li><a href="appendix/glossary.html">Glossary</a></li>
@@ -87,15 +90,15 @@ id="toc-framing-and-security">Framing and security</a></li>
 <li><a href="#metadata" id="toc-metadata">Metadata</a></li>
 <li><a href="#explicitly-unsupported-10"
 id="toc-explicitly-unsupported-10">Explicitly unsupported (1.0)</a></li>
-<li><a href="#quickfix-parity-checklist"
-id="toc-quickfix-parity-checklist">QuickFIX parity checklist</a></li>
+<li><a href="#quickfixj-parity-checklist"
+id="toc-quickfixj-parity-checklist">QuickFIX/J parity checklist</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="fix-standards-support-matrix">FIX Standards Support Matrix</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 2)</p>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 11)</p>
 </blockquote>
 <p>This page is the contract for "fully compliant". It lists every FIX
 standard TuringFix supports, the version, the level of support and the
@@ -130,7 +133,7 @@ listed</td>
 </tbody>
 </table>
 <h2 id="application-layer-versions">Application layer versions</h2>
-<p>TuringFix ships dictionaries for every application version QuickFIX
+<p>TuringFix ships dictionaries for every application version QuickFIX/J
 ships, plus FIX Latest from Orchestra.</p>
 <table>
 <thead>
@@ -231,7 +234,7 @@ ships, plus FIX Latest from Orchestra.</p>
 <li><strong>Per-message ApplVerID</strong>: FIXT sessions may carry
 ApplVerID(1128) on individual messages, overriding
 DefaultApplVerID(1137). TuringFix selects the dictionary per message, as
-QuickFIX does.</li>
+QuickFIX/J does.</li>
 <li><strong>Extension Packs</strong>: FIX Latest is consumed as
 published (with EPs applied). Users can pin a specific EP level by
 pinning the Orchestra file.</li>
@@ -397,8 +400,8 @@ type, big-endian); SBE LE encoding type <code>0xEB50</code>, BE
 <td>FIX-over-TLS (FIXS)</td>
 <td>1.0</td>
 <td>Full</td>
-<td>TLS 1.2 minimum, TLS 1.3 preferred; cipher policy per FIXS
-recommendations; mutual TLS</td>
+<td>JDK <code>SSLEngine</code>; TLS 1.2 minimum, TLS 1.3 preferred;
+cipher policy per FIXS recommendations; mutual TLS</td>
 <td>M8</td>
 </tr>
 </tbody>
@@ -453,15 +456,16 @@ machines, trade flagging logic).</li>
 (planned post-1.0 as optional "rules of engagement" validation).</li>
 <li>FPGA offload.</li>
 </ul>
-<h2 id="quickfix-parity-checklist">QuickFIX parity checklist</h2>
-<p>Feature-by-feature parity with QuickFIX C++ 1.15 (the reference for
-"QuickFIX-like"). This list is the acceptance contract for goal
+<h2 id="quickfixj-parity-checklist">QuickFIX/J parity checklist</h2>
+<p>Feature-by-feature parity with <strong>QuickFIX/J</strong> (the
+reference for "QuickFIX-like" on the JVM; QuickFIX C++ behaves the same
+at the session level). This list is the acceptance contract for goal
 <strong>G1</strong>.</p>
 <table>
 <thead>
 <tr class="header">
 <th>Area</th>
-<th>QuickFIX feature</th>
+<th>QuickFIX/J feature</th>
 <th>TuringFix</th>
 <th>Milestone</th>
 </tr>
@@ -475,96 +479,116 @@ machines, trade flagging logic).</li>
 </tr>
 <tr class="even">
 <td>Roles</td>
-<td>SocketInitiator, SocketAcceptor, threaded variants</td>
-<td>✓ <code>Initiator</code>, <code>Acceptor</code> on shards (threading
-by configuration)</td>
+<td><code>SocketInitiator</code>, <code>SocketAcceptor</code>,
+<code>ThreadedSocketInitiator/Acceptor</code></td>
+<td>✓ <code>Engine</code> with initiator/acceptor sessions on shards
+(threading by configuration)</td>
 <td>M5</td>
 </tr>
 <tr class="odd">
 <td>Application</td>
-<td>onCreate / onLogon / onLogout / toAdmin / fromAdmin / toApp /
-fromApp</td>
-<td>✓ same seven callbacks</td>
+<td><code>quickfix.Application</code>: onCreate / onLogon / onLogout /
+toAdmin / fromAdmin / toApp / fromApp</td>
+<td>✓ same seven callbacks (zero-GC signatures)</td>
 <td>M5</td>
 </tr>
 <tr class="even">
 <td>Exceptions</td>
 <td>DoNotSend, RejectLogon, FieldNotFound, IncorrectTagValue,
-UnsupportedMessageType …</td>
+IncorrectDataFormat, UnsupportedMessageType</td>
 <td>✓ as return codes (no exceptions on the hot path); compat shim maps
-to exceptions</td>
+them to the QuickFIX/J exceptions</td>
 <td>M5 / M9</td>
 </tr>
 <tr class="odd">
 <td>Message cracker</td>
-<td><code>MessageCracker</code></td>
-<td>✓ generated dispatcher</td>
-<td>M3</td>
+<td><code>MessageCracker</code> (annotation or overload based)</td>
+<td>✓ generated dispatcher; shim supports
+<code>MessageCracker</code></td>
+<td>M3 / M9</td>
 </tr>
 <tr class="even">
+<td>Message factory</td>
+<td><code>DefaultMessageFactory</code>, generated
+<code>quickfix.fixNN</code> message classes</td>
+<td>✓ generated flyweights; shim provides allocating
+<code>quickfix.Message</code></td>
+<td>M3 / M9</td>
+</tr>
+<tr class="odd">
 <td>Validation</td>
 <td>UseDataDictionary, ValidateFieldsOutOfOrder,
 ValidateFieldsHaveValues, ValidateUserDefinedFields,
-AllowUnknownMsgFields, ValidateLengthAndChecksum, CheckCompID</td>
+AllowUnknownMsgFields, ValidateIncomingMessage, ValidateChecksum,
+CheckCompID</td>
 <td>✓ same keys</td>
 <td>M2 / M4</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Schedules</td>
 <td>StartTime/EndTime, StartDay/EndDay, TimeZone, NonStopSession,
-LogonTime/LogoutTime</td>
+Weekdays</td>
+<td>✓</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>Sequence handling</td>
+<td>ResetOnLogon/Logout/Disconnect, RefreshOnLogon,
+SendRedundantResendRequests, ResendRequestChunkSize,
+EnableNextExpectedMsgSeqNum</td>
 <td>✓</td>
 <td>M4</td>
 </tr>
 <tr class="even">
-<td>Sequence handling</td>
-<td>ResetOnLogon/Logout/Disconnect, RefreshOnLogon,
-SendRedundantResendRequests, SendNextExpectedMsgSeqNum</td>
-<td>✓</td>
-<td>M4</td>
-</tr>
-<tr class="odd">
 <td>Latency check</td>
 <td>CheckLatency, MaxLatency</td>
 <td>✓</td>
 <td>M4</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Timestamps</td>
-<td>TimestampPrecision (0/3/6/9)</td>
+<td>TimeStampPrecision (SECONDS / MILLIS / MICROS / NANOS)</td>
 <td>✓</td>
 <td>M2</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Stores</td>
-<td>Memory, File, MySQL/PostgreSQL/ODBC</td>
-<td>✓ Memory, mmap journal; DB via plug-in interface (post-1.0
-adapters)</td>
+<td>MemoryStore, FileStore, CachedFileStore, JdbcStore, NoopStore</td>
+<td>✓ Memory, mmap journal, Noop; JDBC via the external-store adapter
+(post-1.0)</td>
 <td>M6</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Logs</td>
-<td>Screen, File, DB logs</td>
-<td>✓ binary journal + text decoder, screen log</td>
+<td>ScreenLog, FileLog, SLF4JLog, JdbcLog</td>
+<td>✓ binary log + text decoder, screen log, SLF4J bridge (async, off
+the hot path)</td>
 <td>M6 / M9</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>SSL</td>
-<td>OpenSSL</td>
-<td>✓ FIXS (OpenSSL 3)</td>
+<td><code>SocketUseSSL</code> with Java keystores
+(<code>SocketKeyStore</code>, <code>SocketTrustStore</code>, …)</td>
+<td>✓ FIXS via JDK <code>SSLEngine</code>, same keystore settings</td>
 <td>M8</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Proxy / failover</td>
-<td>SocketConnectHost<n>/Port<n></td>
-<td>✓</td>
+<td>SocketConnectHost<n>/Port<n>, ProxyType/ProxyHost/ProxyPort</td>
+<td>✓ failover; proxies post-1.0</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>Dynamic sessions</td>
+<td><code>DynamicAcceptorSessionProvider</code> templates</td>
+<td>✓ (should)</td>
 <td>M5</td>
 </tr>
 <tr class="odd">
-<td>Dynamic sessions</td>
-<td>Acceptor templates</td>
-<td>✓ (should)</td>
-<td>M5</td>
+<td>JMX</td>
+<td><code>quickfixj-jmx</code> session MBeans</td>
+<td>✓ session MBeans + admin CLI</td>
+<td>M9</td>
 </tr>
 <tr class="even">
 <td>Settings file</td>
@@ -577,12 +601,6 @@ adapters)</td>
 <td><code>.def</code> scenario files</td>
 <td>✓ imported and run</td>
 <td>M5</td>
-</tr>
-<tr class="even">
-<td>Bindings</td>
-<td>Python, Ruby</td>
-<td>post-1.0 via C ABI</td>
-<td>—</td>
 </tr>
 </tbody>
 </table>

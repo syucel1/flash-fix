@@ -61,6 +61,9 @@
 <li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
 <div class="navgroup"><h4>Appendix</h4><ul>
 <li class="current"><a href="../appendix/glossary.html">Glossary</a></li>
@@ -80,8 +83,8 @@
 <article class="content">
 <h1 id="glossary">Glossary</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 2); extended as
-later documents add terms.</p>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 11);
+extended as later documents add terms.</p>
 </blockquote>
 <table>
 <thead>
@@ -102,10 +105,10 @@ to Logon; usually the sell side or venue.</td>
 ResendRequest, Reject, SequenceReset.</td>
 </tr>
 <tr class="odd">
-<td><strong>ApplVerID</strong></td>
-<td>Tag 1128. Identifies the application-layer FIX version of a message
-on a FIXT 1.1 session. DefaultApplVerID (1137) sets the session
-default.</td>
+<td><strong>Allocation guard</strong></td>
+<td>Test helper that measures a thread's allocated bytes
+(<code>ThreadMXBean.getThreadAllocatedBytes</code>) around a scenario
+and fails if any were allocated.</td>
 </tr>
 <tr class="even">
 <td><strong>Application-to-wire latency</strong></td>
@@ -113,20 +116,31 @@ default.</td>
 being handed to the NIC (or kernel). The headline latency metric.</td>
 </tr>
 <tr class="odd">
+<td><strong>ApplVerID</strong></td>
+<td>Tag 1128. Identifies the application-layer FIX version of a message
+on a FIXT 1.1 session. DefaultApplVerID (1137) sets the session
+default.</td>
+</tr>
+<tr class="even">
 <td><strong>BeginString</strong></td>
 <td>Tag 8. First field of every tagvalue message; identifies the session
 protocol version (e.g. <code>FIX.4.4</code>,
 <code>FIXT.1.1</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>BodyLength / CheckSum</strong></td>
 <td>Tags 9 and 10. Byte count of the message body, and modulo-256 sum of
 all bytes before tag 10. Used for framing and integrity.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Busy polling</strong></td>
 <td>Spinning on a socket or queue instead of blocking, trading CPU for
 latency.</td>
+</tr>
+<tr class="odd">
+<td><strong>C2</strong></td>
+<td>HotSpot's optimising JIT compiler. Hot paths must be C2-compiled
+(after warm-up) before latency is measured or sessions go live.</td>
 </tr>
 <tr class="even">
 <td><strong>Coordinated omission</strong></td>
@@ -143,6 +157,19 @@ FIX version; drives validation and code generation.</td>
 <td><strong>Dialect</strong></td>
 <td>A counterparty-specific variant of FIX: custom fields, messages,
 enums or usage rules.</td>
+</tr>
+<tr class="odd">
+<td><strong>Epsilon GC</strong></td>
+<td>A no-op garbage collector (<code>-XX:+UseEpsilonGC</code>) that
+never reclaims memory. Used in tests: any steady-state allocation
+eventually exhausts the heap and fails the run.</td>
+</tr>
+<tr class="even">
+<td><strong>FFM API</strong></td>
+<td>Java's Foreign Function &amp; Memory API
+(<code>java.lang.foreign</code>, final in Java 22): off-heap
+<code>MemorySegment</code>s, <code>Arena</code>s, mapped files and
+native downcalls.</td>
 </tr>
 <tr class="odd">
 <td><strong>FIXP</strong></td>
@@ -164,50 +191,61 @@ versions (used with FIX 5.0+).</td>
 Unsequenced or None.</td>
 </tr>
 <tr class="odd">
+<td><strong>Flyweight</strong></td>
+<td>A small reusable object that reads or writes fields in place over a
+buffer, instead of materialising a new object per message.</td>
+</tr>
+<tr class="even">
 <td><strong>Gap fill</strong></td>
 <td>A SequenceReset(4) with GapFillFlag(123)=Y, telling the peer to skip
 sequence numbers that will not be resent (typically admin
 messages).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Hot path</strong></td>
 <td>Code executed per message on the latency-critical thread. Subject to
 the no-alloc, no-lock, no-syscall rules.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Initiator</strong></td>
 <td>The side of a FIX session that connects and sends the first Logon;
 usually the buy side.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>IR</strong></td>
 <td>Internal Representation: TuringFix's normalised in-memory model of a
 dictionary, produced from QuickFIX XML or Orchestra.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Journal</strong></td>
 <td>TuringFix's append-only memory-mapped log of outbound messages and
 session events, used for resends and recovery.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Kernel bypass</strong></td>
 <td>Networking that avoids the OS kernel on the data path (e.g.
 Solarflare Onload, TCPDirect, ef_vi, DPDK).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Orchestra</strong></td>
 <td>FIX Orchestra: the standard for machine-readable rules of engagement
 (messages, fields, code sets, workflows).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>PossDupFlag</strong></td>
 <td>Tag 43. Marks a message as a possible duplicate (resent). Must carry
 OrigSendingTime(122).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Repeating group</strong></td>
 <td>A counted sequence of field sets, introduced by a NumInGroup field
 and delimited by its first field.</td>
+</tr>
+<tr class="odd">
+<td><strong>Safepoint</strong></td>
+<td>A point where the JVM can pause Java threads (for GC,
+deoptimisation, biased-lock revocation and so on). Time-to-safepoint is
+a latency source to monitor.</td>
 </tr>
 <tr class="even">
 <td><strong>SBE</strong></td>
@@ -250,15 +288,26 @@ standardised as ISO 3531-1.</td>
 before sending.</td>
 </tr>
 <tr class="even">
+<td><strong>Warm-up</strong></td>
+<td>Driving every hot path with synthetic traffic at start-up so the JIT
+compiles it and pools reach steady size before real sessions start.</td>
+</tr>
+<tr class="odd">
+<td><strong>Zero GC</strong></td>
+<td>A steady state in which no objects are allocated, so the garbage
+collector never runs. TuringFix's goal on every shard thread after
+warm-up.</td>
+</tr>
+<tr class="even">
 <td><strong>Zero-copy view</strong></td>
-<td>An object referring to fields inside the receive buffer instead of
-copying them.</td>
+<td>A view (flyweight) referring to fields inside the receive buffer
+instead of copying them.</td>
 </tr>
 </tbody>
 </table>
 </article>
 
-    <footer class="pager"><a class="prev" href="../adr/0006-dependencies.html">← ADR-0006: Minimal, pinned third-party dependencies</a><a class="next" href="../appendix/references.html">References →</a></footer>
+    <footer class="pager"><a class="prev" href="../adr/0009-off-heap-memory-and-dependencies.html">← ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a><a class="next" href="../appendix/references.html">References →</a></footer>
   </main>
 </div>
 <button class="totop" aria-label="Back to top" title="Back to top">↑</button>

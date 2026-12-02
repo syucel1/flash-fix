@@ -61,6 +61,9 @@
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
 <div class="navgroup"><h4>Appendix</h4><ul>
 <li><a href="appendix/glossary.html">Glossary</a></li>
@@ -94,9 +97,9 @@ id="toc-building-these-documents">Building these documents</a></li>
 <h1 id="turingfix-design">TuringFix Design</h1>
 <div class="hero">
 <div class="hero-title">FIX at <span>machine speed</span>.</div>
-<p>A low-latency FIX engine in modern C++. It is fully compliant with the FIX standards a QuickFIX user expects, and it adds the FIX Trading Community's binary stack (SBE, SOFH, FIXP) for smaller, faster messages.</p>
+<p>A low-latency, zero-GC FIX engine for Java 21+. It is fully compliant with the FIX standards a QuickFIX/J user expects, and it adds the FIX Trading Community's binary stack (SBE, SOFH, FIXP) for smaller, faster messages.</p>
 <p>This is the design, written before any code and evolving in small, reviewable commits. Every requirement, decision and test target is numbered, so the implementation can trace back to it.</p>
-<div class="pills"><span class="pill">C++20</span><span class="pill">FIX 4.0 – 5.0 SP2 · FIXT 1.1 · FIX Latest</span><span class="pill">SBE · SOFH · FIXP</span><span class="pill">Zero-allocation hot path</span><span class="pill">ISO 3531-3 conformance</span></div>
+<div class="pills"><span class="pill">Java 21+ LTS</span><span class="pill">Zero GC</span><span class="pill">FIX 4.0 – 5.0 SP2 · FIXT 1.1 · FIX Latest</span><span class="pill">SBE · SOFH · FIXP</span><span class="pill">QuickFIX/J compatible</span><span class="pill">ISO 3531-3 conformance</span></div>
 </div>
 
 <div class="cards">
@@ -315,7 +318,8 @@ href="appendix/references.html">References</a></td>
 <h2 id="design-commit-plan">Design commit plan</h2>
 <p>The design was delivered in eight commits: commit 1 laid out the
 skeleton, and each of the next seven filled in and refined one area. Two
-review follow-ups then improved readability and diagrams.</p>
+review follow-ups then improved readability and diagrams, and commits
+11–15 moved the design from C++ to Java with a zero-GC steady state.</p>
 <table>
 <thead>
 <tr class="header">
@@ -368,6 +372,11 @@ diagrams</td>
 <td>10</td>
 <td>Stacked architecture, component interactions, initiator/acceptor and
 sequence diagrams</td>
+</tr>
+<tr class="odd">
+<td>11–15</td>
+<td>Switch to Java 21+ with a zero-GC design (ADR-0007 to ADR-0009) and
+rework of every affected page</td>
 </tr>
 </tbody>
 </table>

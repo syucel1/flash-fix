@@ -1,6 +1,6 @@
 # ADR-0002: Shard-per-core, run-to-completion threading
 
-- **Status:** Accepted
+- **Status:** Accepted (language-neutral; still applies with Java, see [ADR-0007](0007-language-java-zero-gc.md))
 - **Date:** 2026-12-01
 - **Drivers:** NFR-LAT-02..03, NFR-DET-02, NFR-THR-01..02, FR-API-03
 
