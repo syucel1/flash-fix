@@ -15,6 +15,15 @@ public interface SessionHandler {
   /** Close the connection (after a Logout, a timeout or a fatal protocol error). */
   void disconnect(String reason);
 
+  /**
+   * Gatekeeper for an incoming Logon (acceptors): passwords in 553/554, an IP allow-list, a
+   * maintenance window. Return null to accept, or the reason to refuse - it goes back in the
+   * Logout's Text(58) before the connection is closed.
+   */
+  default String onLogonRequest(SessionId id, MessageView logon) {
+    return null;
+  }
+
   default void onLogon(SessionId id) {}
 
   default void onLogout(SessionId id, String reason) {}

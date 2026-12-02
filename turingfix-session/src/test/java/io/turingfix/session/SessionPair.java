@@ -93,6 +93,7 @@ final class SessionPair {
     Side peer;
     boolean connected;
     boolean closeWhenDrained;
+    String refuseLogon;
     boolean dropOutbound;
 
     private final Framer framer = new Framer(64 * 1024, true);
@@ -125,8 +126,18 @@ final class SessionPair {
     }
 
     @Override
+    public String onLogonRequest(SessionId id, MessageView logon) {
+      return refuseLogon;
+    }
+
+    @Override
     public void onLogon(SessionId id) {
       events.add("logon");
+    }
+
+    /** Queues a hand-made message for this side ("35=D|49=...", '|' for SOH, no 8/9/10). */
+    void inject(String beginString, String body) {
+      inbox.add(io.turingfix.tagvalue.FixMessages.build(beginString, body).getBytes(StandardCharsets.ISO_8859_1));
     }
 
     @Override
