@@ -5,4 +5,5 @@ module io.turingfix.dictionary {
   requires java.xml;
 
   exports io.turingfix.dictionary;
+  exports io.turingfix.dictionary.runtime;
 }
