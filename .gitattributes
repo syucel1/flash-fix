@@ -5,3 +5,8 @@
 *.pdf  binary
 *.png  binary
 *.svg  text
+gradlew      text eol=lf
+*.bat        text eol=crlf
+*.jar        binary
+*.kts        text eol=lf
+*.java       text eol=lf
