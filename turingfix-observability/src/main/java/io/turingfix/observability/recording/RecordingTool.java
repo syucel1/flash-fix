@@ -15,6 +15,7 @@ import java.util.Locale;
  *
  * <pre>
  * RecordingTool &lt;directory&gt; [--prefix recording] [--session N] [--type IN|OUT|STATE|...] [--limit N]
+ * RecordingTool &lt;directory&gt; --ndjson [--dictionary FIX44] [--name 1=FIX.4.4:CLIENT-&gt;BROKER]...
  *
  * 20261201-10:00:00.123456789 IN      s=1 seq=12  8=FIX.4.4|9=65|35=D|...
  * 20261201-10:00:00.123470001 REJECT  s=1 seq=13  reason=5 (Value is incorrect...) tag=54
@@ -34,14 +35,29 @@ public final class RecordingTool {
     int session = -1;
     String type = null;
     long limit = Long.MAX_VALUE;
+    boolean ndjson = false;
+    String dictionary = null;
+    java.util.Map<Integer, String> names = new java.util.HashMap<>();
     for (int i = 1; i < args.length; i++) {
       switch (args[i]) {
+        case "--ndjson" -> ndjson = true;
+        case "--dictionary" -> dictionary = args[++i];
+        case "--name" -> {
+          String[] kv = args[++i].split("=", 2);
+          names.put(Integer.parseInt(kv[0]), kv[1]);
+        }
         case "--prefix" -> prefix = args[++i];
         case "--session" -> session = Integer.parseInt(args[++i]);
         case "--type" -> type = args[++i].toUpperCase(Locale.ROOT);
         case "--limit" -> limit = Long.parseLong(args[++i]);
         default -> throw new IllegalArgumentException("unknown option " + args[i]);
       }
+    }
+    if (ndjson) {
+      io.turingfix.dictionary.DataDictionary d = dictionary == null ? null : io.turingfix.dictionary.DictionaryTool.load(dictionary);
+      new io.turingfix.observability.logging.RecordingNdjsonExporter("turingfix", "recording", d, names)
+          .export(dir, prefix, System.out);
+      return;
     }
     dump(dir, prefix, session, type, limit, System.out);
   }
