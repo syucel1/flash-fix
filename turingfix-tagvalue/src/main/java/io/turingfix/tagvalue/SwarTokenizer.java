@@ -1,9 +1,12 @@
 package io.turingfix.tagvalue;
 
-import static io.turingfix.tagvalue.SimpleTokenizer.error;
-import static io.turingfix.tagvalue.SimpleTokenizer.parseLength;
 import static io.turingfix.tagvalue.Tags.EQUALS;
 import static io.turingfix.tagvalue.Tags.SOH;
+import static io.turingfix.tagvalue.TokenizerSupport.equalsAt;
+import static io.turingfix.tagvalue.TokenizerSupport.error;
+import static io.turingfix.tagvalue.TokenizerSupport.parseLength;
+import static io.turingfix.tagvalue.TokenizerSupport.scanTag;
+import static io.turingfix.tagvalue.TokenizerSupport.tagOf;
 
 import io.turingfix.core.HotPath;
 import io.turingfix.core.Status;
@@ -67,27 +70,13 @@ public final class SwarTokenizer implements Tokenizer {
       }
 
       if (tag < 0) {
-        // slow path, identical to SimpleTokenizer
-        tag = 0;
-        byte b;
-        while (i < end && (b = buf.getByte(i)) != EQUALS) {
-          if (b == SOH) {
-            return error(out, Status.MALFORMED_FIELD, tagStart, tag);
-          }
-          int d = b - '0';
-          if (d < 0 || d > 9 || i - tagStart >= 9 || (d == 0 && i == tagStart)) {
-            return error(out, Status.INVALID_TAG, i, 0);
-          }
-          tag = tag * 10 + d;
-          i++;
+        // slow path, the same code SimpleTokenizer uses
+        long scanned = scanTag(buf, i, end, out);
+        if (scanned < 0) {
+          return (int) scanned;
         }
-        if (i == end) {
-          return error(out, Status.MALFORMED_FIELD, tagStart, tag);
-        }
-        if (i == tagStart) {
-          return error(out, Status.INVALID_TAG, i, 0);
-        }
-        eq = i;
+        tag = tagOf(scanned);
+        eq = equalsAt(scanned);
       }
 
       int valueStart = eq + 1;
