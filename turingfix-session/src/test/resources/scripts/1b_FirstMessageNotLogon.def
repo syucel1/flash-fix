@@ -1,0 +1,4 @@
+# anything but a Logon first and the connection goes, without a reply
+iCONNECT
+I8=FIX.4.4|35=0|34=1|49=TW|52=<TIME>|56=ISLD|
+eDISCONNECT
