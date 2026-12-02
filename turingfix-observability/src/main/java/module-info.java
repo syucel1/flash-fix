@@ -10,4 +10,5 @@ module io.turingfix.observability {
   requires jdk.httpserver;
 
   exports io.turingfix.observability.metrics;
+  exports io.turingfix.observability.prometheus;
 }
