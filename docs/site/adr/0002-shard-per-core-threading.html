@@ -1,48 +1,56 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADR-0002: Shard-per-core, run-to-completion threading · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
+<div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
-  <a class="brand" href="../index.html"><span class="logo">TF</span> TuringFix <span class="muted">design</span></a>
-  <span class="crumb">Delivery / ADR-0002: Shard-per-core, run-to-completion threading</span>
-  <button class="navtoggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle navigation">☰</button>
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Delivery</span><span class="crumb-sep">/</span>ADR-0002: Shard-per-core, run-to-completion threading</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
 </header>
 <div class="layout">
-  <aside class="sidebar"><h4>Overview</h4><ul>
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
 <li><a href="../00-index.html">TuringFix Design</a></li>
 <li><a href="../01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="../02-requirements.html">Requirements</a></li>
 <li><a href="../03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
-</ul>
-<h4>Architecture</h4><ul>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
 <li><a href="../04-architecture-overview.html">Architecture Overview</a></li>
 <li><a href="../05-core-runtime.html">Core Runtime</a></li>
 <li><a href="../18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
-</ul>
-<h4>Protocol</h4><ul>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
 <li><a href="../06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
 <li><a href="../07-tagvalue-codec.html">Tagvalue Codec</a></li>
 <li><a href="../08-session-layer.html">Session Layer</a></li>
 <li><a href="../09-persistence-and-recovery.html">Persistence and Recovery</a></li>
 <li><a href="../10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
-</ul>
-<h4>Platform</h4><ul>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
 <li><a href="../11-transport-and-io.html">Transport and I/O</a></li>
 <li><a href="../12-security.html">Security</a></li>
 <li><a href="../13-configuration.html">Configuration</a></li>
 <li><a href="../14-application-api.html">Application API</a></li>
 <li><a href="../15-observability-and-metrics.html">Observability and Metrics</a></li>
-</ul>
-<h4>Quality</h4><ul>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
 <li><a href="../16-testing-and-compliance.html">Testing and Compliance</a></li>
 <li><a href="../17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
-</ul>
-<h4>Delivery</h4><ul>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="../roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="../adr/README.html">Architecture Decision Records</a></li>
 <li><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
@@ -51,12 +59,16 @@
 <li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-</ul>
-<h4>Appendix</h4><ul>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
 <li><a href="../appendix/glossary.html">Glossary</a></li>
 <li><a href="../appendix/references.html">References</a></li>
-</ul></aside>
+</ul></div></nav>
+  </aside>
   <main>
+    <div class="page-head">
+      <div class="eyebrow">Delivery</div>
+    </div>
     <nav class="page-toc" aria-label="On this page">
 <div class="page-toc-title">On this page</div>
 <ul>
@@ -130,5 +142,7 @@ owning shard) on connect.</li>
     <footer class="pager"><a class="prev" href="../adr/0001-language-cpp20.html">← ADR-0001: Implement TuringFix in C++20</a><a class="next" href="../adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks →</a></footer>
   </main>
 </div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="../site.js"></script>
 </body>
 </html>

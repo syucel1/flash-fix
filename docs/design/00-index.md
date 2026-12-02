@@ -1,9 +1,20 @@
 # TuringFix Design
 
-> **TuringFix — FIX at machine speed.**
-> A low-latency FIX engine in modern C++. It is fully compliant with the FIX standards a QuickFIX user expects, and it adds the FIX Trading Community's binary stack (SBE, SOFH, FIXP) for smaller, faster messages.
+<div class="hero">
+<div class="hero-title">FIX at <span>machine speed</span>.</div>
+<p>A low-latency FIX engine in modern C++. It is fully compliant with the FIX standards a QuickFIX user expects, and it adds the FIX Trading Community's binary stack (SBE, SOFH, FIXP) for smaller, faster messages.</p>
+<p>This is the design, written before any code and evolving in small, reviewable commits. Every requirement, decision and test target is numbered, so the implementation can trace back to it.</p>
+<div class="pills"><span class="pill">C++20</span><span class="pill">FIX 4.0 – 5.0 SP2 · FIXT 1.1 · FIX Latest</span><span class="pill">SBE · SOFH · FIXP</span><span class="pill">Zero-allocation hot path</span><span class="pill">ISO 3531-3 conformance</span></div>
+</div>
 
-This is the design documentation for TuringFix. It is written **before** any code and evolves in small, reviewable commits. Every requirement, decision and test target is numbered, so the implementation can trace back to it.
+<div class="cards">
+<a class="card" href="01-vision-and-goals.md"><div class="card-k">Start here</div><div class="card-t">Vision and goals</div><div class="card-d">Why TuringFix exists, the targets, and how it compares with other engines.</div></a>
+<a class="card" href="04-architecture-overview.md"><div class="card-k">Big picture</div><div class="card-t">Architecture</div><div class="card-d">Stacked layers, modules, threads and how a message flows through them.</div></a>
+<a class="card" href="03-fix-standards-support.md"><div class="card-k">Compliance</div><div class="card-t">Standards matrix</div><div class="card-d">Every FIX version and standard supported, plus the QuickFIX parity checklist.</div></a>
+<a class="card" href="08-session-layer.md"><div class="card-k">Correctness</div><div class="card-t">Session layer</div><div class="card-d">The state machine, sequence numbers, resends and recovery.</div></a>
+<a class="card" href="17-performance-engineering.md"><div class="card-k">Speed</div><div class="card-t">Performance</div><div class="card-d">Latency budget, techniques and how every claim is measured.</div></a>
+<a class="card" href="roadmap/implementation-roadmap.md"><div class="card-k">Delivery</div><div class="card-t">Roadmap</div><div class="card-d">Ten milestones and 57 commits from first line of code to 1.0.</div></a>
+</div>
 
 ## How to read these documents
 

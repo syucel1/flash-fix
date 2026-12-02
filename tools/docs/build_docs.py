@@ -83,10 +83,53 @@ def read_toc() -> list[Page]:
     return pages
 
 
-def render_mermaid(src: str, mmdc: str) -> str:
-    """Render one Mermaid diagram to SVG; return file name under diagrams/."""
-    digest = hashlib.sha256(src.encode()).hexdigest()[:16]
-    name = f"mmd-{digest}.svg"
+MERMAID_THEMES = {
+    "light": {
+        "theme": "base",
+        "themeVariables": {
+            "fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "15px",
+            "background": "transparent",
+            "primaryColor": "#eef2ff", "primaryBorderColor": "#6366f1", "primaryTextColor": "#0f172a",
+            "secondaryColor": "#ecfeff", "secondaryBorderColor": "#06b6d4", "secondaryTextColor": "#0f172a",
+            "tertiaryColor": "#f8fafc", "tertiaryBorderColor": "#cbd5e1", "tertiaryTextColor": "#0f172a",
+            "lineColor": "#64748b", "textColor": "#0f172a",
+            "clusterBkg": "#f8fafc", "clusterBorder": "#cbd5e1",
+            "actorBkg": "#eef2ff", "actorBorder": "#6366f1", "actorTextColor": "#0f172a", "actorLineColor": "#94a3b8",
+            "signalColor": "#334155", "signalTextColor": "#0f172a",
+            "noteBkgColor": "#fef9c3", "noteBorderColor": "#eab308", "noteTextColor": "#0f172a",
+            "labelBoxBkgColor": "#eef2ff", "labelBoxBorderColor": "#6366f1", "labelTextColor": "#0f172a",
+            "loopTextColor": "#0f172a", "activationBkgColor": "#e0e7ff", "activationBorderColor": "#6366f1",
+            "sequenceNumberColor": "#ffffff",
+        },
+    },
+    "dark": {
+        "theme": "base",
+        "themeVariables": {
+            "darkMode": True,
+            "fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "15px",
+            "background": "transparent",
+            "primaryColor": "#1e293b", "primaryBorderColor": "#818cf8", "primaryTextColor": "#e2e8f0",
+            "secondaryColor": "#0c2a33", "secondaryBorderColor": "#22d3ee", "secondaryTextColor": "#e2e8f0",
+            "tertiaryColor": "#111827", "tertiaryBorderColor": "#334155", "tertiaryTextColor": "#e2e8f0",
+            "lineColor": "#94a3b8", "textColor": "#e2e8f0",
+            "clusterBkg": "#0f172a", "clusterBorder": "#334155",
+            "actorBkg": "#1e293b", "actorBorder": "#818cf8", "actorTextColor": "#e2e8f0", "actorLineColor": "#475569",
+            "signalColor": "#cbd5e1", "signalTextColor": "#e2e8f0",
+            "noteBkgColor": "#3b2f0b", "noteBorderColor": "#ca8a04", "noteTextColor": "#fde68a",
+            "labelBoxBkgColor": "#1e293b", "labelBoxBorderColor": "#818cf8", "labelTextColor": "#e2e8f0",
+            "loopTextColor": "#e2e8f0", "activationBkgColor": "#312e81", "activationBorderColor": "#818cf8",
+            "sequenceNumberColor": "#0f172a", "edgeLabelBackground": "#0f172a",
+            "stateBkg": "#1e293b", "stateLabelColor": "#e2e8f0", "compositeBackground": "#0f172a",
+            "altBackground": "#111827", "transitionColor": "#94a3b8", "transitionLabelColor": "#e2e8f0",
+        },
+    },
+}
+
+
+def render_mermaid(src: str, mmdc: str, variant: str) -> str:
+    """Render one Mermaid diagram to SVG in a theme variant; return file name under diagrams/."""
+    digest = hashlib.sha256((variant + "\0" + src).encode()).hexdigest()[:16]
+    name = f"mmd-{digest}-{variant}.svg"
     out = DIAGRAMS / name
     if out.exists():
         return name
@@ -97,17 +140,25 @@ def render_mermaid(src: str, mmdc: str) -> str:
         cfg = Path(td) / "puppeteer.json"
         cfg.write_text(json.dumps({"args": ["--no-sandbox"]}))
         mcfg = Path(td) / "mermaid.json"
-        mcfg.write_text(json.dumps({"theme": "neutral", "themeVariables": {"fontSize": "15px"}, "flowchart": {"htmlLabels": False}}))
+        conf = dict(MERMAID_THEMES[variant])
+        conf["flowchart"] = {"htmlLabels": False, "curve": "basis"}
+        conf["sequence"] = {"showSequenceNumbers": False, "mirrorActors": False}
+        mcfg.write_text(json.dumps(conf))
         run([mmdc, "-i", str(inp), "-o", str(out), "-p", str(cfg), "-c", str(mcfg),
              "-b", "transparent"])
     return name
 
 
-def preprocess(text: str, page: Page, mmdc: str, prefix: str) -> str:
-    """Replace mermaid fences with <img> tags pointing at rendered SVGs."""
+def preprocess(text: str, page: Page, mmdc: str, prefix: str, variants=("light", "dark")) -> str:
+    """Replace mermaid fences with theme-aware <img> tags pointing at rendered SVGs."""
     def repl(m: re.Match) -> str:
-        name = render_mermaid(m.group(1), mmdc)
-        return f'\n<figure class="diagram"><img src="{prefix}diagrams/{name}" alt="diagram"></figure>\n'
+        imgs = []
+        for v in variants:
+            name = render_mermaid(m.group(1), mmdc, v)
+            cls = f"only-{v}" if len(variants) > 1 else ""
+            imgs.append(f'<a class="{cls}" href="{prefix}diagrams/{name}" target="_blank" title="Open full size">'
+                        f'<img src="{prefix}diagrams/{name}" alt="diagram"></a>')
+        return '\n<figure class="diagram">' + "".join(imgs) + "</figure>\n"
     return MERMAID_RE.sub(repl, text)
 
 
@@ -116,12 +167,12 @@ def nav_html(pages: list[Page], current: Page | None, prefix: str) -> str:
     for p in pages:
         if p.section != section:
             if section is not None:
-                out.append("</ul>")
+                out.append("</ul></div>")
             section = p.section
-            out.append(f'<h4>{html.escape(section)}</h4><ul>')
+            out.append(f'<div class="navgroup"><h4>{html.escape(section)}</h4><ul>')
         cls = ' class="current"' if current and p.rel == current.rel else ""
         out.append(f'<li{cls}><a href="{prefix}{p.html_rel}">{html.escape(p.title)}</a></li>')
-    out.append("</ul>")
+    out.append("</ul></div>")
     return "\n".join(out)
 
 
@@ -133,7 +184,9 @@ def fix_links(body: str) -> str:
 def build_site(pages: list[Page], mmdc: str) -> None:
     template = (ASSETS / "page.html").read_text(encoding="utf-8")
     SITE.mkdir(parents=True, exist_ok=True)
-    shutil.copy(ASSETS / "style.css", SITE / "style.css")
+    (SITE / "style.css").write_text((ASSETS / "style.css").read_text(encoding="utf-8") + "\n" +
+                                   (ASSETS / "components.css").read_text(encoding="utf-8"), encoding="utf-8")
+    shutil.copy(ASSETS / "site.js", SITE / "site.js")
     for i, page in enumerate(pages):
         depth = page.rel.count("/")
         prefix = "../" * depth
@@ -161,7 +214,7 @@ def build_site(pages: list[Page], mmdc: str) -> None:
     # Remove diagrams that are no longer referenced.
     used = set()
     for f in SITE.rglob("*.html"):
-        used.update(re.findall(r"diagrams/(mmd-[0-9a-f]+\.svg)", f.read_text(encoding="utf-8")))
+        used.update(re.findall(r"diagrams/(mmd-[0-9a-f]+-(?:light|dark)\.svg)", f.read_text(encoding="utf-8")))
     if DIAGRAMS.exists():
         for svg in DIAGRAMS.glob("*.svg"):
             if svg.name not in used:
@@ -174,7 +227,7 @@ def build_pdf(pages: list[Page], mmdc: str, chrome: str) -> None:
         tdp = Path(td)
         files = []
         for page in pages:
-            text = preprocess((SRC / page.rel).read_text(encoding="utf-8"), page, mmdc, str(SITE) + "/")
+            text = preprocess((SRC / page.rel).read_text(encoding="utf-8"), page, mmdc, str(SITE) + "/", ("light",))
             # --file-scope ids are derived from the path, so flatten it but keep
             # cross-references working by rewriting links the same way.
             flat = page.rel.replace("/", "__")
@@ -187,7 +240,7 @@ def build_pdf(pages: list[Page], mmdc: str, chrome: str) -> None:
         run(["pandoc", "-f", "gfm+attributes+footnotes", "-t", "html5", "--standalone",
              "--file-scope", "--toc", "--toc-depth=2",
              "--metadata", "title=TuringFix — Design Documentation", "--metadata", "toc-title=Contents",
-             "--css", str(ASSETS / "print.css"), "--embed-resources",
+             "--css", str(ASSETS / "print.css"), "--css", str(ASSETS / "components.css"), "--embed-resources",
              "-o", str(combined)] + files, cwd=td)
         pdf = PDF_DIR / "TuringFix-Design.pdf"
         run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",

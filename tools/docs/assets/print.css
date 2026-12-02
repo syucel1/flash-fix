@@ -19,3 +19,6 @@ th,td{border:1px solid #d4d4cf;padding:3px 6px;text-align:left;vertical-align:to
 th{background:#f1f1ee}
 blockquote{margin:.8em 0;padding:.3em .8em;border-left:3px solid #1f5fbf;background:#f6f6f3}
 figure.diagram{text-align:center;page-break-inside:avoid;margin:1em 0}figure.diagram img{max-width:100%;max-height:220mm}
+:root{--bg:#fff;--surface:#fff;--surface-2:#f3f5f9;--line:#d9dee8;--line-soft:#e6eaf1;--fg:#1d1f23;--fg-strong:#0b1020;--muted:#5b6780;--faint:#8a94a8;--accent:#4f5bd5;--accent-2:#0891b2;--accent-soft:rgba(79,91,213,.10);--grad:linear-gradient(135deg,#4f5bd5,#0891b2);--shadow:none;--lane-a:#2563eb;--lane-b:#9333ea;--lane-x:#059669;--lane-o:#d97706}
+.stack,.cards,.hero{page-break-inside:avoid}
+.chip{white-space:normal}
