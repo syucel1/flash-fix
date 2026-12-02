@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-0008: Zero-GC programming model and error handling · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Delivery</span><span class="crumb-sep">/</span>ADR-0008: Zero-GC programming model and error handling</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="../00-index.html">TuringFix Design</a></li>
+<li><a href="../01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="../02-requirements.html">Requirements</a></li>
+<li><a href="../03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="../04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="../19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="../20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="../05-core-runtime.html">Core Runtime</a></li>
+<li><a href="../18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="../06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="../07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="../08-session-layer.html">Session Layer</a></li>
+<li><a href="../09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="../10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="../11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="../12-security.html">Security</a></li>
+<li><a href="../13-configuration.html">Configuration</a></li>
+<li><a href="../14-application-api.html">Application API</a></li>
+<li><a href="../15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="../16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="../17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="../roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="../adr/README.html">Architecture Decision Records</a></li>
+<li><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="../adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="../adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li class="current"><a href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="../appendix/glossary.html">Glossary</a></li>
+<li><a href="../appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Delivery</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#adr-0008-zero-gc-programming-model-and-error-handling"
+id="toc-adr-0008-zero-gc-programming-model-and-error-handling">ADR-0008:
+Zero-GC programming model and error handling</a>
+<ul>
+<li><a href="#context" id="toc-context">Context</a></li>
+<li><a href="#decision" id="toc-decision">Decision</a></li>
+<li><a href="#consequences" id="toc-consequences">Consequences</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="adr-0008-zero-gc-programming-model-and-error-handling">ADR-0008:
+Zero-GC programming model and error handling</h1>
+<ul>
+<li><strong>Status:</strong> Accepted (supersedes <a
+href="0004-error-handling.html">ADR-0004</a>)</li>
+<li><strong>Date:</strong> 2026-12-02</li>
+<li><strong>Drivers:</strong> NFR-DET-01..03, NFR-LAT-02..03,
+NFR-REL-02</li>
+</ul>
+<h2 id="context">Context</h2>
+<p>Garbage collection pauses are the dominant source of latency outliers
+in Java trading systems. Even concurrent collectors (ZGC, Shenandoah)
+add barriers, background CPU use and occasional stalls. The reliable
+approach, used by Aeron, Artio and LMAX, is to <strong>not allocate in
+steady state</strong>, so the collector never has work to do.</p>
+<h2 id="decision">Decision</h2>
+<p><strong>Hot-path rules</strong> (shard threads, after warm-up):</p>
+<ol type="1">
+<li><strong>No <code>new</code></strong> except at start-up, session
+creation and warm-up. All per-message objects are
+<strong>flyweights</strong> (reusable views over off-heap memory) or
+<strong>pooled</strong>.</li>
+<li><strong>No boxing.</strong> Primitive-specialised collections only
+(in-house <code>Int2ObjectHashMap</code>, <code>Long2LongHashMap</code>,
+<code>IntArrayList</code>, …). No <code>Integer</code>,
+<code>Long</code> or <code>Optional</code>.</li>
+<li><strong>No capturing lambdas, iterators, streams, varargs or string
+concatenation</strong> on hot paths. Callbacks are pre-allocated
+objects. Loops use indices.</li>
+<li><strong>No <code>String</code> creation.</strong> Text values are
+exposed as <code>CharSequence</code> views (<code>AsciiView</code>) over
+the buffer, or copied into caller-owned
+<code>MutableAsciiBuffer</code>s. <code>String</code> is available only
+through explicitly named allocating methods
+(<code>…AsString()</code>).</li>
+<li><strong>No exceptions for control flow.</strong> Hot-path methods
+return <code>int</code>/<code>long</code> status codes (negative = error
+code), or write into a reusable <code>ErrorInfo</code> flyweight.
+Exceptions are reserved for programming errors, start-up and tools.</li>
+<li><strong>No hidden allocation from the JDK.</strong> APIs known to
+allocate (<code>Selector.selectedKeys()</code> iteration,
+<code>LocalDateTime</code>, <code>String.format</code>,
+<code>ByteBuffer.slice()</code> per message, <code>SSLEngine</code>
+buffer growth) are banned on hot paths or wrapped in allocation-free
+alternatives.</li>
+<li><strong>No reliance on escape analysis.</strong> Code must be
+allocation-free as written, not only after C2 optimises it.</li>
+<li><strong>Warm-up is explicit.</strong> <code>Engine.warmUp()</code>
+drives every hot path (codec, session FSM, journal, logging) with
+synthetic traffic before sessions go live, so C2 compiles them and pools
+reach steady size.</li>
+</ol>
+<p><strong>Error handling:</strong></p>
+<ul>
+<li>Protocol errors (bad checksum, missing required field, sequence too
+low) are <strong>values</strong> passed to the session state machine,
+which applies the FIX-specified response (Reject with
+SessionRejectReason(373), BusinessMessageReject, Logout or
+disconnect).</li>
+<li>Status codes are <code>int</code> constants in
+<code>io.turingfix.core.Status</code> (16-bit category, 16-bit code),
+plus an optional offending tag stored in a per-thread
+<code>ErrorInfo</code>.</li>
+<li>The QuickFIX/J compatibility layer translates status codes into
+QuickFIX/J's checked exceptions (<code>FieldNotFound</code>,
+<code>IncorrectTagValue</code>, <code>RejectLogon</code>,
+<code>DoNotSend</code>, …). Only that layer pays the cost.</li>
+</ul>
+<p><strong>Verification (mandatory, in CI):</strong></p>
+<ul>
+<li><code>AllocationGuard</code>: measures
+<code>ThreadMXBean.getThreadAllocatedBytes()</code> around hot-path test
+scenarios and fails if any bytes were allocated.</li>
+<li><strong>Epsilon GC runs:</strong> integration and soak tests run
+with <code>-XX:+UseEpsilonGC</code> and a deliberately small heap. Any
+steady-state allocation eventually exhausts the heap and fails the
+job.</li>
+<li>Benchmarks record GC counts (<code>GarbageCollectorMXBean</code>)
+and JFR allocation events. A tracked benchmark that shows any GC event
+in steady state fails.</li>
+</ul>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>APIs look different from QuickFIX/J's object-per-field model. The
+compat shim bridges the gap for migration, at an allocation cost.</li>
+<li>More in-house utility code: collections, ASCII views, decimal,
+timestamp formatting.</li>
+<li>Contributors need a short style guide and static checks: an
+ArchUnit/Error Prone rule set flags <code>new</code>, boxing, lambdas
+and <code>String</code> concatenation in <code>@HotPath</code>
+classes.</li>
+</ul>
+</article>
+
+    <footer class="pager"><a class="prev" href="../adr/0007-language-java-zero-gc.html">← ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a><a class="next" href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="../site.js"></script>
+</body>
+</html>

@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requirements · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Overview</span><span class="crumb-sep">/</span>Requirements</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li class="current"><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Overview</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#requirements" id="toc-requirements">Requirements</a>
+<ul>
+<li><a href="#requirement-conventions"
+id="toc-requirement-conventions">Requirement conventions</a></li>
+<li><a href="#functional-requirements"
+id="toc-functional-requirements">Functional requirements</a>
+<ul>
+<li><a href="#dictionaries-and-code-generation-fr-dic"
+id="toc-dictionaries-and-code-generation-fr-dic">Dictionaries and code
+generation (FR-DIC)</a></li>
+<li><a href="#tagvalue-codec-fr-cod"
+id="toc-tagvalue-codec-fr-cod">Tagvalue codec (FR-COD)</a></li>
+<li><a href="#session-layer-fr-ses"
+id="toc-session-layer-fr-ses">Session layer (FR-SES)</a></li>
+<li><a href="#binary-stack-fr-bin" id="toc-binary-stack-fr-bin">Binary
+stack (FR-BIN)</a></li>
+<li><a href="#persistence-fr-sto"
+id="toc-persistence-fr-sto">Persistence (FR-STO)</a></li>
+<li><a href="#transport-fr-trn" id="toc-transport-fr-trn">Transport
+(FR-TRN)</a></li>
+<li><a href="#configuration-fr-cfg"
+id="toc-configuration-fr-cfg">Configuration (FR-CFG)</a></li>
+<li><a href="#application-api-fr-api"
+id="toc-application-api-fr-api">Application API (FR-API)</a></li>
+<li><a href="#observability-fr-obs"
+id="toc-observability-fr-obs">Observability (FR-OBS)</a></li>
+</ul></li>
+<li><a href="#non-functional-requirements"
+id="toc-non-functional-requirements">Non-functional requirements</a>
+<ul>
+<li><a href="#latency-and-throughput-nfr-lat-nfr-thr"
+id="toc-latency-and-throughput-nfr-lat-nfr-thr">Latency and throughput
+(NFR-LAT, NFR-THR)</a></li>
+<li><a href="#determinism-and-resources-nfr-det"
+id="toc-determinism-and-resources-nfr-det">Determinism and resources
+(NFR-DET)</a></li>
+<li><a href="#reliability-nfr-rel"
+id="toc-reliability-nfr-rel">Reliability (NFR-REL)</a></li>
+<li><a href="#portability-nfr-por"
+id="toc-portability-nfr-por">Portability (NFR-POR)</a></li>
+<li><a href="#security-nfr-sec" id="toc-security-nfr-sec">Security
+(NFR-SEC)</a></li>
+<li><a href="#maintainability-and-quality-nfr-mnt-nfr-tst"
+id="toc-maintainability-and-quality-nfr-mnt-nfr-tst">Maintainability and
+quality (NFR-MNT, NFR-TST)</a></li>
+</ul></li>
+<li><a href="#constraints" id="toc-constraints">Constraints</a></li>
+<li><a href="#traceability" id="toc-traceability">Traceability</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="requirements">Requirements</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 11)</p>
+</blockquote>
+<h2 id="requirement-conventions">Requirement conventions</h2>
+<ul>
+<li>Every requirement has a stable ID: <code>FR-&lt;area&gt;-NN</code>
+(functional) or <code>NFR-&lt;area&gt;-NN</code> (non-functional). IDs
+are never reused.</li>
+<li><strong>Priority</strong> follows MoSCoW: <strong>M</strong> (must,
+for 1.0), <strong>S</strong> (should, for 1.0 if possible),
+<strong>C</strong> (could, post-1.0).</li>
+<li><strong>Milestone</strong> refers to the <a
+href="roadmap/implementation-roadmap.html">Implementation Roadmap</a>
+(M1–M10).</li>
+<li>Requirement keywords (MUST, SHOULD, MAY) follow RFC 2119.</li>
+<li>A requirement is "done" only when the test(s) named in the
+<em>Verification</em> column exist and pass in CI.</li>
+</ul>
+<h2 id="functional-requirements">Functional requirements</h2>
+<h3 id="dictionaries-and-code-generation-fr-dic">Dictionaries and code
+generation (FR-DIC)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-DIC-01</td>
+<td>Load QuickFIX-format XML data dictionaries (FIX 4.0–4.4, FIX
+5.0/SP1/SP2 application, FIXT 1.1 transport).</td>
+<td>M</td>
+<td>Load all bundled dictionaries; round-trip IR snapshot tests</td>
+</tr>
+<tr class="even">
+<td>FR-DIC-02</td>
+<td>Load FIX Orchestra 1.0 repositories (messages, components, groups,
+fields, code sets).</td>
+<td>M</td>
+<td>Import FIX Latest Orchestra file; compare IR with QuickFIX-XML
+import</td>
+</tr>
+<tr class="odd">
+<td>FR-DIC-03</td>
+<td>Normalise both inputs into one internal representation (IR) with
+stable tag, message and enum identities.</td>
+<td>M</td>
+<td>IR golden files</td>
+</tr>
+<tr class="even">
+<td>FR-DIC-04</td>
+<td>Generate Java field constants, enums, typed flyweight views and
+builders from the IR (<code>tfxgen</code>, also as a Gradle
+plugin).</td>
+<td>M</td>
+<td>Generated-code compile tests; codec tests use generated types</td>
+</tr>
+<tr class="odd">
+<td>FR-DIC-05</td>
+<td>Support custom dialects: user-defined fields (tag ≥ 5000), custom
+messages, custom enum values, venue overrides.</td>
+<td>M</td>
+<td>Dialect fixture tests</td>
+</tr>
+<tr class="even">
+<td>FR-DIC-06</td>
+<td>Generate SBE message schemas from the IR for the binary stack,
+preserving FIX semantics (ids = tag numbers).</td>
+<td>S</td>
+<td>SBE schema validation against the SBE XSD</td>
+</tr>
+<tr class="odd">
+<td>FR-DIC-07</td>
+<td>Provide a runtime (non-generated) dictionary for generic tools and
+dynamic validation.</td>
+<td>M</td>
+<td>Runtime vs generated validation equivalence tests</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tagvalue-codec-fr-cod">Tagvalue codec (FR-COD)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-COD-01</td>
+<td>Frame messages from a byte stream using BeginString(8),
+BodyLength(9) and CheckSum(10), and tolerate arbitrary TCP
+fragmentation.</td>
+<td>M</td>
+<td>Fragmentation property tests</td>
+</tr>
+<tr class="even">
+<td>FR-COD-02</td>
+<td>Parse into a zero-copy field index (tag → offset/length) in
+preallocated primitive arrays, without heap allocation.</td>
+<td>M</td>
+<td><code>AllocationGuard</code> tests</td>
+</tr>
+<tr class="odd">
+<td>FR-COD-03</td>
+<td>Correctly handle repeating groups (nested to any depth) using
+dictionary-driven delimiters.</td>
+<td>M</td>
+<td>Group fixture corpus, including nested groups</td>
+</tr>
+<tr class="even">
+<td>FR-COD-04</td>
+<td>Correctly handle <code>data</code>-type fields (length-prefixed, may
+contain SOH), e.g. RawData(96)/RawDataLength(95), XmlData(213).</td>
+<td>M</td>
+<td>Binary-payload fixtures</td>
+</tr>
+<tr class="odd">
+<td>FR-COD-05</td>
+<td>Validate: required fields, value types, enumerations, field order
+(header/body/trailer), duplicate tags, group counts, checksum and body
+length, each configurable as QuickFIX/J does.</td>
+<td>M</td>
+<td>Validation matrix tests</td>
+</tr>
+<tr class="even">
+<td>FR-COD-06</td>
+<td>Serialise messages with correct BodyLength and CheckSum, supporting
+pre-built templates where only changed fields are rewritten.</td>
+<td>M</td>
+<td>Round-trip and template tests</td>
+</tr>
+<tr class="odd">
+<td>FR-COD-07</td>
+<td>Support every FIX datatype: int, Length, SeqNum, NumInGroup, TagNum,
+DayOfMonth, float, Qty, Price, PriceOffset, Amt, Percentage, char,
+Boolean, String, MultipleCharValue, MultipleStringValue, Country,
+Currency, Exchange, MonthYear, UTCTimestamp, UTCTimeOnly, UTCDateOnly,
+LocalMktDate, LocalMktTime, TZTimeOnly, TZTimestamp, data, XMLData,
+Language, Pattern, Tenor, Reserved.</td>
+<td>M</td>
+<td>Per-type codec tests</td>
+</tr>
+<tr class="even">
+<td>FR-COD-08</td>
+<td>Represent prices and quantities as exact decimals (no binary
+floating point on the wire path).</td>
+<td>M</td>
+<td>Decimal round-trip property tests</td>
+</tr>
+<tr class="odd">
+<td>FR-COD-09</td>
+<td>Timestamp precision configurable: seconds, milliseconds,
+microseconds, nanoseconds (picosecond parse tolerance).</td>
+<td>M</td>
+<td>Timestamp tests</td>
+</tr>
+<tr class="even">
+<td>FR-COD-10</td>
+<td>Provide human-readable rendering (pretty printer with field names)
+for logs and tools.</td>
+<td>S</td>
+<td>Golden output tests</td>
+</tr>
+</tbody>
+</table>
+<h3 id="session-layer-fr-ses">Session layer (FR-SES)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-SES-01</td>
+<td>Implement the FIX session layer for BeginStrings FIX.4.0–FIX.4.4 and
+FIXT.1.1 (with ApplVerID / DefaultApplVerID).</td>
+<td>M</td>
+<td>ISO 3531-3 scenarios</td>
+</tr>
+<tr class="even">
+<td>FR-SES-02</td>
+<td>Act as initiator and acceptor; one process can host many sessions of
+both roles.</td>
+<td>M</td>
+<td>Multi-session integration tests</td>
+</tr>
+<tr class="odd">
+<td>FR-SES-03</td>
+<td>Handle Logon(A), Heartbeat(0), TestRequest(1), ResendRequest(2),
+Reject(3), SequenceReset(4) (GapFill and Reset), Logout(5) exactly per
+the session specification.</td>
+<td>M</td>
+<td>ISO 3531-3 + acceptance suite</td>
+</tr>
+<tr class="even">
+<td>FR-SES-04</td>
+<td>Detect and handle sequence gaps, too-low sequence numbers,
+PossDupFlag(43)/OrigSendingTime(122) checks and PossResend(97).</td>
+<td>M</td>
+<td>ISO 3531-3</td>
+</tr>
+<tr class="odd">
+<td>FR-SES-05</td>
+<td>Support ResetSeqNumFlag(141), NextExpectedMsgSeqNum(789),
+ResetOnLogon/Logout/Disconnect, RefreshOnLogon.</td>
+<td>M</td>
+<td>Acceptance tests</td>
+</tr>
+<tr class="even">
+<td>FR-SES-06</td>
+<td>Support session schedules: daily and weekly windows, time zones,
+non-stop sessions, logon/logout times.</td>
+<td>M</td>
+<td>Schedule tests with simulated clock</td>
+</tr>
+<tr class="odd">
+<td>FR-SES-07</td>
+<td>Enforce latency checks on SendingTime(52)
+(CheckLatency/MaxLatency).</td>
+<td>M</td>
+<td>Acceptance tests</td>
+</tr>
+<tr class="even">
+<td>FR-SES-08</td>
+<td>Reconnect initiators with configurable interval and failover across
+multiple host/port pairs.</td>
+<td>M</td>
+<td>Transport fault-injection tests</td>
+</tr>
+<tr class="odd">
+<td>FR-SES-09</td>
+<td>Send BusinessMessageReject(j) for application-level rejects when
+configured.</td>
+<td>M</td>
+<td>Acceptance tests</td>
+</tr>
+<tr class="even">
+<td>FR-SES-10</td>
+<td>Support Logon authentication fields (Username(553), Password(554),
+NewPassword(925), EncryptedPassword fields) via an application
+hook.</td>
+<td>M</td>
+<td>API tests</td>
+</tr>
+<tr class="odd">
+<td>FR-SES-11</td>
+<td>Support dynamic sessions on acceptors (session templates).</td>
+<td>S</td>
+<td>Integration tests</td>
+</tr>
+<tr class="even">
+<td>FR-SES-12</td>
+<td>Allow manual sequence-number management (set next sender/target)
+through the admin API.</td>
+<td>M</td>
+<td>Admin API tests</td>
+</tr>
+</tbody>
+</table>
+<h3 id="binary-stack-fr-bin">Binary stack (FR-BIN)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-BIN-01</td>
+<td>Frame messages with the Simple Open Framing Header (SOFH 1.0),
+including mixed encodings on one stream.</td>
+<td>M</td>
+<td>SOFH conformance tests</td>
+</tr>
+<tr class="even">
+<td>FR-BIN-02</td>
+<td>Encode and decode SBE 1.0 and 2.0 (RC2) messages from XML schemas:
+fixed blocks, repeating groups, var-data, schema extension rules.</td>
+<td>M</td>
+<td>SBE conformance tests against reference schemas</td>
+</tr>
+<tr class="odd">
+<td>FR-BIN-03</td>
+<td>Implement FIXP 1.1 point-to-point over TCP: Negotiate, Establish,
+Sequence, Retransmit, Terminate; flow types Recoverable, Idempotent,
+Unsequenced, None.</td>
+<td>M</td>
+<td>FIXP scenario suite</td>
+</tr>
+<tr class="even">
+<td>FR-BIN-04</td>
+<td>Provide venue profiles for CME iLink 3 and B3 Binary EntryPoint
+style FIXP/SBE sessions.</td>
+<td>C</td>
+<td>Venue simulator tests</td>
+</tr>
+<tr class="odd">
+<td>FR-BIN-05</td>
+<td>Allow the same application code to run over tagvalue/FIX session or
+SBE/FIXP by switching configuration only.</td>
+<td>S</td>
+<td>Dual-stack example app tests</td>
+</tr>
+<tr class="even">
+<td>FR-BIN-06</td>
+<td>Implement FIXP multicast (unsequenced/recoverable publish).</td>
+<td>C</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="persistence-fr-sto">Persistence (FR-STO)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-STO-01</td>
+<td>Persist outbound messages and sequence numbers so that resends
+survive a process restart.</td>
+<td>M</td>
+<td>Crash-recovery tests (kill -9 mid-stream)</td>
+</tr>
+<tr class="even">
+<td>FR-STO-02</td>
+<td>Provide memory, memory-mapped journal (default) and null
+stores.</td>
+<td>M</td>
+<td>Store contract tests</td>
+</tr>
+<tr class="odd">
+<td>FR-STO-03</td>
+<td>Persist asynchronously off the hot path with a bounded, configurable
+durability window; offer a synchronous mode.</td>
+<td>M</td>
+<td>Durability-mode tests</td>
+</tr>
+<tr class="even">
+<td>FR-STO-04</td>
+<td>Rebuild session state from the journal on start-up in O(messages
+since last checkpoint).</td>
+<td>M</td>
+<td>Recovery timing tests</td>
+</tr>
+<tr class="odd">
+<td>FR-STO-05</td>
+<td>Support archive rotation per session day and a tool to export
+journals to readable FIX logs.</td>
+<td>S</td>
+<td>Tool tests</td>
+</tr>
+<tr class="even">
+<td>FR-STO-06</td>
+<td>Offer pluggable store backends through a stable interface (e.g. for
+database stores).</td>
+<td>S</td>
+<td>Interface tests with a test backend</td>
+</tr>
+</tbody>
+</table>
+<h3 id="transport-fr-trn">Transport (FR-TRN)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-TRN-01</td>
+<td>TCP initiator and acceptor over IPv4 and IPv6 with configurable
+socket options (TCP_NODELAY, buffer sizes, CPU affinity).</td>
+<td>M</td>
+<td>Integration tests</td>
+</tr>
+<tr class="even">
+<td>FR-TRN-02</td>
+<td>Non-blocking NIO transport with a zero-allocation selector loop and
+a busy-poll mode, on Linux, Windows and macOS.</td>
+<td>M</td>
+<td>CI on all three OSes</td>
+</tr>
+<tr class="odd">
+<td>FR-TRN-03</td>
+<td>TLS 1.2/1.3 (FIXS) for initiators and acceptors, including mutual
+TLS.</td>
+<td>M</td>
+<td>TLS interop tests</td>
+</tr>
+<tr class="even">
+<td>FR-TRN-04</td>
+<td>Work unmodified under Solarflare/AMD Onload (transparent kernel
+bypass for the JVM).</td>
+<td>S</td>
+<td>Lab benchmark job</td>
+</tr>
+<tr class="odd">
+<td>FR-TRN-05</td>
+<td>Optional native transports (io_uring, TCPDirect) via FFM downcalls
+on Java 22+.</td>
+<td>C</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="configuration-fr-cfg">Configuration (FR-CFG)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-CFG-01</td>
+<td>Read QuickFIX/J settings files ([DEFAULT] and [SESSION] sections)
+with the same key names and semantics.</td>
+<td>M</td>
+<td>Parse every QuickFIX/J example config</td>
+</tr>
+<tr class="even">
+<td>FR-CFG-02</td>
+<td>Validate configuration at start-up with precise error messages
+(unknown keys, bad values, conflicting options).</td>
+<td>M</td>
+<td>Negative config tests</td>
+</tr>
+<tr class="odd">
+<td>FR-CFG-03</td>
+<td>Configure programmatically (builder API) without files.</td>
+<td>M</td>
+<td>API tests</td>
+</tr>
+<tr class="even">
+<td>FR-CFG-04</td>
+<td>TuringFix-specific keys live in a <code>TFX.</code> namespace so
+QuickFIX/J files stay valid.</td>
+<td>M</td>
+<td>Config tests</td>
+</tr>
+</tbody>
+</table>
+<h3 id="application-api-fr-api">Application API (FR-API)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-API-01</td>
+<td>Callbacks equivalent to QuickFIX/J's
+<code>quickfix.Application</code>: onCreate, onLogon, onLogout, toAdmin,
+fromAdmin, toApp, fromApp.</td>
+<td>M</td>
+<td>API tests</td>
+</tr>
+<tr class="even">
+<td>FR-API-02</td>
+<td>Inbound messages delivered as zero-copy flyweights; typed generated
+flyweights for each message type.</td>
+<td>M</td>
+<td><code>AllocationGuard</code> tests</td>
+</tr>
+<tr class="odd">
+<td>FR-API-03</td>
+<td>Thread-safe send from any thread via a lock-free hand-off; fastest
+path when sending from the session's own thread.</td>
+<td>M</td>
+<td>Concurrency tests (jcstress)</td>
+</tr>
+<tr class="even">
+<td>FR-API-04</td>
+<td>Source-level QuickFIX/J migration shim (module
+<code>turingfix-compat-qfj</code>, <code>quickfix.*</code> look-alike
+API) covering common usage.</td>
+<td>S</td>
+<td>QuickFIX/J example apps run on the shim</td>
+</tr>
+<tr class="odd">
+<td>FR-API-05</td>
+<td>Message cracker / dispatcher by MsgType generated from the
+dictionary.</td>
+<td>M</td>
+<td>Generated dispatch tests</td>
+</tr>
+</tbody>
+</table>
+<h3 id="observability-fr-obs">Observability (FR-OBS)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FR-OBS-01</td>
+<td>Binary asynchronous message and event logging with a decoder tool
+producing QuickFIX/J-compatible text logs; JFR events for session
+lifecycle.</td>
+<td>M</td>
+<td>Log round-trip tests</td>
+</tr>
+<tr class="even">
+<td>FR-OBS-02</td>
+<td>Counters and gauges per session (messages, bytes, resends, rejects,
+gaps, heartbeats, queue depths).</td>
+<td>M</td>
+<td>Metrics tests</td>
+</tr>
+<tr class="odd">
+<td>FR-OBS-03</td>
+<td>Latency histograms (HdrHistogram) for decode, application, encode
+and wire stages.</td>
+<td>M</td>
+<td>Benchmark harness</td>
+</tr>
+<tr class="even">
+<td>FR-OBS-04</td>
+<td>Admin interface: list sessions, state, sequence numbers; logon,
+logout, reset, set sequence numbers.</td>
+<td>M</td>
+<td>Admin API tests</td>
+</tr>
+<tr class="odd">
+<td>FR-OBS-05</td>
+<td>Export metrics in Prometheus text format from a non-hot-path
+thread.</td>
+<td>S</td>
+<td>Integration test</td>
+</tr>
+</tbody>
+</table>
+<h2 id="non-functional-requirements">Non-functional requirements</h2>
+<h3 id="latency-and-throughput-nfr-lat-nfr-thr">Latency and throughput
+(NFR-LAT, NFR-THR)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NFR-LAT-01</td>
+<td>Tagvalue decode + validate of a ~200-byte ExecutionReport ≤ 250 ns
+on the reference machine (C2-compiled, after warm-up).</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-LAT-02</td>
+<td>Application-to-wire p50 ≤ 2 µs, p99 ≤ 6 µs on kernel TCP; ≤ 1 µs / ≤
+3 µs under Onload.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-LAT-03</td>
+<td>p99.9 ≤ 4 × p50 in steady state at 50% of maximum throughput.</td>
+<td>S</td>
+</tr>
+<tr class="even">
+<td>NFR-THR-01</td>
+<td>≥ 1 M messages/s on one session over loopback; throughput scales
+linearly with threads across independent sessions.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-THR-02</td>
+<td>Support ≥ 1,000 concurrent sessions per process with idle sessions
+costing &lt; 64 KiB of heap each (buffers off-heap, sized by
+configuration).</td>
+<td>S</td>
+</tr>
+</tbody>
+</table>
+<h3 id="determinism-and-resources-nfr-det">Determinism and resources
+(NFR-DET)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NFR-DET-01</td>
+<td>Zero heap allocation on shard threads (inbound and outbound hot
+paths, timers, journal, logging) after warm-up, hence zero GC in steady
+state.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-DET-04</td>
+<td>No GC events during a 1-hour steady-state run at 50% of maximum
+throughput; all integration tests also pass under Epsilon GC.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-DET-05</td>
+<td>Explicit warm-up API that brings every hot path to C2-compiled
+steady state before sessions go live.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-DET-02</td>
+<td>No locks, no blocking syscalls other than socket I/O, no exceptions,
+no boxing and no capturing lambdas on the hot path.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-DET-03</td>
+<td>All memory pre-sized from configuration; behaviour on exhaustion is
+defined (back-pressure or reject), never undefined.</td>
+<td>M</td>
+</tr>
+</tbody>
+</table>
+<h3 id="reliability-nfr-rel">Reliability (NFR-REL)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NFR-REL-01</td>
+<td>No message loss across process crash beyond the configured
+durability window.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-REL-02</td>
+<td>Every decoder survives arbitrary input (continuous fuzzing, no
+crash, no UB under sanitizers).</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-REL-03</td>
+<td>72-hour soak test with randomised disconnects and gaps completes
+with no leaks and consistent sequence state.</td>
+<td>M</td>
+</tr>
+</tbody>
+</table>
+<h3 id="portability-nfr-por">Portability (NFR-POR)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NFR-POR-01</td>
+<td>Java 21 LTS baseline; tested on Java 21, 25 and the latest GA JDK;
+HotSpot is the reference JVM. No <code>sun.misc.Unsafe</code>, no
+<code>--add-opens</code>.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-POR-02</td>
+<td>Linux x86-64 is the performance reference platform; Linux aarch64,
+Windows x64 and macOS are supported functionally.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-POR-03</td>
+<td>The default parser is portable (8-byte SWAR scanning); a Vector API
+scanner (<code>jdk.incubator.vector</code>) is optional and off by
+default.</td>
+<td>M</td>
+</tr>
+</tbody>
+</table>
+<h3 id="security-nfr-sec">Security (NFR-SEC)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NFR-SEC-01</td>
+<td>Bounds-checked parsing; maximum message size and field count
+enforced before any processing.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-SEC-02</td>
+<td>Credentials never written to logs; password fields masked in all log
+outputs.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-SEC-03</td>
+<td>Dependency set kept minimal and pinned; SBOM produced per
+release.</td>
+<td>S</td>
+</tr>
+</tbody>
+</table>
+<h3 id="maintainability-and-quality-nfr-mnt-nfr-tst">Maintainability and
+quality (NFR-MNT, NFR-TST)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NFR-MNT-01</td>
+<td>Module dependency rules enforced in the build (no upward or cyclic
+dependencies).</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-MNT-02</td>
+<td>Public API documented; every public header compiles standalone.</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-MNT-03</td>
+<td>Spotless (google-java-format), Error Prone and ArchUnit hot-path
+rules clean; <code>-Werror</code> for javac warnings in CI.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-TST-01</td>
+<td>≥ 90% line and ≥ 80% branch coverage on <code>core</code>,
+<code>tagvalue</code>, <code>sbe</code>, <code>session</code>,
+<code>fixp</code>, <code>store</code> (JaCoCo).</td>
+<td>M</td>
+</tr>
+<tr class="odd">
+<td>NFR-TST-02</td>
+<td>jcstress for every concurrent structure; Epsilon-GC test runs; JFR
+allocation profiling job in CI.</td>
+<td>M</td>
+</tr>
+<tr class="even">
+<td>NFR-TST-03</td>
+<td>Performance regression gate: CI fails if a tracked benchmark
+regresses &gt; 5% (median of repeated runs).</td>
+<td>S</td>
+</tr>
+</tbody>
+</table>
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li><strong>Language and build:</strong> Java 21+ with Gradle (Kotlin
+DSL) (<a href="adr/0007-language-java-zero-gc.html">ADR-0007</a>); zero-GC
+programming model (<a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>); standard JDK
+off-heap APIs only (<a
+href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>).</li>
+<li><strong>Licensing:</strong> dependencies must be compatible with
+Apache-2.0 distribution.</li>
+<li><strong>Standards:</strong> FIX specifications are used under the
+FIX Trading Community licence terms. Dictionaries shipped in the
+repository must be redistributable (QuickFIX dictionaries are BSD-style;
+Orchestra FIX Latest is Creative Commons).</li>
+<li><strong>No runtime network dependencies</strong> (no licence
+servers, no telemetry).</li>
+</ul>
+<h2 id="traceability">Traceability</h2>
+<p>Each design document states which requirements it satisfies, and each
+test suite is tagged with requirement IDs
+(<code>@Requirement("FR-SES-04")</code>). A generated traceability
+report (<code>tools/trace</code>) lists every requirement with its
+design section, implementing module and passing tests. The report is a
+release gate: no <code>M</code> requirement may lack a passing test at
+1.0.</p>
+</article>
+
+    <footer class="pager"><a class="prev" href="01-vision-and-goals.html">← Vision and Goals</a><a class="next" href="03-fix-standards-support.html">FIX Standards Support Matrix →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

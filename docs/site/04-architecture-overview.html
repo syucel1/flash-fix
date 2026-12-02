@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Overview · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Architecture Overview</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li class="current"><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Architecture</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#architecture-overview"
+id="toc-architecture-overview">Architecture Overview</a>
+<ul>
+<li><a href="#architectural-drivers"
+id="toc-architectural-drivers">Architectural drivers</a></li>
+<li><a href="#layered-model" id="toc-layered-model">Layered
+model</a></li>
+<li><a href="#module-map" id="toc-module-map">Module map</a></li>
+<li><a href="#threading-model-summary"
+id="toc-threading-model-summary">Threading model summary</a></li>
+<li><a href="#component-interactions"
+id="toc-component-interactions">Component interactions</a>
+<ul>
+<li><a href="#interaction-matrix"
+id="toc-interaction-matrix">Interaction matrix</a></li>
+</ul></li>
+<li><a href="#life-of-an-inbound-message-tagvalue"
+id="toc-life-of-an-inbound-message-tagvalue">Life of an inbound message
+(tagvalue)</a></li>
+<li><a href="#life-of-an-outbound-message-tagvalue"
+id="toc-life-of-an-outbound-message-tagvalue">Life of an outbound
+message (tagvalue)</a></li>
+<li><a href="#dependency-rules" id="toc-dependency-rules">Dependency
+rules</a></li>
+<li><a href="#cross-cutting-decisions"
+id="toc-cross-cutting-decisions">Cross-cutting decisions</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="architecture-overview">Architecture Overview</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+12)<br />
+<strong>Satisfies:</strong> NFR-DET-01..03, NFR-MNT-01, FR-BIN-05,
+G1–G4</p>
+</blockquote>
+<h2 id="architectural-drivers">Architectural drivers</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Driver</th>
+<th>Consequence for the architecture</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Low-microsecond, predictable latency with zero GC (NFR-LAT,
+NFR-DET)</td>
+<td>Thread-per-core <em>shards</em>, run-to-completion, flyweights over
+off-heap buffers, no locks or allocation on the hot path, pre-sized
+pools, explicit warm-up</td>
+</tr>
+<tr class="even">
+<td>QuickFIX/J completeness (G1, G7)</td>
+<td>Full session-layer state machine, dictionary-driven validation,
+QuickFIX/J-compatible settings and a <code>quickfix.*</code> migration
+shim</td>
+</tr>
+<tr class="odd">
+<td>Two wire stacks, one application (G4, FR-BIN-05)</td>
+<td>Protocol layers behind narrow interfaces; one schema IR feeds both
+the tagvalue and SBE code generators</td>
+</tr>
+<tr class="even">
+<td>Provable compliance (G5)</td>
+<td>Session and FIXP state machines are <strong>sans-I/O</strong>: pure
+functions of (state, event, time) → (state, actions), driven
+deterministically by tests</td>
+</tr>
+<tr class="odd">
+<td>Operability (G8)</td>
+<td>Every state change and message is journaled; observability runs on a
+separate thread fed by lock-free queues</td>
+</tr>
+<tr class="even">
+<td>Future-proof Java (NFR-POR)</td>
+<td>Standard JDK APIs only: VarHandles on Java 21, FFM on 22+
+(multi-release JAR); no <code>sun.misc.Unsafe</code>; the Vector API is
+optional</td>
+</tr>
+</tbody>
+</table>
+<h2 id="layered-model">Layered model</h2>
+<p>TuringFix is a stack of libraries. Each layer depends only on layers
+below it (NFR-MNT-01). The wire stack is chosen per session:
+<strong>tagvalue + FIX session</strong> (blue lane) or <strong>SBE +
+SOFH + FIXP</strong> (violet lane). Dictionaries, storage and
+observability serve several layers, so they sit to the side.</p>
+<div class="stack">
+<div class="main">
+<div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated flyweights &amp; encoders</span></div></div>
+<div class="arrow">▼ callbacks · send() ▲</div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings + builder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
+<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>turingfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
+<div class="split">
+<div class="layer a"><div class="ln"><b>FIX session</b><code>turingfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
+<div class="layer b"><div class="ln"><b>FIXP session</b><code>turingfix-fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
+</div>
+<div class="split">
+<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>turingfix-tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SWAR / Vector tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
+<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>turingfix-sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
+</div>
+<div class="layer trn"><div class="ln"><b>Transport</b><code>turingfix-transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS (SSLEngine)</span><span class="chip">Zero-GC NIO selector</span><span class="chip">Busy-poll</span><span class="chip">Onload (transparent)</span></div></div>
+<div class="layer core"><div class="ln"><b>Core runtime</b><code>turingfix-core</code></div><div class="chips"><span class="chip">Off-heap Bytes (VarHandle / FFM)</span><span class="chip">Object pools</span><span class="chip">SPSC / MPSC rings</span><span class="chip">Primitive collections</span><span class="chip">ASCII views</span><span class="chip">Decimal (long)</span><span class="chip">Clocks</span></div></div>
+</div>
+<div class="side">
+<div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">tfxgen</span></div></div>
+<div class="layer store"><div class="ln"><b>Store</b></div><div class="chips"><span class="chip">Mapped journal</span><span class="chip">State page</span><span class="chip">Recovery</span><span class="chip">Memory / Null</span></div></div>
+<div class="layer obs"><div class="ln"><b>Observability</b></div><div class="chips"><span class="chip">Binary logs</span><span class="chip">Metrics</span><span class="chip">Histograms</span><span class="chip">JFR · JMX</span><span class="chip">Admin</span></div></div>
+</div>
+</div>
+<div class="lane-legend"><span><i style="background:var(--lane-a)"></i>Classic lane: tagvalue + FIX session (ISO 3531)</span><span><i style="background:var(--lane-b)"></i>Binary lane: SBE + SOFH + FIXP</span><span><i style="background:var(--lane-x)"></i>Shared foundations</span></div>
+
+<h2 id="module-map">Module map</h2>
+<p>Each module is a Gradle subproject producing one JAR and one JPMS
+module. Packages under <code>…internal</code> are not exported.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Gradle module</th>
+<th>JPMS module / root package</th>
+<th>Responsibility</th>
+<th>Depends on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>turingfix-core</code></td>
+<td><code>io.turingfix.core</code></td>
+<td>Off-heap <code>Bytes</code> (VarHandle / FFM), ASCII views, object
+pools, SPSC/MPSC rings, primitive collections, clocks,
+<code>Decimal</code>, status codes</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td><code>turingfix-dict</code></td>
+<td><code>io.turingfix.dict</code></td>
+<td>Dictionary IR, QuickFIX-XML and Orchestra loaders (StAX), runtime
+dictionary</td>
+<td>core</td>
+</tr>
+<tr class="odd">
+<td><code>turingfix-codegen</code> (tool + Gradle plugin)</td>
+<td><code>io.turingfix.codegen</code></td>
+<td>Code generator: Java field constants, enums, flyweights, builders,
+dispatchers; SBE schemas</td>
+<td>dict</td>
+</tr>
+<tr class="even">
+<td><code>turingfix-tagvalue</code></td>
+<td><code>io.turingfix.tagvalue</code></td>
+<td>Framer, SWAR tokenizer, <code>MessageView</code>, validator,
+<code>MessageWriter</code>, templates</td>
+<td>core, dict</td>
+</tr>
+<tr class="odd">
+<td><code>turingfix-sbe</code></td>
+<td><code>io.turingfix.sbe</code></td>
+<td>SBE runtime (header, groups, var-data), SOFH framer, schema
+loader</td>
+<td>core, dict</td>
+</tr>
+<tr class="even">
+<td><code>turingfix-session</code></td>
+<td><code>io.turingfix.session</code></td>
+<td>Classic FIX session state machine, schedule, sequence
+management</td>
+<td>core, tagvalue</td>
+</tr>
+<tr class="odd">
+<td><code>turingfix-fixp</code></td>
+<td><code>io.turingfix.fixp</code></td>
+<td>FIXP state machine and session messages</td>
+<td>core, sbe</td>
+</tr>
+<tr class="even">
+<td><code>turingfix-store</code></td>
+<td><code>io.turingfix.store</code></td>
+<td><code>MessageStore</code> interface, memory store, mapped journal,
+recovery</td>
+<td>core</td>
+</tr>
+<tr class="odd">
+<td><code>turingfix-transport</code></td>
+<td><code>io.turingfix.transport</code></td>
+<td>Non-blocking NIO channels, zero-GC poller, TLS
+(<code>SSLEngine</code>), connector and listener</td>
+<td>core</td>
+</tr>
+<tr class="even">
+<td><code>turingfix-obs</code></td>
+<td><code>io.turingfix.obs</code></td>
+<td>Async binary logger, counters, histograms, JFR events, JMX,
+Prometheus exporter</td>
+<td>core</td>
+</tr>
+<tr class="odd">
+<td><code>turingfix-engine</code></td>
+<td><code>io.turingfix.engine</code></td>
+<td>Shards, registry, initiator/acceptor, settings, application API,
+admin, warm-up</td>
+<td>all of the above</td>
+</tr>
+<tr class="even">
+<td><code>turingfix-compat-qfj</code></td>
+<td><code>io.turingfix.compat.qfj</code> (+ <code>quickfix.*</code>
+look-alikes)</td>
+<td>QuickFIX/J source-level migration shim</td>
+<td>engine</td>
+</tr>
+<tr class="odd">
+<td><code>turingfix-simd</code> (optional)</td>
+<td><code>io.turingfix.simd</code></td>
+<td>Vector API tokenizer (<code>jdk.incubator.vector</code>)</td>
+<td>tagvalue</td>
+</tr>
+</tbody>
+</table>
+<p>Generated code (<code>turingfix-fix44</code>,
+<code>turingfix-fix50sp2</code>, …) is produced at build time by the
+<code>io.turingfix.codegen</code> Gradle plugin from the dictionaries in
+<code>spec/</code>. Applications depend only on the versions they
+use.</p>
+<h2 id="threading-model-summary">Threading model summary</h2>
+<p>Full details are in <a href="05-core-runtime.html">Core Runtime</a> and
+<a href="adr/0002-shard-per-core-threading.html">ADR-0002</a>.</p>
+<ul>
+<li>A <strong>shard</strong> is one OS thread, optionally pinned to an
+isolated core, which owns a set of sessions <strong>and</strong> their
+sockets, timers and store writers. A session never moves between shards
+while connected.</li>
+<li>Each shard runs a <strong>run-to-completion loop</strong>: poll I/O
+→ frame → decode → session logic → application callback → encode →
+write. No hand-off between threads happens on this path.</li>
+<li>Application callbacks run <strong>on the shard thread</strong> by
+default (lowest latency). Applications that block can opt into a
+hand-off queue to their own thread (QuickFIX "threaded" behaviour, but
+explicit).</li>
+<li>Work that is not latency-critical runs on a <strong>service
+thread</strong>: connecting and accepting, TLS handshakes, log
+formatting, metrics export, journal <code>force()</code> and admin
+requests.</li>
+<li>Cross-thread communication uses only bounded lock-free rings (SPSC
+where possible, MPSC for application sends from arbitrary threads).</li>
+</ul>
+<h2 id="component-interactions">Component interactions</h2>
+<p>The diagram shows every runtime component, which thread owns it, and
+the rings that connect threads. Solid arrows are calls on the same
+thread; dashed arrows cross threads through a ring.</p>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-dcfe170695e7d6aa-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-dcfe170695e7d6aa-light.svg" width="1723" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-1dd5085b4ebd4b2a-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-1dd5085b4ebd4b2a-dark.svg" width="1723" alt="diagram"></a></figure>
+
+<h3 id="interaction-matrix">Interaction matrix</h3>
+<table>
+<thead>
+<tr class="header">
+<th>From → To</th>
+<th>Mechanism</th>
+<th>Carries</th>
+<th>Hot path?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Reactor → Framer → Decoder → Session → App</td>
+<td>Direct calls (same thread)</td>
+<td>Spans into the receive ring</td>
+<td><strong>Yes</strong></td>
+</tr>
+<tr class="even">
+<td>App (shard thread) → Encoder → Journal → Reactor</td>
+<td>Direct calls</td>
+<td>Encoded bytes in the send ring</td>
+<td><strong>Yes</strong></td>
+</tr>
+<tr class="odd">
+<td>App thread → Shard</td>
+<td>MPSC send ring</td>
+<td>Pre-encoded body + session handle</td>
+<td>Yes (one hop)</td>
+</tr>
+<tr class="even">
+<td>Session → Service (connector)</td>
+<td>SPSC control ring</td>
+<td>"Connect session S" requests</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Service (connector / listener) → Shard</td>
+<td>Control ring</td>
+<td>Connected socket, TLS state, pre-read bytes</td>
+<td>No (once per connection)</td>
+</tr>
+<tr class="even">
+<td>Admin → Shard</td>
+<td>Control ring</td>
+<td>Logon, logout, reset, set-seq commands</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Shard → Service</td>
+<td>SPSC event rings</td>
+<td>Log records, counters, latency samples, journal events</td>
+<td>Write only (buffer copy)</td>
+</tr>
+<tr class="even">
+<td>Service → Journal files</td>
+<td><code>force()</code>, file extend, map next segment</td>
+<td>Durability and next segment</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h2 id="life-of-an-inbound-message-tagvalue">Life of an inbound message
+(tagvalue)</h2>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-e0cb33e5cbabe8d5-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-e0cb33e5cbabe8d5-light.svg" width="1101" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-b48d2d581c613ad5-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b48d2d581c613ad5-dark.svg" width="1101" alt="diagram"></a></figure>
+
+<p>There are <strong>no allocations and no copies</strong> between
+<code>read()</code> and <code>fromApp</code>: the flyweight view points
+into the connection's off-heap receive buffer, which stays valid until
+the callback returns.</p>
+<h2 id="life-of-an-outbound-message-tagvalue">Life of an outbound
+message (tagvalue)</h2>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-a094352024cb041a-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-a094352024cb041a-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-8739c8a8e4dc85bb-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-8739c8a8e4dc85bb-dark.svg" alt="diagram"></a></figure>
+
+<p>Sends from a non-shard thread go into the shard's MPSC <strong>send
+ring</strong> as a pre-encoded body plus metadata. The shard stamps
+header fields and writes during its next loop iteration, so sequence
+numbers are always assigned on the owning thread.</p>
+<h2 id="dependency-rules">Dependency rules</h2>
+<p>Enforced by Gradle module dependencies, JPMS <code>exports</code>,
+and ArchUnit tests in CI:</p>
+<ol type="1">
+<li><code>turingfix-core</code> depends on nothing in TuringFix and on
+no third-party library: JDK only.</li>
+<li>Codecs (<code>tagvalue</code>, <code>sbe</code>) do not know about
+channels, sessions or threads.</li>
+<li>Session state machines (<code>session</code>, <code>fixp</code>)
+perform <strong>no I/O and read no clocks</strong>. Time is an input
+parameter and I/O is an output action. This keeps them deterministic and
+testable to 100% branch coverage.</li>
+<li><code>transport</code> knows bytes and channels, not FIX.</li>
+<li>Only <code>engine</code> composes the layers; only
+<code>engine</code> and tools may depend on <code>obs</code>
+exporters.</li>
+<li>Only packages listed in each <code>module-info.java</code> are API.
+<code>…internal</code> packages may change freely.</li>
+<li>Classes annotated <code>@HotPath</code> are checked by ArchUnit and
+Error Prone rules: no <code>new</code> outside constructors and pools,
+no boxing, no capturing lambdas, no <code>String</code> concatenation
+(<a href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>).</li>
+</ol>
+<h2 id="cross-cutting-decisions">Cross-cutting decisions</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Topic</th>
+<th>Decision</th>
+<th>Record</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Language and runtime</td>
+<td>Java 21+ (multi-release JAR), Gradle, zero GC in steady state</td>
+<td><a href="adr/0007-language-java-zero-gc.html">ADR-0007</a> (supersedes
+ADR-0001)</td>
+</tr>
+<tr class="even">
+<td>Threading</td>
+<td>Shard-per-core, run-to-completion</td>
+<td><a href="adr/0002-shard-per-core-threading.html">ADR-0002</a></td>
+</tr>
+<tr class="odd">
+<td>Encodings</td>
+<td>One schema IR, two wire stacks</td>
+<td><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003</a></td>
+</tr>
+<tr class="even">
+<td>Programming model and errors</td>
+<td>Flyweights, pools, no hot-path allocation; status codes, not
+exceptions</td>
+<td><a href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>
+(supersedes ADR-0004)</td>
+</tr>
+<tr class="odd">
+<td>Off-heap memory and dependencies</td>
+<td>VarHandle / FFM, no Unsafe; JDK-only core</td>
+<td><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>
+(supersedes ADR-0006)</td>
+</tr>
+<tr class="even">
+<td>Licence</td>
+<td>Apache-2.0 (proposed)</td>
+<td><a href="adr/0005-licence.html">ADR-0005</a></td>
+</tr>
+</tbody>
+</table>
+</article>
+
+    <footer class="pager"><a class="prev" href="03-fix-standards-support.html">← FIX Standards Support Matrix</a><a class="next" href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

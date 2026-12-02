@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Layer · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Protocol</span><span class="crumb-sep">/</span>Session Layer</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li class="current"><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Protocol</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#session-layer" id="toc-session-layer">Session Layer</a>
+<ul>
+<li><a href="#design-principle-a-sans-io-state-machine"
+id="toc-design-principle-a-sans-io-state-machine">Design principle: a
+sans-I/O state machine</a></li>
+<li><a href="#session-identity" id="toc-session-identity">Session
+identity</a></li>
+<li><a href="#state-machine" id="toc-state-machine">State
+machine</a></li>
+<li><a href="#sequence-numbers" id="toc-sequence-numbers">Sequence
+numbers</a>
+<ul>
+<li><a href="#inbound-msgseqnum34-handling"
+id="toc-inbound-msgseqnum34-handling">Inbound MsgSeqNum(34)
+handling</a></li>
+<li><a href="#outbound-resend-handling-answering-a-resendrequest"
+id="toc-outbound-resend-handling-answering-a-resendrequest">Outbound
+resend handling (answering a ResendRequest)</a></li>
+</ul></li>
+<li><a href="#admin-messages" id="toc-admin-messages">Admin
+messages</a></li>
+<li><a href="#timers-and-liveness" id="toc-timers-and-liveness">Timers
+and liveness</a></li>
+<li><a href="#latency-check" id="toc-latency-check">Latency
+check</a></li>
+<li><a href="#schedules-fr-ses-06"
+id="toc-schedules-fr-ses-06">Schedules (FR-SES-06)</a></li>
+<li><a href="#fix-version-profiles" id="toc-fix-version-profiles">FIX
+version profiles</a></li>
+<li><a href="#application-level-rejects"
+id="toc-application-level-rejects">Application-level rejects</a></li>
+<li><a href="#edge-cases-checklist" id="toc-edge-cases-checklist">Edge
+cases checklist</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="session-layer">Session Layer</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+13)<br />
+<strong>Satisfies:</strong> FR-SES-01..12, G1, G5</p>
+</blockquote>
+<p>The session layer (<code>tfx_session</code>) implements the FIX
+session protocol for BeginStrings FIX.4.0–FIX.4.4 and FIXT.1.1: logon,
+heartbeats, sequence numbers, gap detection, resends and logout.
+Correctness here matters more than anywhere else, because a
+session-layer bug loses or duplicates orders. The design optimises for
+<strong>verifiability</strong>.</p>
+<h2 id="design-principle-a-sans-io-state-machine">Design principle: a
+sans-I/O state machine</h2>
+<p><code>FixSession</code> performs no I/O, reads no clocks and
+allocates nothing (no objects per event, so no garbage). It consumes
+<strong>events</strong> and produces <strong>actions</strong>:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.session — one instance per session, owned by a shard; no allocation per call</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> FixSession <span class="op">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onConnected</span>   <span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onDisconnected</span><span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">,</span> <span class="dt">int</span> disconnectReason<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onMessage</span>     <span class="op">(</span>MessageView m<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onTimer</span>       <span class="op">(</span><span class="dt">int</span> timerId<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">long</span> <span class="fu">send</span>          <span class="op">(</span>MessageWriter body<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span> <span class="co">// ≥ 0: MsgSeqNum; &lt; 0: Status</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">admin</span>         <span class="op">(</span>AdminCommand c<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> SessionState <span class="fu">state</span><span class="op">();</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co">// Actions are written into a reusable, array-backed sink — not allocated as objects.</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> ActionSink <span class="op">{</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">sendAdmin</span><span class="op">(</span><span class="dt">int</span> msgTypeCode<span class="op">,</span> MessageWriter w<span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">sendApp</span><span class="op">(</span><span class="dt">long</span> seqNum<span class="op">,</span> <span class="dt">int</span> offset<span class="op">,</span> <span class="dt">int</span> length<span class="op">);</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">resend</span><span class="op">(</span><span class="dt">long</span> fromSeq<span class="op">,</span> <span class="dt">long</span> toSeq<span class="op">);</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">deliverApp</span><span class="op">(</span>MessageView m<span class="op">);</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">deliverAdmin</span><span class="op">(</span>MessageView m<span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">disconnect</span><span class="op">(</span><span class="dt">int</span> reason<span class="op">);</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">armTimer</span><span class="op">(</span><span class="dt">int</span> timerId<span class="op">,</span> <span class="dt">long</span> deadlineNanos<span class="op">);</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">cancelTimer</span><span class="op">(</span><span class="dt">int</span> timerId<span class="op">);</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">persistSequence</span><span class="op">(</span><span class="dt">long</span> nextSender<span class="op">,</span> <span class="dt">long</span> nextTarget<span class="op">);</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">resetStore</span><span class="op">();</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">notify</span><span class="op">(</span><span class="dt">int</span> event<span class="op">);</span>                          <span class="co">// onLogon, onLogout, …</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The engine shard feeds events in and executes actions (write bytes,
+call the application, arm timers, persist). This separation means:</p>
+<ul>
+<li>Every ISO 3531-3 test case is a <strong>deterministic
+script</strong> of events and expected actions. It runs in microseconds
+without sockets (<a href="16-testing-and-compliance.html">Testing and
+Compliance</a>).</li>
+<li>The same state machine runs under the real transport, a simulated
+network with fault injection, and a model checker (exhaustive
+exploration of small state spaces).</li>
+<li>Branch coverage of the session layer can realistically reach
+100%.</li>
+</ul>
+<h2 id="session-identity">Session identity</h2>
+<p>A session is identified by <code>SessionID</code>:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Tag</th>
+<th>Required</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>BeginString</td>
+<td>8</td>
+<td>✓</td>
+</tr>
+<tr class="even">
+<td>SenderCompID</td>
+<td>49</td>
+<td>✓</td>
+</tr>
+<tr class="odd">
+<td>SenderSubID</td>
+<td>50</td>
+<td>optional</td>
+</tr>
+<tr class="even">
+<td>SenderLocationID</td>
+<td>142</td>
+<td>optional</td>
+</tr>
+<tr class="odd">
+<td>TargetCompID</td>
+<td>56</td>
+<td>✓</td>
+</tr>
+<tr class="even">
+<td>TargetSubID</td>
+<td>57</td>
+<td>optional</td>
+</tr>
+<tr class="odd">
+<td>TargetLocationID</td>
+<td>143</td>
+<td>optional</td>
+</tr>
+<tr class="even">
+<td>SessionQualifier</td>
+<td>— (config only)</td>
+<td>optional, distinguishes sessions with identical IDs</td>
+</tr>
+</tbody>
+</table>
+<p><code>CheckCompID=Y</code> (default) verifies that every inbound
+message's 49/56 (and sub/location IDs if configured) match the reversed
+session ID. A mismatch triggers Reject reason 9 followed by Logout, per
+the specification.</p>
+<h2 id="state-machine">State machine</h2>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-d12f6415ddbdb9b6-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-d12f6415ddbdb9b6-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-1e310e8712ff0720-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-1e310e8712ff0720-dark.svg" alt="diagram"></a></figure>
+
+<p><code>Resending</code> is a sub-state of <code>Active</code>:
+outbound application traffic continues while inbound recovery is in
+progress. That matches the specification, which recovers each direction
+independently.</p>
+<h2 id="sequence-numbers">Sequence numbers</h2>
+<p>Each session keeps <code>next_sender_seq</code> (outbound) and
+<code>next_target_seq</code> (expected inbound). Both are persisted (<a
+href="09-persistence-and-recovery.html">Persistence and Recovery</a>).</p>
+<h3 id="inbound-msgseqnum34-handling">Inbound MsgSeqNum(34)
+handling</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Condition</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>seq == expected</code></td>
+<td>Process; <code>expected += 1</code></td>
+</tr>
+<tr class="even">
+<td><code>seq &gt; expected</code> (gap)</td>
+<td>Send ResendRequest(7=<code>expected</code>, 16=0, or 999999 for
+FIX.4.0/4.1); enter <code>Resending</code>; hold the message (see
+below). Logon and SequenceReset are still processed</td>
+</tr>
+<tr class="odd">
+<td><code>seq &lt; expected</code>, PossDupFlag(43)≠Y</td>
+<td><strong>Fatal</strong>: send Logout with Text "MsgSeqNum too low,
+expecting X but received Y", then disconnect</td>
+</tr>
+<tr class="even">
+<td><code>seq &lt; expected</code>, PossDupFlag=Y, OrigSendingTime(122)
+missing</td>
+<td>Reject reason 1 (required tag missing, 122); <code>expected</code>
+unchanged</td>
+</tr>
+<tr class="odd">
+<td><code>seq &lt; expected</code>, PossDupFlag=Y, OrigSendingTime &gt;
+SendingTime</td>
+<td>Reject reason 10, then Logout</td>
+</tr>
+<tr class="even">
+<td><code>seq &lt; expected</code>, PossDupFlag=Y, otherwise</td>
+<td>Ignore (duplicate already processed)</td>
+</tr>
+<tr class="odd">
+<td>SequenceReset(4), GapFillFlag(123)=Y, NewSeqNo(36) &gt;
+expected</td>
+<td><code>expected = NewSeqNo</code> (only if <code>seq</code> is in
+sequence; otherwise a gap is handled first)</td>
+</tr>
+<tr class="even">
+<td>SequenceReset(4), Reset mode (123≠Y)</td>
+<td><code>expected = NewSeqNo</code> <strong>regardless of
+MsgSeqNum</strong>. NewSeqNo &lt; expected → Reject reason 5</td>
+</tr>
+<tr class="odd">
+<td>Message rejected at session level (Reject sent)</td>
+<td>Still consumes its sequence number (<code>expected += 1</code>)</td>
+</tr>
+<tr class="even">
+<td>Garbled message (bad checksum or length)</td>
+<td>Dropped by the framer; <code>expected</code> unchanged</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Hold queue.</strong> Messages received above a gap are copied
+into a bounded per-session hold queue (default 1,024 messages / 4 MiB,
+copied into a preallocated off-heap region owned by the session). When
+the gap closes they are replayed in order without a second resend
+round-trip, matching QuickFIX/J behaviour. If the hold queue overflows,
+held messages are discarded; the counterparty resends them anyway,
+because the ResendRequest asked for everything up to infinity.</p>
+<p><strong>Chunked resends.</strong>
+<code>ResendRequestChunkSize=N</code> (QuickFIX/J key) requests large
+gaps in chunks of N. <code>SendRedundantResendRequests=N</code>
+suppresses a new ResendRequest while one is outstanding for an
+overlapping range.</p>
+<h3 id="outbound-resend-handling-answering-a-resendrequest">Outbound
+resend handling (answering a ResendRequest)</h3>
+<p>On ResendRequest(2) for <code>[begin, end]</code> (<code>end</code>=0
+or 999999 means "to the latest"):</p>
+<ol type="1">
+<li>Fetch stored messages for the range from the journal (O(1) index
+lookup per message).</li>
+<li>Walk the range in order:
+<ul>
+<li>A <strong>run of admin messages</strong> (or missing or expired
+messages) becomes <strong>one</strong> SequenceReset-GapFill: MsgSeqNum
+= first of run, NewSeqNo = last + 1, PossDupFlag=Y.</li>
+<li><strong>Application messages</strong> are offered to the
+application's <code>toApp(message, possDup=true)</code>. If the
+application returns <code>DoNotSend</code> (for example a stale order),
+the message joins the gap-fill run; otherwise it is resent with
+PossDupFlag=Y, OrigSendingTime = original 52 and a fresh
+SendingTime.</li>
+</ul></li>
+<li>Resends are paced by back-pressure: the resend cursor yields when
+the send ring is full and continues on the next writable event, so a
+huge resend cannot starve other sessions.</li>
+<li>New outbound application messages queued during a resend are sent
+<strong>after</strong> the resend completes, preserving sequence order
+on the wire.</li>
+</ol>
+<h2 id="admin-messages">Admin messages</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Message</th>
+<th>Sent when</th>
+<th>Received handling</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Logon (A)</strong></td>
+<td>Initiator on connect; acceptor in reply</td>
+<td>Validate CompIDs, HeartBtInt(108)&gt;0, EncryptMethod(98)=0,
+DefaultApplVerID(1137) on FIXT; handle ResetSeqNumFlag(141) and
+NextExpectedMsgSeqNum(789); application <code>fromAdmin</code> may
+reject (RejectLogon)</td>
+</tr>
+<tr class="even">
+<td><strong>Heartbeat (0)</strong></td>
+<td>No outbound traffic for HeartBtInt; in reply to TestRequest (echo
+TestReqID(112))</td>
+<td>Refreshes inbound liveness; a matching TestReqID clears the pending
+test</td>
+</tr>
+<tr class="odd">
+<td><strong>TestRequest (1)</strong></td>
+<td>No inbound traffic for HeartBtInt × (1 +
+<code>TestRequestDelayMultiplier</code>)</td>
+<td>Reply with Heartbeat carrying TestReqID</td>
+</tr>
+<tr class="even">
+<td><strong>ResendRequest (2)</strong></td>
+<td>Inbound gap detected</td>
+<td>See <a
+href="#outbound-resend-handling-answering-a-resendrequest">outbound
+resend handling</a></td>
+</tr>
+<tr class="odd">
+<td><strong>Reject (3)</strong></td>
+<td>Session-level violation in an inbound message</td>
+<td>Delivered to <code>fromAdmin</code>; counted; no state change</td>
+</tr>
+<tr class="even">
+<td><strong>SequenceReset (4)</strong></td>
+<td>GapFill during resends; Reset on admin command</td>
+<td>See inbound table</td>
+</tr>
+<tr class="odd">
+<td><strong>Logout (5)</strong></td>
+<td>Schedule end, admin command, app request, fatal violation</td>
+<td>Reply Logout (if not initiated by us), then disconnect after
+flush</td>
+</tr>
+</tbody>
+</table>
+<p>Logon details:</p>
+<ul>
+<li><strong>ResetSeqNumFlag(141)=Y</strong>: both sides reset to 1. The
+receiver must echo 141=Y in its Logon reply. Controlled by
+<code>ResetOnLogon</code>, <code>ResetOnLogout</code> and
+<code>ResetOnDisconnect</code> (QuickFIX keys).</li>
+<li><strong>NextExpectedMsgSeqNum(789)</strong> (FIX.4.4+ and FIXT;
+<code>SendNextExpectedMsgSeqNum=Y</code>): the Logon states which
+sequence number the sender expects next. A receiver whose own next
+sender sequence number is higher treats this as an implicit
+ResendRequest from 789, and resends <strong>after</strong> completing
+the Logon exchange. A value higher than what was actually sent is a
+fatal error (Logout).</li>
+<li><strong>Logon with seq &gt; expected</strong>: process the Logon
+first, then send a ResendRequest for the gap.</li>
+<li><strong>Logon with seq &lt; expected</strong> and no reset flag:
+fatal (Logout, disconnect).</li>
+<li><strong>Authentication</strong>: Username(553), Password(554) and
+NewPassword(925) are available to
+<code>fromAdmin</code>/<code>toAdmin</code>. The application decides;
+TuringFix never logs these values (<a
+href="12-security.html">Security</a>).</li>
+</ul>
+<h2 id="timers-and-liveness">Timers and liveness</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Timer</th>
+<th>Default</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Outbound heartbeat</td>
+<td>HeartBtInt</td>
+<td>Reset on every message sent; on expiry send Heartbeat</td>
+</tr>
+<tr class="even">
+<td>Inbound test request</td>
+<td>HeartBtInt × (1 + TestRequestDelayMultiplier)</td>
+<td>Reset on every message received; on expiry send TestRequest</td>
+</tr>
+<tr class="odd">
+<td>Inbound timeout</td>
+<td>test-request time + HeartBtInt ×
+<code>HeartBeatTimeoutMultiplier</code></td>
+<td>On expiry with the test unanswered: Logout(Text="heartbeat timeout")
+and disconnect</td>
+</tr>
+<tr class="even">
+<td>LogonTimeout</td>
+<td>10 s</td>
+<td>No Logon reply → disconnect</td>
+</tr>
+<tr class="odd">
+<td>LogoutTimeout</td>
+<td>2 s</td>
+<td>No Logout reply → disconnect</td>
+</tr>
+<tr class="even">
+<td>ReconnectInterval</td>
+<td>30 s</td>
+<td>Initiator reconnect, with optional back-off and failover across
+<code>SocketConnectHost&lt;n&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>Timers live on the shard's timing wheel. The state machine requests
+<code>ArmTimer</code>/<code>CancelTimer</code> actions and never touches
+the wheel directly. Multipliers default to QuickFIX/J's values for
+drop-in behaviour.</p>
+<h2 id="latency-check">Latency check</h2>
+<p>With <code>CheckLatency=Y</code>, the SendingTime(52) of each inbound
+message must be within <code>MaxLatency</code> seconds (default 120) of
+the local wall clock. Violation sends Reject reason 10 followed by
+Logout (QuickFIX/J semantics). The check uses the cached loop timestamp,
+so it costs nothing extra.</p>
+<h2 id="schedules-fr-ses-06">Schedules (FR-SES-06)</h2>
+<p>A session is <strong>in session</strong> only inside its configured
+window:</p>
+<ul>
+<li>Daily window: <code>StartTime</code>, <code>EndTime</code>
+(<code>HH:MM:SS</code>), in <code>TimeZone</code> (IANA name; default
+UTC). Windows spanning midnight are supported.</li>
+<li>Weekly window: <code>StartDay</code>, <code>EndDay</code>.
+<code>NonStopSession=Y</code> disables windows entirely.</li>
+<li><code>LogonTime</code>/<code>LogoutTime</code> restrict when logon
+is attempted inside the session window (QuickFIX/J).</li>
+<li><strong>Leaving</strong> the window: send Logout and disconnect.
+<strong>Entering a new window</strong> (a new session period) resets
+sequence numbers and archives the journal, unless
+<code>NonStopSession=Y</code>.</li>
+<li>Schedule evaluation is pure, given <code>(config, now)</code>. It is
+computed with a precompiled time-zone transition table (no
+<code>localtime</code> calls on shards) and tested across DST
+transitions with a simulated clock.</li>
+</ul>
+<h2 id="fix-version-profiles">FIX version profiles</h2>
+<p>Differences between versions are captured as <strong>profile
+flags</strong>, not code forks:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Behaviour</th>
+<th>4.0</th>
+<th>4.1</th>
+<th>4.2</th>
+<th>4.3</th>
+<th>4.4</th>
+<th>FIXT.1.1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ResendRequest "infinity" EndSeqNo</td>
+<td>999999</td>
+<td>999999</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>SessionRejectReason(373) on Reject</td>
+<td>—</td>
+<td>—</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr class="odd">
+<td>BusinessMessageReject(j)</td>
+<td>—</td>
+<td>—</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr class="even">
+<td>ResetSeqNumFlag(141)</td>
+<td>—</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr class="odd">
+<td>NextExpectedMsgSeqNum(789)</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr class="even">
+<td>ApplVerID / DefaultApplVerID</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>✓</td>
+</tr>
+<tr class="odd">
+<td>Timestamp sub-second precision</td>
+<td>s</td>
+<td>s</td>
+<td>ms</td>
+<td>ms</td>
+<td>ms+</td>
+<td>up to ps</td>
+</tr>
+</tbody>
+</table>
+<h2 id="application-level-rejects">Application-level rejects</h2>
+<p>Messages that are valid at the session level but cannot be processed
+by the application (unsupported MsgType, conditionally required field
+missing, unknown security) are answered with
+<strong>BusinessMessageReject(j)</strong> (FIX 4.2+), carrying
+RefSeqNum(45), RefMsgType(372), BusinessRejectReason(380) and
+BusinessRejectRefID(379). The application triggers this by returning
+<code>Reject::business(reason, text)</code> from <code>fromApp</code>.
+Unknown MsgTypes get reason 3 (unsupported message type)
+automatically.</p>
+<h2 id="edge-cases-checklist">Edge cases checklist</h2>
+<p>Each item has a named conformance scenario:</p>
+<ul>
+<li>Logon received while already logged on → Reject or Logout per
+spec.</li>
+<li>First message on a new connection is not Logon → disconnect without
+reply (acceptor).</li>
+<li>Logon with a duplicate SessionID while that session is connected
+elsewhere → reject the second connection.</li>
+<li>Gap during a resend (resend of a resend) → nested gap handling with
+the correct range.</li>
+<li>SequenceReset-GapFill with NewSeqNo ≤ MsgSeqNum → Reject reason
+5.</li>
+<li>PossDup application message with a sequence number already processed
+→ silently ignore.</li>
+<li>Heartbeat with a TestReqID we never sent → accept and log.</li>
+<li>Logout received during a resend → stop resending, reply Logout,
+disconnect.</li>
+<li>Disconnect in the middle of writing a message → partial frame never
+journaled twice; resend works after reconnect.</li>
+<li>Clock jumps (NTP step) → timers use the monotonic clock; schedules
+use wall time, with hysteresis.</li>
+</ul>
+</article>
+
+    <footer class="pager"><a class="prev" href="07-tagvalue-codec.html">← Tagvalue Codec</a><a class="next" href="09-persistence-and-recovery.html">Persistence and Recovery →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

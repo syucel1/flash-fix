@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance Engineering and Benchmarks · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Quality</span><span class="crumb-sep">/</span>Performance Engineering and Benchmarks</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li class="current"><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Quality</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#performance-engineering-and-benchmarks"
+id="toc-performance-engineering-and-benchmarks">Performance Engineering
+and Benchmarks</a>
+<ul>
+<li><a href="#targets" id="toc-targets">Targets</a></li>
+<li><a
+href="#latency-budget-inbound-executionreport--application--outbound-order-tagvalue-onload"
+id="toc-latency-budget-inbound-executionreport--application--outbound-order-tagvalue-onload">Latency
+budget (inbound ExecutionReport → application → outbound order,
+tagvalue, Onload)</a></li>
+<li><a href="#techniques" id="toc-techniques">Techniques</a></li>
+<li><a href="#benchmark-suite" id="toc-benchmark-suite">Benchmark
+suite</a>
+<ul>
+<li><a href="#cross-engine-comparison"
+id="toc-cross-engine-comparison">Cross-engine comparison</a></li>
+</ul></li>
+<li><a href="#methodology" id="toc-methodology">Methodology</a></li>
+<li><a href="#regression-gates-nfr-tst-03"
+id="toc-regression-gates-nfr-tst-03">Regression gates
+(NFR-TST-03)</a></li>
+<li><a href="#profiling-toolkit" id="toc-profiling-toolkit">Profiling
+toolkit</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="performance-engineering-and-benchmarks">Performance Engineering
+and Benchmarks</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+15)<br />
+<strong>Satisfies:</strong> G2, G3, NFR-LAT-01..03, NFR-THR-01..02,
+NFR-DET-01..05, NFR-TST-03</p>
+</blockquote>
+<h2 id="targets">Targets</h2>
+<p>From <a href="01-vision-and-goals.html#success-metrics">Vision and
+Goals</a>, restated with the benchmark that proves each one. All figures
+are measured on HotSpot C2 after warm-up:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Target</th>
+<th>Value</th>
+<th>Benchmark</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tagvalue decode + validate, ExecutionReport ~200 B</td>
+<td>≤ 250 ns</td>
+<td><code>bench/codec</code> JMH <code>DecodeExecutionReport</code></td>
+</tr>
+<tr class="even">
+<td>Tagvalue encode from template, NewOrderSingle</td>
+<td>≤ 120 ns</td>
+<td><code>bench/codec</code> JMH <code>EncodeNosTemplate</code></td>
+</tr>
+<tr class="odd">
+<td>SBE decode, NewOrderSingle</td>
+<td>≤ 40 ns</td>
+<td><code>bench/sbe</code> JMH <code>DecodeNos</code></td>
+</tr>
+<tr class="even">
+<td>Application-to-wire p50 / p99, kernel TCP</td>
+<td>≤ 2 µs / ≤ 6 µs</td>
+<td><code>tfxbench client-latency --poller=busy-poll</code></td>
+</tr>
+<tr class="odd">
+<td>Application-to-wire p50 / p99, Onload</td>
+<td>≤ 1 µs / ≤ 3 µs</td>
+<td><code>onload tfxbench client-latency</code></td>
+</tr>
+<tr class="even">
+<td>Round trip (ping-pong) p50, loopback</td>
+<td>≤ 8 µs (kernel), ≤ 3 µs (Onload)</td>
+<td><code>tfxbench rtt</code></td>
+</tr>
+<tr class="odd">
+<td>Throughput, one session</td>
+<td>≥ 1 M msg/s</td>
+<td><code>tfxbench server-throughput</code></td>
+</tr>
+<tr class="even">
+<td>Steady-state tail</td>
+<td>p99.9 ≤ 4 × p50</td>
+<td>all e2e benchmarks</td>
+</tr>
+<tr class="odd">
+<td>Allocation after warm-up</td>
+<td>0 bytes on shard threads</td>
+<td>all e2e benchmarks, <code>ThreadMXBean</code> + JFR</td>
+</tr>
+<tr class="even">
+<td>GC events in a 1-hour steady-state run</td>
+<td>0</td>
+<td><code>tfxbench soak --duration=1h</code></td>
+</tr>
+</tbody>
+</table>
+<h2
+id="latency-budget-inbound-executionreport--application--outbound-order-tagvalue-onload">Latency
+budget (inbound ExecutionReport → application → outbound order,
+tagvalue, Onload)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>Budget</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NIC → JVM (Onload receive, <code>read()</code> returns)</td>
+<td>~400–800 ns (hardware and stack dependent)</td>
+</tr>
+<tr class="even">
+<td>Framing + checksum</td>
+<td>25 ns</td>
+</tr>
+<tr class="odd">
+<td>Tokenize + structure + validate</td>
+<td>210 ns</td>
+</tr>
+<tr class="even">
+<td>Session checks (sequence, CompIDs, PossDup)</td>
+<td>20 ns</td>
+</tr>
+<tr class="odd">
+<td>Dispatch to handler</td>
+<td>10 ns</td>
+</tr>
+<tr class="even">
+<td><em>Application logic</em></td>
+<td><em>user's</em></td>
+</tr>
+<tr class="odd">
+<td>Encode from template + stamp header + checksum</td>
+<td>90 ns</td>
+</tr>
+<tr class="even">
+<td>Journal append (copy + CRC32C)</td>
+<td>60 ns</td>
+</tr>
+<tr class="odd">
+<td>JVM → NIC (<code>write()</code> under Onload)</td>
+<td>~300–500 ns</td>
+</tr>
+<tr class="even">
+<td><strong>TuringFix's own share</strong></td>
+<td><strong>≈ 400 ns</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The engine's share must stay well below the network stack's. Beyond
+that point, further gains come from the transport (Onload tuning, native
+pollers post-1.0), not from the codec.</p>
+<h2 id="techniques">Techniques</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Area</th>
+<th>Technique</th>
+<th>Where documented</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Garbage</td>
+<td>Flyweights, pools, primitive collections, no boxing, no capturing
+lambdas, no <code>String</code> on hot paths</td>
+<td><a href="adr/0008-zero-gc-programming-model.html">ADR-0008</a></td>
+</tr>
+<tr class="even">
+<td>Memory</td>
+<td>Off-heap <code>Bytes</code> (VarHandle / FFM), direct buffers for
+zero-copy NIO, pre-touched pages, first-touch NUMA</td>
+<td><a href="05-core-runtime.html#zero-gc-memory-model">Core
+Runtime</a></td>
+</tr>
+<tr class="odd">
+<td>Parsing</td>
+<td>8-byte SWAR scanning, SWAR integers, length-skip for data fields,
+<code>int[]</code> hash index; optional Vector API</td>
+<td><a href="07-tagvalue-codec.html#parsing">Tagvalue Codec</a></td>
+</tr>
+<tr class="even">
+<td>Validation</td>
+<td>Precomputed <code>long[]</code> bitmaps, bitset required check, lazy
+type checks (optional)</td>
+<td><a href="07-tagvalue-codec.html#validation">Tagvalue Codec</a></td>
+</tr>
+<tr class="odd">
+<td>Encoding</td>
+<td>Right-aligned header gap, incremental checksum, templates, cached
+timestamp prefix</td>
+<td><a href="07-tagvalue-codec.html#serialisation">Tagvalue Codec</a></td>
+</tr>
+<tr class="even">
+<td>JIT friendliness</td>
+<td><code>final</code> classes, monomorphic call sites, counted loops
+for bounds-check hoisting, small methods for inlining; verified with
+JITWatch / <code>-XX:+PrintInlining</code></td>
+<td><a
+href="18-build-and-repository-layout.html#coding-standards">Build</a></td>
+</tr>
+<tr class="odd">
+<td>Warm-up</td>
+<td><code>Engine.warmUp()</code> exercises all hot paths until
+C2-compiled, before going live</td>
+<td><a href="05-core-runtime.html#warm-up-nfr-det-05">Core
+Runtime</a></td>
+</tr>
+<tr class="even">
+<td>Threading</td>
+<td>Shard-per-core run-to-completion, single-writer state, lock-free
+rings with VarHandle acquire/release</td>
+<td><a href="adr/0002-shard-per-core-threading.html">ADR-0002</a></td>
+</tr>
+<tr class="odd">
+<td>Time</td>
+<td>One <code>nanoTime()</code> per loop iteration, cached epoch
+clock</td>
+<td><a href="05-core-runtime.html#clocks-and-timestamps">Core
+Runtime</a></td>
+</tr>
+<tr class="even">
+<td>Persistence</td>
+<td>Mapped journal, buffer-copy append, intrinsic CRC32C, ahead-of-time
+segment mapping</td>
+<td><a
+href="09-persistence-and-recovery.html#journal-format-default-store">Persistence</a></td>
+</tr>
+<tr class="odd">
+<td>Observability</td>
+<td>Binary records to SPSC rings, deferred formatting, off-heap
+counters</td>
+<td><a href="15-observability-and-metrics.html">Observability</a></td>
+</tr>
+<tr class="even">
+<td>I/O</td>
+<td>Zero-GC selector or busy-poll, write coalescing, Onload</td>
+<td><a href="11-transport-and-io.html">Transport</a></td>
+</tr>
+<tr class="odd">
+<td>Binary stack</td>
+<td>SBE fixed offsets, FIXP minimal headers</td>
+<td><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack</a></td>
+</tr>
+<tr class="even">
+<td>JVM</td>
+<td>Fixed heap with <code>AlwaysPreTouch</code>, safepoint logging, no
+periodic guaranteed safepoints, any collector (none should run)</td>
+<td><a href="05-core-runtime.html#cpu-placement-and-jvm-settings">Core
+Runtime</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="benchmark-suite">Benchmark suite</h2>
+<pre><code>bench/                        (JMH, per module: src/jmh/java)
+├── core/            decimal, timestamps, SWAR helpers, rings, pools, CRC32C, Bytes (VarHandle vs FFM)
+├── codec/           decode/encode per message type × size × validation level × scanner (SWAR / Vector)
+├── sbe/             SBE encode/decode, SOFH framing
+├── session/         FSM throughput (events/s), resend generation, gap handling
+└── store/           journal append, recovery time vs journal size
+tools/tfxbench/      end-to-end harness over real sockets
+    ├── client-latency     application-to-wire (Coreware-compatible methodology)
+    ├── server-throughput  single session, loopback, 1 M messages
+    ├── rtt                ping-pong between two engines
+    ├── fanout             N sessions per shard, scaling with shards
+    ├── resend-storm       large gap recovery under load
+    └── soak               long steady-state run with GC / allocation accounting</code></pre>
+<p>JMH runs with <code>-prof gc</code> (allocation rate per operation
+must read <strong>0 B/op</strong> for every tracked hot-path benchmark)
+and, on Linux, <code>-prof perfnorm</code> for per-operation hardware
+counters.</p>
+<h3 id="cross-engine-comparison">Cross-engine comparison</h3>
+<p><code>bench/compare/</code> runs the <strong>same scenario</strong>
+in the same harness on:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Engine</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>QuickFIX/J</td>
+<td>The engine TuringFix aims to replace (G2: ≥ 10× better)</td>
+</tr>
+<tr class="even">
+<td>Artio</td>
+<td>Zero-GC Java reference point</td>
+</tr>
+<tr class="odd">
+<td>Philadelphia</td>
+<td>Lean zero-allocation Java engine</td>
+</tr>
+<tr class="even">
+<td>QuickFIX C++ (optional)</td>
+<td>Cross-language anchor to published C++ results</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Scenario: NewOrderSingle with a 2-entry repeating group, validation
+<strong>on</strong>, 1 M messages, after a fixed warm-up for every
+engine.</li>
+<li>Client latency: <code>nanoTime()</code> before the engine's send API
+→ after the channel write returns (application-to-wire).</li>
+<li>Server throughput: a single loopback session; rate measured from the
+first to the last message.</li>
+<li>Results are published as full percentile tables (p50 … p99.99, max),
+GC counts, allocation rate per message, and raw <code>.hgrm</code>
+files, with the exact hardware, kernel, JDK build, JVM flags and
+tuning.</li>
+</ul>
+<h2 id="methodology">Methodology</h2>
+<p>Benchmarks are only as good as their methodology. Rules:</p>
+<ol type="1">
+<li><strong>Disclosure</strong> in every report: CPU model and
+microcode, frequency policy, kernel, NIC, BIOS settings (C-states,
+turbo, SMT), JDK vendor and build, complete JVM flags, collector.</li>
+<li><strong>Isolation:</strong>
+<code>isolcpus</code>/<code>nohz_full</code>/<code>rcu_nocbs</code> on
+benchmark cores, IRQ affinity away from them, fixed CPU frequency
+(stated), SMT off for latency runs.</li>
+<li><strong>JIT warm-up</strong> (≥ 200 k messages, or until JFR reports
+the tracked methods compiled at tier 4) excluded from results.
+Steady-state runs of ≥ 1 M samples. JMH: ≥ 5 forks × 10 warm-up and 10
+measurement iterations.</li>
+<li><strong>Coordinated omission correction:</strong> load generators
+send on a fixed schedule and measure from the <em>intended</em> send
+time, so stalls (including any GC or safepoint) are not hidden (Gil
+Tene's guidance; HdrHistogram's
+<code>recordValueWithExpectedInterval</code>).</li>
+<li><strong>Distributions, not averages:</strong> report p50, p90, p99,
+p99.9, p99.99 and max, plus histograms. Averages are never quoted
+alone.</li>
+<li><strong>GC and safepoint evidence:</strong> every e2e run records GC
+counts and safepoint totals (<code>-Xlog:gc*,safepoint*</code>). A run
+with a GC event in steady state is reported as such, not discarded.</li>
+<li><strong>Repetition:</strong> each configuration runs ≥ 5 times
+(fresh JVMs). Report the median run and the spread. Any run differing by
+&gt; 10% is investigated.</li>
+<li><strong>Same harness and JVM flags for every Java engine</strong> in
+comparisons. No vendor-supplied numbers are mixed into TuringFix
+tables.</li>
+</ol>
+<h2 id="regression-gates-nfr-tst-03">Regression gates (NFR-TST-03)</h2>
+<ul>
+<li>A dedicated, isolated CI runner executes the JMH suites for
+<code>core</code>, <code>codec</code>, <code>sbe</code> and
+<code>session</code> on every labelled PR and nightly on
+<code>main</code>.</li>
+<li>Each tracked benchmark's score is compared with a rolling baseline.
+A regression &gt; 5% (beyond the JMH error margin) fails the job, unless
+the PR carries an approved <code>perf-accepted</code> label with a
+justification.</li>
+<li><strong>Allocation gate:</strong> any tracked hot-path benchmark
+reporting more than 0 B/op (<code>-prof gc</code>) fails, with no
+tolerance.</li>
+<li>e2e latency suites run nightly on lab hardware. Trends are charted
+and published with each release.</li>
+</ul>
+<h2 id="profiling-toolkit">Profiling toolkit</h2>
+<p>async-profiler (CPU, allocation and wall-clock modes, with flame
+graphs), JDK Flight Recorder and JDK Mission Control, JITWatch for
+inlining and compilation analysis, <code>-XX:+PrintAssembly</code>
+(hsdis) for hot loops, <code>perf stat</code> / <code>perf c2c</code>
+for counters and false sharing, and <code>bpftrace</code> for
+kernel-side latency. Each optimisation PR includes before/after evidence
+from at least one of these.</p>
+</article>
+
+    <footer class="pager"><a class="prev" href="16-testing-and-compliance.html">← Testing and Compliance</a><a class="next" href="roadmap/implementation-roadmap.html">Implementation Roadmap →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

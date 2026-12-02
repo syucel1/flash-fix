@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application API · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Platform</span><span class="crumb-sep">/</span>Application API</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li class="current"><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Platform</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#application-api" id="toc-application-api">Application
+API</a>
+<ul>
+<li><a href="#design-goals" id="toc-design-goals">Design goals</a></li>
+<li><a href="#application-callbacks"
+id="toc-application-callbacks">Application callbacks</a></li>
+<li><a href="#message-views-and-builders"
+id="toc-message-views-and-builders">Message views and builders</a>
+<ul>
+<li><a href="#inbound" id="toc-inbound">Inbound</a></li>
+<li><a href="#outbound" id="toc-outbound">Outbound</a></li>
+</ul></li>
+<li><a href="#sending" id="toc-sending">Sending</a></li>
+<li><a href="#engine-lifecycle" id="toc-engine-lifecycle">Engine
+lifecycle</a></li>
+<li><a href="#quickfixj-migration-shim-fr-api-04"
+id="toc-quickfixj-migration-shim-fr-api-04">QuickFIX/J migration shim
+(FR-API-04)</a></li>
+<li><a href="#examples-shipped-in-examples"
+id="toc-examples-shipped-in-examples">Examples (shipped in
+<code>examples/</code>)</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="application-api">Application API</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+14)<br />
+<strong>Satisfies:</strong> FR-API-01..05, FR-SES-09..10, G7,
+NFR-DET-01</p>
+</blockquote>
+<h2 id="design-goals">Design goals</h2>
+<ol type="1">
+<li><strong>Familiar.</strong> A QuickFIX/J developer recognises the
+seven callbacks, the session ID and the settings on day one.</li>
+<li><strong>Zero-GC</strong> in steady state: flyweights in, flyweights
+out, and the cost of convenience is explicit (<code>…AsString()</code>,
+<code>copyTo</code>, <code>detach</code>).</li>
+<li><strong>Hard to misuse.</strong> View lifetimes are clear, sends
+return a status, and protocol decisions are return values, not
+exceptions.</li>
+<li><strong>Wire-agnostic.</strong> The same handler code runs over
+tagvalue/FIX and SBE/FIXP sessions.</li>
+</ol>
+<h2 id="application-callbacks">Application callbacks</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">package</span><span class="im"> io</span><span class="op">.</span><span class="im">turingfix</span><span class="op">.</span><span class="im">engine</span><span class="op">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> Application <span class="op">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span> <span class="dt">void</span> <span class="fu">onCreate</span><span class="op">(</span>SessionId id<span class="op">)</span> <span class="op">{}</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span> <span class="dt">void</span> <span class="fu">onLogon</span><span class="op">(</span>Session session<span class="op">)</span> <span class="op">{}</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span> <span class="dt">void</span> <span class="fu">onLogout</span><span class="op">(</span>Session session<span class="op">,</span> LogoutReason reason<span class="op">)</span> <span class="op">{}</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">/**</span> Outbound admin message <span class="co">(</span>e<span class="co">.</span>g<span class="co">.</span> add credentials to Logon<span class="co">). </span>Return PROCEED or DO_NOT_SEND <span class="co">(</span>non<span class="co">-</span>Logon only<span class="co">).</span> <span class="co">*/</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span> <span class="dt">int</span> <span class="fu">toAdmin</span><span class="op">(</span>OutboundMessage message<span class="op">,</span> Session session<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> Decision<span class="op">.</span><span class="fu">PROCEED</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="co">/**</span> Inbound admin message <span class="co">(</span>e<span class="co">.</span>g<span class="co">.</span> validate Logon credentials<span class="co">). </span>Return PROCEED or Decision<span class="co">.</span>rejectLogon<span class="co">(</span>reasonCode<span class="co">).</span> <span class="co">*/</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span> <span class="dt">int</span> <span class="fu">fromAdmin</span><span class="op">(</span>MessageView message<span class="op">,</span> Session session<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> Decision<span class="op">.</span><span class="fu">PROCEED</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="co">/**</span> Outbound application message<span class="co">,</span> also called for resends with possDup <span class="co">=</span> true<span class="co">. </span>DO_NOT_SEND <span class="co">→</span> gap fill<span class="co">.</span> <span class="co">*/</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span> <span class="dt">int</span> <span class="fu">toApp</span><span class="op">(</span>OutboundMessage message<span class="op">,</span> Session session<span class="op">,</span> <span class="dt">boolean</span> possDup<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> Decision<span class="op">.</span><span class="fu">PROCEED</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="co">/**</span> Inbound application message<span class="co">. </span>Return PROCEED<span class="co">,</span> Decision<span class="co">.</span>businessReject<span class="co">(</span>reason<span class="co">,</span> refTag<span class="co">)</span> or Decision<span class="co">.</span>sessionReject<span class="co">(</span>reason<span class="co">,</span> refTag<span class="co">).</span> <span class="co">*/</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> <span class="fu">fromApp</span><span class="op">(</span>MessageView message<span class="op">,</span> Session session<span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Decisions are encoded <code>int</code>s
+(<code>io.turingfix.engine.Decision</code>), so returning a reject
+allocates nothing. Optional reject text is set on the session's reusable
+<code>RejectText</code> buffer before returning.</p>
+<table>
+<thead>
+<tr class="header">
+<th>QuickFIX/J (<code>quickfix.Application</code>)</th>
+<th>TuringFix</th>
+<th>Difference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>onCreate(SessionID)</code></td>
+<td><code>onCreate(SessionId)</code></td>
+<td>Same</td>
+</tr>
+<tr class="even">
+<td><code>onLogon(SessionID)</code></td>
+<td><code>onLogon(Session)</code></td>
+<td>A session handle, so the app can send without a lookup</td>
+</tr>
+<tr class="odd">
+<td><code>onLogout(SessionID)</code></td>
+<td><code>onLogout(Session, LogoutReason)</code></td>
+<td>The reason is provided</td>
+</tr>
+<tr class="even">
+<td><code>toAdmin(Message, SessionID)</code></td>
+<td><code>toAdmin(OutboundMessage, Session) → int</code></td>
+<td>Mutable outbound flyweight</td>
+</tr>
+<tr class="odd">
+<td><code>fromAdmin(...) throws FieldNotFound, IncorrectDataFormat, IncorrectTagValue, RejectLogon</code></td>
+<td><code>fromAdmin(MessageView, Session) → int</code></td>
+<td>Decision values instead of checked exceptions (<a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>)</td>
+</tr>
+<tr class="even">
+<td><code>toApp(...) throws DoNotSend</code></td>
+<td><code>toApp(OutboundMessage, Session, boolean possDup) → int</code></td>
+<td><code>possDup</code> explicit</td>
+</tr>
+<tr class="odd">
+<td><code>fromApp(...) throws FieldNotFound, IncorrectDataFormat, IncorrectTagValue, UnsupportedMessageType</code></td>
+<td><code>fromApp(MessageView, Session) → int</code></td>
+<td>Field errors are values;
+<code>Decision.businessReject(...)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Callbacks run on the <strong>shard thread</strong> that owns the
+session (<code>TFX.AppDispatch=inline</code>). With
+<code>TFX.AppDispatch=queue</code>, inbound messages are copied into an
+SPSC ring to an application thread, where <code>fromApp</code> runs.
+Admin callbacks (<code>fromAdmin</code>, <code>toAdmin</code>) still run
+on the shard thread, so Logon decisions never wait on a queue.</p>
+<h2 id="message-views-and-builders">Message views and builders</h2>
+<h3 id="inbound">Inbound</h3>
+<p><code>MessageView</code> is the zero-copy flyweight over the received
+bytes. Generated decoders give typed access (see <a
+href="06-dictionary-and-codegen.html#generated-flyweight-example">Dictionaries
+and Code Generation</a>):</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> OrderGateway <span class="kw">implements</span> Application<span class="op">,</span> Fix44Handler <span class="op">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">final</span> Fix44Dispatcher dispatcher <span class="op">=</span> <span class="kw">new</span> <span class="fu">Fix44Dispatcher</span><span class="op">();</span>   <span class="co">// owns reusable decoders</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">final</span> Decimal lastPx <span class="op">=</span> <span class="kw">new</span> <span class="fu">Decimal</span><span class="op">();</span>                        <span class="co">// reusable holders</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">final</span> Decimal lastQty <span class="op">=</span> <span class="kw">new</span> <span class="fu">Decimal</span><span class="op">();</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">@Override</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> <span class="fu">fromApp</span><span class="op">(</span>MessageView message<span class="op">,</span> Session session<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> dispatcher<span class="op">.</span><span class="fu">dispatch</span><span class="op">(</span>message<span class="op">,</span> session<span class="op">,</span> <span class="kw">this</span><span class="op">);</span>              <span class="co">// generated &quot;message cracker&quot;</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">@Override</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> <span class="fu">onExecutionReport</span><span class="op">(</span>ExecutionReportDecoder er<span class="op">,</span> Session session<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>er<span class="op">.</span><span class="fu">execType</span><span class="op">()</span> <span class="op">==</span> ExecType<span class="op">.</span><span class="fu">TRADE</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>            book<span class="op">.</span><span class="fu">fill</span><span class="op">(</span>er<span class="op">.</span><span class="fu">clOrdId</span><span class="op">(),</span> er<span class="op">.</span><span class="fu">lastQty</span><span class="op">(</span>lastQty<span class="op">),</span> er<span class="op">.</span><span class="fu">lastPx</span><span class="op">(</span>lastPx<span class="op">));</span>   <span class="co">// CharSequence + Decimal, no copies</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        PartiesDecoder parties <span class="op">=</span> er<span class="op">.</span><span class="fu">parties</span><span class="op">();</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="op">(</span>parties<span class="op">.</span><span class="fu">next</span><span class="op">())</span> <span class="op">{</span> <span class="co">/* group iteration, no allocation */</span> <span class="op">}</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Decision<span class="op">.</span><span class="fu">PROCEED</span><span class="op">;</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">@Override</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> <span class="fu">onUnhandled</span><span class="op">(</span>MessageView message<span class="op">,</span> Session session<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Decision<span class="op">.</span><span class="fu">businessReject</span><span class="op">(</span>BusinessRejectReason<span class="op">.</span><span class="fu">UNSUPPORTED_MESSAGE_TYPE</span><span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><strong>Lifetime rule:</strong> views and the
+<code>CharSequence</code>s they return are valid until the callback
+returns. To keep data, copy it into application-owned structures
+(<code>MutableAsciiBuffer</code>, primitives), or call
+<code>message.detach(pool)</code> to keep the whole message in a pooled
+holder.</p>
+<h3 id="outbound">Outbound</h3>
+<p>Three ways to build, from the most convenient to the fastest:</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode java"><code class="sourceCode java"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// 1. Generated encoder: typed, encodes straight into the session&#39;s off-heap send buffer.</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="dt">long</span> seq <span class="op">=</span> session<span class="op">.</span><span class="fu">send</span><span class="op">(</span>NewOrderSingleEncoder<span class="op">.</span><span class="fu">class</span><span class="op">,</span> e <span class="op">-&gt;</span> e      <span class="co">// non-capturing lambda: allocated once</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">clOrdId</span><span class="op">(</span>nextId<span class="op">)</span>                                             <span class="co">// CharSequence or long-to-ASCII</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">side</span><span class="op">(</span>Side<span class="op">.</span><span class="fu">BUY</span><span class="op">).</span><span class="fu">symbol</span><span class="op">(</span><span class="st">&quot;VOD.L&quot;</span><span class="op">)</span>                              <span class="co">// String literals are constants: no allocation</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">orderQty</span><span class="op">(</span><span class="dv">1_000</span><span class="op">,</span> <span class="dv">0</span><span class="op">)</span>                                          <span class="co">// mantissa, scale</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">ordType</span><span class="op">(</span>OrdType<span class="op">.</span><span class="fu">LIMIT</span><span class="op">).</span><span class="fu">price</span><span class="op">(</span><span class="dv">7_215</span><span class="op">,</span> <span class="dv">2</span><span class="op">)</span>                      <span class="co">// 72.15</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">transactTime</span><span class="op">(</span>session<span class="op">.</span><span class="fu">epochNanos</span><span class="op">()));</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span>seq <span class="op">&lt;</span> <span class="dv">0</span><span class="op">)</span> <span class="fu">handle</span><span class="op">(</span>Status<span class="op">.</span><span class="fu">describe</span><span class="op">((</span><span class="dt">int</span><span class="op">)</span> seq<span class="op">));</span>                 <span class="co">// e.g. BACKPRESSURE, NOT_LOGGED_ON</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">// 2. Template: constant fields pre-rendered once, only variable slots set per send.</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>NewOrderSingleTemplate tmpl <span class="op">=</span> session<span class="op">.</span><span class="fu">newTemplate</span><span class="op">(</span>NewOrderSingleTemplate<span class="op">.</span><span class="fu">class</span><span class="op">,</span> t <span class="op">-&gt;</span> t</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">account</span><span class="op">(</span><span class="st">&quot;ACC1&quot;</span><span class="op">).</span><span class="fu">handlInst</span><span class="op">(</span><span class="ch">&#39;1&#39;</span><span class="op">).</span><span class="fu">ordType</span><span class="op">(</span>OrdType<span class="op">.</span><span class="fu">LIMIT</span><span class="op">).</span><span class="fu">timeInForce</span><span class="op">(</span>TimeInForce<span class="op">.</span><span class="fu">DAY</span><span class="op">));</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>session<span class="op">.</span><span class="fu">send</span><span class="op">(</span>tmpl<span class="op">.</span><span class="fu">clOrdId</span><span class="op">(</span>id<span class="op">).</span><span class="fu">side</span><span class="op">(</span>side<span class="op">).</span><span class="fu">symbol</span><span class="op">(</span>sym<span class="op">).</span><span class="fu">orderQty</span><span class="op">(</span>qty<span class="op">,</span> <span class="dv">0</span><span class="op">).</span><span class="fu">price</span><span class="op">(</span>px<span class="op">,</span> <span class="dv">2</span><span class="op">)</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>                 <span class="op">.</span><span class="fu">transactTime</span><span class="op">(</span>session<span class="op">.</span><span class="fu">epochNanos</span><span class="op">()));</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co">// 3. Generic (dictionary-free) writer for tools and dynamic dialects.</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>session<span class="op">.</span><span class="fu">sendGeneric</span><span class="op">(</span><span class="ch">&#39;D&#39;</span><span class="op">,</span> w <span class="op">-&gt;</span> w<span class="op">.</span><span class="fu">add</span><span class="op">(</span><span class="dv">11</span><span class="op">,</span> id<span class="op">).</span><span class="fu">add</span><span class="op">(</span><span class="dv">54</span><span class="op">,</span> <span class="ch">&#39;1&#39;</span><span class="op">).</span><span class="fu">add</span><span class="op">(</span><span class="dv">55</span><span class="op">,</span> <span class="st">&quot;VOD.L&quot;</span><span class="op">));</span></span></code></pre></div>
+<p>To stay garbage-free, the lambdas passed to <code>send</code> must be
+<strong>non-capturing</strong>: they are then single static instances.
+They receive per-send values through the encoder or session state. Code
+that captures local variables allocates a lambda per call, which
+ArchUnit flags in <code>@HotPath</code> classes. The alternative is an
+explicit pre-allocated <code>EncoderCallback</code> object with
+fields.</p>
+<p>The session stamps BeginString, CompIDs, MsgSeqNum, SendingTime and
+the trailer. Applications never set them.</p>
+<h2 id="sending">Sending</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Call site</th>
+<th>Path</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Inside a callback, on the shard thread</td>
+<td>Direct encode into the send buffer</td>
+<td>Lowest: no hand-off</td>
+</tr>
+<tr class="even">
+<td><code>Session.send</code> from another thread</td>
+<td>Body encoded on the caller's thread into a claimed slot of the
+shard's off-heap MPSC ring; the shard stamps the header and writes on
+its next loop iteration</td>
+<td>One hand-off (~150–400 ns + loop latency)</td>
+</tr>
+<tr class="odd">
+<td><code>Engine.send(SessionId, …)</code></td>
+<td>Lookup + as above</td>
+<td>Same, plus a primitive-map lookup</td>
+</tr>
+</tbody>
+</table>
+<p>Return values: a <code>long</code>. On the shard thread a value ≥ 0
+is the assigned sequence number. From other threads a value ≥ 0 is a
+send ticket; the sequence number is reported via <code>onSent</code> if
+subscribed. Negative values are <code>Status</code> codes:
+<code>NOT_LOGGED_ON</code> (configurable: queue until logon, or fail),
+<code>BACKPRESSURE</code>, <code>MESSAGE_TOO_LARGE</code>,
+<code>VALIDATION_FAILED</code> (when outbound validation is
+enabled).</p>
+<h2 id="engine-lifecycle">Engine lifecycle</h2>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode java"><code class="sourceCode java"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">static</span> <span class="dt">void</span> <span class="fu">main</span><span class="op">(</span><span class="bu">String</span><span class="op">[]</span> args<span class="op">)</span> <span class="kw">throws</span> <span class="bu">Exception</span> <span class="op">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    Settings settings <span class="op">=</span> Settings<span class="op">.</span><span class="fu">load</span><span class="op">(</span>Path<span class="op">.</span><span class="fu">of</span><span class="op">(</span><span class="st">&quot;sessions.cfg&quot;</span><span class="op">));</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    OrderGateway app <span class="op">=</span> <span class="kw">new</span> <span class="fu">OrderGateway</span><span class="op">();</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span> <span class="op">(</span>Engine engine <span class="op">=</span> Engine<span class="op">.</span><span class="fu">create</span><span class="op">(</span>settings<span class="op">,</span> app<span class="op">))</span> <span class="op">{</span>   <span class="co">// validates, creates sessions, maps journals</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        engine<span class="op">.</span><span class="fu">warmUp</span><span class="op">();</span>                                   <span class="co">// drives every hot path until C2-compiled</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        engine<span class="op">.</span><span class="fu">start</span><span class="op">();</span>                                    <span class="co">// starts shards + service thread; initiators connect</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        ShutdownSignal<span class="op">.</span><span class="fu">await</span><span class="op">();</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        engine<span class="op">.</span><span class="fu">stop</span><span class="op">(</span>StopMode<span class="op">.</span><span class="fu">GRACEFUL_LOGOUT</span><span class="op">,</span> <span class="bu">Duration</span><span class="op">.</span><span class="fu">ofSeconds</span><span class="op">(</span><span class="dv">5</span><span class="op">));</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>Engine</code> replaces QuickFIX/J's
+<code>SocketInitiator</code>, <code>SocketAcceptor</code> and their
+<code>Threaded*</code> variants: roles are per session, and threading is
+configuration (<a
+href="adr/0002-shard-per-core-threading.html">ADR-0002</a>).</p>
+<h2 id="quickfixj-migration-shim-fr-api-04">QuickFIX/J migration shim
+(FR-API-04)</h2>
+<p>The <code>turingfix-compat-qfj</code> module lets an existing
+QuickFIX/J application run on TuringFix with
+<strong>source-level</strong> changes limited to its bootstrap code:</p>
+<ul>
+<li>It implements QuickFIX/J's <code>quickfix.Application</code>
+callback contract on top of the TuringFix engine. It creates real
+QuickFIX/J <code>quickfix.Message</code> objects (using
+<code>quickfixj-core</code>'s message classes) from TuringFix views, and
+translates <code>Decision</code>s to and from QuickFIX/J exceptions
+(<code>RejectLogon</code>, <code>DoNotSend</code>,
+<code>FieldNotFound</code>, <code>IncorrectTagValue</code>,
+<code>UnsupportedMessageType</code>).</li>
+<li>It provides <code>io.turingfix.compat.qfj.TfxInitiator</code> /
+<code>TfxAcceptor</code>, which take QuickFIX/J's
+<code>SessionSettings</code>, <code>Application</code>,
+<code>MessageStoreFactory</code>-style arguments, plus a
+<code>Session.sendToTarget</code> equivalent.</li>
+<li><code>MessageCracker</code> subclasses work unchanged.</li>
+<li>It is <strong>convenient, not zero-GC</strong>: it allocates exactly
+as QuickFIX/J does, but still benefits from TuringFix's session layer,
+journal and transport.</li>
+</ul>
+<p>Migration path: switch the bootstrap to <code>TfxInitiator</code>
+(hours), confirm behaviour with the acceptance and interop suites, then
+move hot handlers to native flyweights one at a time (days), measuring
+with <code>tfxbench</code> and JFR allocation profiles.</p>
+<p>Coverage target: the QuickFIX/J <code>quickfixj-examples</code>
+applications (Banzai, Executor, OrderMatch) run on the shim and pass
+their scenarios. This is an M9 exit criterion.</p>
+<h2 id="examples-shipped-in-examples">Examples (shipped in
+<code>examples/</code>)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Example</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tradeclient</code></td>
+<td>Initiator; interactive order entry; encoders</td>
+</tr>
+<tr class="even">
+<td><code>executor</code></td>
+<td>Acceptor that fills every order; dispatch + templates</td>
+</tr>
+<tr class="odd">
+<td><code>ordermatch</code></td>
+<td>Small matching engine; multiple sessions; market data</td>
+</tr>
+<tr class="even">
+<td><code>dualstack</code></td>
+<td>The same handler over FIX 4.4 tagvalue and FIXP-SBE, switched by
+configuration</td>
+</tr>
+<tr class="odd">
+<td><code>qfj-port</code></td>
+<td>A QuickFIX/J application (Banzai-style) running on the shim</td>
+</tr>
+<tr class="even">
+<td><code>latency-probe</code></td>
+<td>Ping-pong between two engines with histogram output and a GC-count
+check</td>
+</tr>
+</tbody>
+</table>
+</article>
+
+    <footer class="pager"><a class="prev" href="13-configuration.html">← Configuration</a><a class="next" href="15-observability-and-metrics.html">Observability and Metrics →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

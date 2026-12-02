@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vision and Goals · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Overview</span><span class="crumb-sep">/</span>Vision and Goals</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li class="current"><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Overview</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#vision-and-goals" id="toc-vision-and-goals">Vision and
+Goals</a>
+<ul>
+<li><a href="#problem-statement" id="toc-problem-statement">Problem
+statement</a></li>
+<li><a href="#vision" id="toc-vision">Vision</a></li>
+<li><a href="#goals" id="toc-goals">Goals</a></li>
+<li><a href="#non-goals" id="toc-non-goals">Non-goals</a></li>
+<li><a href="#success-metrics" id="toc-success-metrics">Success
+metrics</a></li>
+<li><a href="#positioning-against-existing-engines"
+id="toc-positioning-against-existing-engines">Positioning against
+existing engines</a></li>
+<li><a href="#guiding-principles" id="toc-guiding-principles">Guiding
+principles</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="vision-and-goals">Vision and Goals</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 11)</p>
+</blockquote>
+<h2 id="problem-statement">Problem statement</h2>
+<p>FIX is the common language of electronic trading. Almost every
+buy-side firm, broker, exchange and venue speaks it. On the JVM, which
+runs a large share of trading platforms, the choice of engine is usually
+one of these:</p>
+<ol type="1">
+<li><strong>QuickFIX/J.</strong> Complete, free and very widely used,
+but designed around an object-per-field message model,
+<code>String</code> maps and lock-protected sessions. It allocates
+heavily per message, so latency is dominated by garbage collection and
+copying. Tail latency is unpredictable under load.</li>
+<li><strong>Artio</strong> (open source, Apache-2.0). Zero-GC and fast,
+but built as an engine/library pair over Aeron, which brings an
+architectural style and operational footprint of its own. Its API and
+configuration are unlike QuickFIX/J's.</li>
+<li><strong>Commercial engines</strong> (Chronicle FIX, OnixS Java,
+B2BITS FIX Antenna Java, …). Fast and supported, but closed, licensed
+per deployment, and each with a proprietary API.</li>
+</ol>
+<p>There is a gap: <strong>an open, QuickFIX/J-compatible Java engine
+with a zero-GC steady state</strong>, which also speaks the FIX Trading
+Community's modern high-performance standards (SBE, SOFH, FIXP)
+natively, and proves both its compliance and its speed with public,
+reproducible evidence.</p>
+<h2 id="vision">Vision</h2>
+<blockquote>
+<p><strong>TuringFix is the FIX engine a QuickFIX/J team can switch to
+in days, and then never see a GC pause from again.</strong></p>
+</blockquote>
+<p>TuringFix is:</p>
+<ul>
+<li><strong>Complete.</strong> Every FIX version and session profile
+QuickFIX/J supports, with the same settings vocabulary and a
+source-level migration shim.</li>
+<li><strong>Zero-GC by construction.</strong> No allocation on the hot
+path after warm-up, no locks, and no copies between socket and
+application. Predictable tail latency, not just a good median.</li>
+<li><strong>Future-proof Java.</strong> Java 21 LTS baseline; standard
+JDK APIs only (VarHandles, then the Foreign Function &amp; Memory API).
+No <code>sun.misc.Unsafe</code>, no <code>--add-opens</code>.</li>
+<li><strong>Modern in standards.</strong> One schema drives both classic
+tagvalue and the binary stack (SBE + SOFH + FIXP). Applications are
+written once and run on either.</li>
+<li><strong>Provably correct.</strong> Compliance is demonstrated by an
+executable conformance suite (ISO 3531-3 session test cases plus the
+QuickFIX acceptance scenarios), run in CI on every commit.</li>
+<li><strong>Measured, not claimed.</strong> A public, reproducible
+benchmark harness compares TuringFix with QuickFIX/J, Artio and
+Philadelphia. It publishes full latency distributions <strong>and GC
+counts</strong>.</li>
+</ul>
+<h2 id="goals">Goals</h2>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Goal</th>
+<th>How we will know</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>G1</td>
+<td><strong>QuickFIX/J feature parity</strong> for the session layer,
+application versions, validation, persistence and configuration</td>
+<td>Parity checklist in <a href="03-fix-standards-support.html">FIX
+Standards Support Matrix</a> is 100% green</td>
+</tr>
+<tr class="even">
+<td>G2</td>
+<td><strong>≥ 10× lower latency than QuickFIX/J</strong>,
+application-to-wire, same JVM, hardware and message</td>
+<td>Benchmark suite <code>bench/e2e</code>, p50 and p99</td>
+</tr>
+<tr class="odd">
+<td>G3</td>
+<td><strong>Zero GC in steady state, deterministic tail</strong>: no GC
+events during a 1-hour steady-state run; p99.9 within 4× of p50</td>
+<td>GC MXBean counts, Epsilon-GC runs, HdrHistogram output
+(coordinated-omission-corrected)</td>
+</tr>
+<tr class="even">
+<td>G4</td>
+<td><strong>Smaller messages without leaving the standards</strong>:
+native SBE/SOFH/FIXP, generated from the same schema as tagvalue</td>
+<td>Wire-size report per message type; FIXP conformance scenarios</td>
+</tr>
+<tr class="odd">
+<td>G5</td>
+<td><strong>Provable compliance</strong>: all mandatory ISO 3531-3 test
+cases and the QuickFIX acceptance suite pass</td>
+<td>CI conformance job</td>
+</tr>
+<tr class="even">
+<td>G6</td>
+<td><strong>High assurance</strong>: ≥ 90% line and ≥ 80% branch
+coverage on core modules; continuous fuzzing of every decoder</td>
+<td>JaCoCo report; Jazzer corpus growth</td>
+</tr>
+<tr class="odd">
+<td>G7</td>
+<td><strong>Easy adoption</strong>: QuickFIX/J-compatible settings files
+and a source-level <code>quickfix.*</code> migration shim</td>
+<td>QuickFIX/J example apps run on the shim with minimal changes</td>
+</tr>
+<tr class="even">
+<td>G8</td>
+<td><strong>Operable in production</strong>: journal, admin interface
+(CLI + JMX), metrics, JFR events, log decoder</td>
+<td>Operations runbook exercised in soak tests</td>
+</tr>
+</tbody>
+</table>
+<h2 id="non-goals">Non-goals</h2>
+<p>These are out of scope for 1.0. Some may return as post-1.0 features
+(see the <a href="roadmap/implementation-roadmap.html">Implementation
+Roadmap</a>).</p>
+<ul>
+<li><strong>An order management system, matching engine or algo
+framework.</strong> TuringFix moves FIX messages; business logic belongs
+to the application.</li>
+<li><strong>A FIX router or hub with a rules engine.</strong> Possible
+later as a separate product built on the engine.</li>
+<li><strong>FIXML, FIX JSON, GPB or ASN.1 encodings on the hot
+path.</strong> Possibly offered later for tooling and post-trade
+use.</li>
+<li><strong>FAST market-data decoding.</strong> Legacy, largely replaced
+by SBE. Post-1.0 candidate.</li>
+<li><strong>Kernel-bypass native transports (TCPDirect, ef_vi, io_uring)
+in 1.0.</strong> Solarflare/AMD Onload works transparently with the JVM.
+Native transports via FFM downcalls (Java 22+) are post-1.0.</li>
+<li><strong>GraalVM native-image builds.</strong> Post-1.0
+candidate.</li>
+<li><strong>Non-JVM language bindings.</strong> JVM languages (Kotlin,
+Scala) use the Java API directly.</li>
+</ul>
+<h2 id="success-metrics">Success metrics</h2>
+<p>Headline targets for the 1.0 release, measured with the methodology
+in <a href="17-performance-engineering.html">Performance Engineering</a>
+on HotSpot C2, after warm-up:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Metric</th>
+<th>Target</th>
+<th>Reference point</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tagvalue decode + validate, ExecutionReport (~200 bytes), single
+core</td>
+<td><strong>≤ 250 ns</strong></td>
+<td>QuickFIX/J: several µs plus allocation per message</td>
+</tr>
+<tr class="even">
+<td>Tagvalue encode from template, NewOrderSingle</td>
+<td><strong>≤ 120 ns</strong></td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>SBE decode, NewOrderSingle</td>
+<td><strong>≤ 40 ns</strong></td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Application-to-wire latency, kernel TCP</td>
+<td>p50 <strong>≤ 2 µs</strong>, p99 <strong>≤ 6 µs</strong></td>
+<td>QuickFIX C++ p50 ≈ 7.3 µs (Onload, published benchmark)</td>
+</tr>
+<tr class="odd">
+<td>Application-to-wire latency, Onload</td>
+<td>p50 <strong>≤ 1 µs</strong>, p99 <strong>≤ 3 µs</strong></td>
+<td>Artio-class</td>
+</tr>
+<tr class="even">
+<td>Heap allocation on shard threads after warm-up</td>
+<td><strong>0 bytes / message</strong></td>
+<td>Verified by <code>AllocationGuard</code> and Epsilon-GC runs</td>
+</tr>
+<tr class="odd">
+<td>GC events during a 1-hour steady-state benchmark</td>
+<td><strong>0</strong></td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Throughput, one session, loopback</td>
+<td><strong>≥ 1 M msg/s</strong></td>
+<td>QuickFIX/J: well below</td>
+</tr>
+<tr class="odd">
+<td>ISO 3531-3 mandatory test cases</td>
+<td><strong>100% pass</strong></td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Line / branch coverage (core modules)</td>
+<td><strong>≥ 90% / ≥ 80%</strong></td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>Code size at 1.0</td>
+<td><strong>≈ 40K lines</strong> (source + tests + tools)</td>
+<td>See roadmap budget</td>
+</tr>
+</tbody>
+</table>
+<p>These targets are hypotheses to be validated. If one proves
+unrealistic, the design records the measured reason in an ADR and
+revises it. Targets are never silently dropped.</p>
+<h2 id="positioning-against-existing-engines">Positioning against
+existing engines</h2>
+<table>
+<thead>
+<tr class="header">
+<th></th>
+<th>QuickFIX/J</th>
+<th>Artio</th>
+<th>Philadelphia</th>
+<th>Commercial Java</th>
+<th><strong>TuringFix</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Language</td>
+<td>Java</td>
+<td>Java</td>
+<td>Java</td>
+<td>Java</td>
+<td><strong>Java 21+</strong></td>
+</tr>
+<tr class="even">
+<td>FIX 4.0–5.0 SP2 + FIXT</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="odd">
+<td>Zero-GC steady state</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓ (codec)</td>
+<td>✓</td>
+<td><strong>✓ (verified in CI)</strong></td>
+</tr>
+<tr class="even">
+<td>No <code>sun.misc.Unsafe</code> / <code>--add-opens</code></td>
+<td>✓</td>
+<td>✗ (via Agrona)</td>
+<td>✓</td>
+<td>varies</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="odd">
+<td>QuickFIX/J-compatible settings + API shim</td>
+<td>—</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="even">
+<td>SBE + FIXP</td>
+<td>✗</td>
+<td>✓ (venue-specific)</td>
+<td>✗</td>
+<td>add-on</td>
+<td><strong>✓ (schema-driven)</strong></td>
+</tr>
+<tr class="odd">
+<td>Orchestra input</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>some</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="even">
+<td>Executable conformance suite</td>
+<td>acceptance tests</td>
+<td>partial</td>
+<td>✗</td>
+<td>private</td>
+<td><strong>ISO 3531-3 + acceptance</strong></td>
+</tr>
+<tr class="odd">
+<td>Public reproducible benchmarks with GC counts</td>
+<td>✗</td>
+<td>partial</td>
+<td>partial</td>
+<td>vendor-run</td>
+<td><strong>✓</strong></td>
+</tr>
+<tr class="even">
+<td>Licence</td>
+<td>QuickFIX licence</td>
+<td>Apache-2.0</td>
+<td>Apache-2.0</td>
+<td>commercial</td>
+<td><strong>Apache-2.0 (proposed)</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="guiding-principles">Guiding principles</h2>
+<ol type="1">
+<li><strong>Standards first.</strong> When we want something faster or
+smaller, we look for the FIX standard that already does it (SBE, FIXP,
+SOFH, Orchestra) before inventing anything.</li>
+<li><strong>Garbage is a bug.</strong> Any steady-state allocation on a
+shard thread is a defect with a failing test, not a tuning issue (<a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>).</li>
+<li><strong>Standard JDK only.</strong> No internal or deprecated JDK
+APIs. If the JDK cannot do it safely, it is optional, isolated and
+documented.</li>
+<li><strong>The hot path is sacred.</strong> No allocation, no locks, no
+syscalls except the I/O itself, no exceptions, no megamorphic calls in
+tight loops. Anything else moves off-thread.</li>
+<li><strong>Correctness is executable.</strong> A requirement without a
+test does not exist. Every session rule in the spec maps to a
+conformance scenario.</li>
+<li><strong>Measure everything; trust nothing.</strong> Every
+performance claim links to a benchmark, its JVM flags, hardware and raw
+histogram.</li>
+<li><strong>Familiar outside, clever inside.</strong> The public API and
+settings should feel like QuickFIX/J; the cleverness lives beneath
+them.</li>
+<li><strong>Small, reviewable steps.</strong> Design and implementation
+land in small commits, each building, tested and documented.</li>
+</ol>
+</article>
+
+    <footer class="pager"><a class="prev" href="00-index.html">← TuringFix Design</a><a class="next" href="02-requirements.html">Requirements →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

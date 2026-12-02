@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>References · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Appendix</span><span class="crumb-sep">/</span>References</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="../00-index.html">TuringFix Design</a></li>
+<li><a href="../01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="../02-requirements.html">Requirements</a></li>
+<li><a href="../03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="../04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="../19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="../20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="../05-core-runtime.html">Core Runtime</a></li>
+<li><a href="../18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="../06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="../07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="../08-session-layer.html">Session Layer</a></li>
+<li><a href="../09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="../10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="../11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="../12-security.html">Security</a></li>
+<li><a href="../13-configuration.html">Configuration</a></li>
+<li><a href="../14-application-api.html">Application API</a></li>
+<li><a href="../15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="../16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="../17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="../roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="../adr/README.html">Architecture Decision Records</a></li>
+<li><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="../adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="../adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="../appendix/glossary.html">Glossary</a></li>
+<li class="current"><a href="../appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Appendix</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#references" id="toc-references">References</a>
+<ul>
+<li><a href="#fix-standards" id="toc-fix-standards">FIX
+standards</a></li>
+<li><a href="#engines-and-libraries-studied"
+id="toc-engines-and-libraries-studied">Engines and libraries
+studied</a></li>
+<li><a href="#java-platform-and-zero-gc-references"
+id="toc-java-platform-and-zero-gc-references">Java platform and zero-GC
+references</a></li>
+<li><a href="#papers-talks-and-articles"
+id="toc-papers-talks-and-articles">Papers, talks and articles</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="references">References</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 15)</p>
+</blockquote>
+<h2 id="fix-standards">FIX standards</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FIX Technical Standards overview (session, encodings, framing,
+security, Orchestra)</td>
+<td><a
+href="https://fixtrading.org/?p=57503">https://fixtrading.org/?p=57503</a></td>
+</tr>
+<tr class="even">
+<td>FIX TagValue Encoding (ISO 3531-1:2022)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57547">https://www.fixtrading.org/?p=57547</a>
+· <a
+href="https://www.iso.org/standard/81510.html">https://www.iso.org/standard/81510.html</a></td>
+</tr>
+<tr class="odd">
+<td>FIX Session Layer (ISO 3531-2)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57539">https://www.fixtrading.org/?p=57539</a></td>
+</tr>
+<tr class="even">
+<td>FIX Session Layer Test Cases (ISO 3531-3:2022)</td>
+<td><a
+href="https://www.fixtrading.org/?p=59109">https://www.fixtrading.org/?p=59109</a>
+· <a
+href="https://www.iso.org/standard/81512.html">https://www.iso.org/standard/81512.html</a></td>
+</tr>
+<tr class="odd">
+<td>Simple Binary Encoding (SBE) 1.0 / 2.0 RC2; ISO/IEC SBE (2025)</td>
+<td><a
+href="https://www.fixtrading.org/standards/sbe/">https://www.fixtrading.org/standards/sbe/</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fix-simple-binary-encoding">https://github.com/FIXTradingCommunity/fix-simple-binary-encoding</a></td>
+</tr>
+<tr class="even">
+<td>FIX Performance Session Layer (FIXP) 1.1</td>
+<td><a
+href="https://www.fixtrading.org/standards/fixp">https://www.fixtrading.org/standards/fixp</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fixp-specification">https://github.com/FIXTradingCommunity/fixp-specification</a></td>
+</tr>
+<tr class="odd">
+<td>Simple Open Framing Header (SOFH)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57543">https://www.fixtrading.org/?p=57543</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fix-simple-open-framing-header">https://github.com/FIXTradingCommunity/fix-simple-open-framing-header</a></td>
+</tr>
+<tr class="even">
+<td>FIX-over-TLS (FIXS)</td>
+<td><a
+href="https://www.fixtrading.org/standards/fixs/">https://www.fixtrading.org/standards/fixs/</a></td>
+</tr>
+<tr class="odd">
+<td>FIX Orchestra 1.0 (1.1 RC2)</td>
+<td><a
+href="https://www.fixtrading.org/?p=57523">https://www.fixtrading.org/?p=57523</a>
+· <a
+href="https://github.com/FIXTradingCommunity/fix-orchestra">https://github.com/FIXTradingCommunity/fix-orchestra</a></td>
+</tr>
+<tr class="even">
+<td>FIX Latest (application layer)</td>
+<td><a
+href="https://fixtrading.org/?p=57503">https://fixtrading.org/?p=57503</a>
+(links to the FIX Latest online specification)</td>
+</tr>
+<tr class="odd">
+<td>FAST 1.1</td>
+<td><a
+href="https://www.fixtrading.org/?p=12536">https://www.fixtrading.org/?p=12536</a></td>
+</tr>
+<tr class="even">
+<td>FIXimate (field and message browser)</td>
+<td><a
+href="https://fiximate.fixtrading.org/">https://fiximate.fixtrading.org/</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="engines-and-libraries-studied">Engines and libraries
+studied</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Project</th>
+<th>Relevance</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>QuickFIX (C++), QuickFIX/J, QuickFIX/n, QuickFIX/Go</td>
+<td>Feature-parity reference; settings vocabulary; acceptance suite</td>
+<td><a
+href="https://github.com/quickfix/quickfix">https://github.com/quickfix/quickfix</a>
+· <a
+href="https://github.com/quickfix-j/quickfixj">https://github.com/quickfix-j/quickfixj</a>
+· <a
+href="https://github.com/connamara/quickfixn">https://github.com/connamara/quickfixn</a>
+· <a
+href="https://github.com/quickfixgo/quickfix">https://github.com/quickfixgo/quickfix</a></td>
+</tr>
+<tr class="even">
+<td>Artio</td>
+<td>Engine/library split over Aeron; zero-allocation Java;
+FIXP/iLink3</td>
+<td><a
+href="https://github.com/real-logic/artio">https://github.com/real-logic/artio</a></td>
+</tr>
+<tr class="odd">
+<td>Fix8</td>
+<td>Schema-compiled C++ codecs; published encode/decode figures</td>
+<td><a
+href="https://github.com/fix8/fix8">https://github.com/fix8/fix8</a> ·
+<a
+href="http://fix8.org/performance.html">http://fix8.org/performance.html</a></td>
+</tr>
+<tr class="even">
+<td>hffix</td>
+<td>Header-only zero-copy C++ parser design</td>
+<td><a
+href="https://github.com/jamesdbrock/hffix">https://github.com/jamesdbrock/hffix</a></td>
+</tr>
+<tr class="odd">
+<td>llfix and fix-engine-benchmarks</td>
+<td>Reproducible cross-engine latency methodology</td>
+<td><a
+href="https://github.com/CorewareLtd/fix-engine-benchmarks">https://github.com/CorewareLtd/fix-engine-benchmarks</a></td>
+</tr>
+<tr class="even">
+<td>NexusFix</td>
+<td>C++23 SIMD/zero-copy parsing results</td>
+<td><a
+href="https://github.com/StratCraftsAI/NexusFix">https://github.com/StratCraftsAI/NexusFix</a></td>
+</tr>
+<tr class="odd">
+<td>SwiftFIX</td>
+<td>AVX2 stream splitting; per-message hardware counters</td>
+<td><a
+href="https://github.com/jtl06/SwiftFIX">https://github.com/jtl06/SwiftFIX</a></td>
+</tr>
+<tr class="even">
+<td>Philadelphia</td>
+<td>JVM engine: lazy parsing, send templates</td>
+<td><a
+href="https://github.com/paritytrading/philadelphia">https://github.com/paritytrading/philadelphia</a></td>
+</tr>
+<tr class="odd">
+<td>FerrumFIX / HotFIX</td>
+<td>Rust FIX layering (OSI-style separation)</td>
+<td><a
+href="https://github.com/ferrumfix/ferrumfix">https://github.com/ferrumfix/ferrumfix</a>
+· <a href="https://docs.rs/hotfix">https://docs.rs/hotfix</a></td>
+</tr>
+<tr class="even">
+<td>Simple Binary Encoding (Real Logic)</td>
+<td>Reference SBE implementation and codegen approach</td>
+<td><a
+href="https://github.com/real-logic/simple-binary-encoding">https://github.com/real-logic/simple-binary-encoding</a></td>
+</tr>
+<tr class="odd">
+<td>Aeron / Agrona</td>
+<td>Lock-free rings, back-pressure, design principles</td>
+<td><a
+href="https://github.com/real-logic/aeron">https://github.com/real-logic/aeron</a></td>
+</tr>
+<tr class="even">
+<td>OnixS FIX Engine performance comparisons</td>
+<td>Commercial reference numbers vs QuickFIX</td>
+<td><a
+href="https://help.onixs.biz/kb/onixs-fix-engine-c-vs-quickfix-c-performance-comparison">https://help.onixs.biz/kb/onixs-fix-engine-c-vs-quickfix-c-performance-comparison</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="java-platform-and-zero-gc-references">Java platform and zero-GC
+references</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Reference</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>JEP 454: Foreign Function &amp; Memory API (final in JDK 22) — <a
+href="https://openjdk.org/jeps/454">https://openjdk.org/jeps/454</a></td>
+<td>Off-heap <code>MemorySegment</code>, mapped journals, future native
+pollers</td>
+</tr>
+<tr class="even">
+<td>JEP 471 / JEP 498: deprecation of, and warnings on,
+<code>sun.misc.Unsafe</code> memory access — <a
+href="https://openjdk.org/jeps/471">https://openjdk.org/jeps/471</a> ·
+<a
+href="https://openjdk.org/jeps/498">https://openjdk.org/jeps/498</a></td>
+<td>Why the core uses VarHandles / FFM and no Unsafe (ADR-0009)</td>
+</tr>
+<tr class="odd">
+<td>JEP 508 / JEP 529: Vector API (tenth and eleventh incubator) — <a
+href="https://openjdk.org/jeps/508">https://openjdk.org/jeps/508</a> ·
+<a
+href="https://openjdk.org/jeps/529">https://openjdk.org/jeps/529</a></td>
+<td>Optional SIMD scanner module</td>
+</tr>
+<tr class="even">
+<td>JEP 318: Epsilon, a no-op garbage collector — <a
+href="https://openjdk.org/jeps/318">https://openjdk.org/jeps/318</a></td>
+<td>Zero-allocation proof in tests</td>
+</tr>
+<tr class="odd">
+<td><code>java.nio.channels.Selector#select(Consumer)</code> (JDK 11+)
+and Agrona issue #281 — <a
+href="https://github.com/real-logic/agrona/issues/281">https://github.com/real-logic/agrona/issues/281</a></td>
+<td>Garbage-free selector loop</td>
+</tr>
+<tr class="even">
+<td>Agrona (Real Logic / Aeron) — <a
+href="https://github.com/aeron-io/agrona">https://github.com/aeron-io/agrona</a></td>
+<td>Reference algorithms for rings, primitive collections and
+buffers</td>
+</tr>
+<tr class="odd">
+<td>Artio — <a
+href="https://github.com/real-logic/artio">https://github.com/real-logic/artio</a></td>
+<td>Zero-GC Java FIX engine; comparison target</td>
+</tr>
+<tr class="even">
+<td>QuickFIX/J — <a
+href="https://github.com/quickfix-j/quickfixj">https://github.com/quickfix-j/quickfixj</a></td>
+<td>Settings vocabulary, <code>Application</code> contract, migration
+target, interop peer</td>
+</tr>
+<tr class="odd">
+<td>Philadelphia — <a
+href="https://github.com/paritytrading/philadelphia">https://github.com/paritytrading/philadelphia</a></td>
+<td>Lean zero-allocation Java FIX engine; comparison target</td>
+</tr>
+<tr class="even">
+<td>JMH, jcstress (OpenJDK Code Tools) — <a
+href="https://github.com/openjdk/jmh">https://github.com/openjdk/jmh</a>
+· <a
+href="https://github.com/openjdk/jcstress">https://github.com/openjdk/jcstress</a></td>
+<td>Benchmarks and concurrency testing</td>
+</tr>
+<tr class="odd">
+<td>Jazzer — <a
+href="https://github.com/CodeIntelligenceTesting/jazzer">https://github.com/CodeIntelligenceTesting/jazzer</a></td>
+<td>Coverage-guided fuzzing for Java</td>
+</tr>
+<tr class="even">
+<td>async-profiler — <a
+href="https://github.com/async-profiler/async-profiler">https://github.com/async-profiler/async-profiler</a></td>
+<td>CPU and allocation profiling</td>
+</tr>
+</tbody>
+</table>
+<h2 id="papers-talks-and-articles">Papers, talks and articles</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Reference</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>M. Thompson et al., <em>Disruptor: High performance alternative to
+bounded queues for exchanging data between concurrent threads</em>
+(LMAX, 2011)</td>
+<td>Ring design, single-writer principle, cache-line padding</td>
+</tr>
+<tr class="even">
+<td>G. Langdale, D. Lemire, <em>Parsing Gigabytes of JSON per
+Second</em> (VLDB Journal, 2019), arXiv:1902.08318</td>
+<td>SIMD structural-character scanning applied to
+SOH/<code>=</code></td>
+</tr>
+<tr class="odd">
+<td>D. Lemire et al., SWAR and fast integer parsing techniques
+(lemire.me blog)</td>
+<td>Branch-free tag and integer parsing</td>
+</tr>
+<tr class="even">
+<td>G. Tene, <em>How NOT to Measure Latency</em> (talk) and
+HdrHistogram</td>
+<td>Coordinated omission; percentile reporting</td>
+</tr>
+<tr class="odd">
+<td>J. Axboe, <em>Efficient IO with io_uring</em> (2019)</td>
+<td>Post-1.0 native poller via FFM</td>
+</tr>
+<tr class="even">
+<td>M. Thompson, <em>Mechanical Sympathy</em> (blog) and the LMAX
+architecture (M. Fowler, 2011)</td>
+<td>Single-writer, zero-GC Java trading design</td>
+</tr>
+<tr class="odd">
+<td>Aeron Design Principles (wiki)</td>
+<td>Lock-free, non-blocking, single-writer, back-pressure, garbage-free
+in steady state</td>
+</tr>
+<tr class="even">
+<td>Seastar shared-nothing design (ScyllaDB)</td>
+<td>Shard-per-core architecture</td>
+</tr>
+<tr class="odd">
+<td>A-Team Insight, high-performance FIX messaging consortium
+benchmarks</td>
+<td>Historical commercial vs open-source latency gap</td>
+</tr>
+<tr class="even">
+<td>TuringFix research note 01: <em>Open-source FIX engine
+landscape</em> (project docs)</td>
+<td>Survey of engines, metrics and standards that motivated this
+design</td>
+</tr>
+</tbody>
+</table>
+</article>
+
+    <footer class="pager"><a class="prev" href="../appendix/glossary.html">← Glossary</a><span></span></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="../site.js"></script>
+</body>
+</html>

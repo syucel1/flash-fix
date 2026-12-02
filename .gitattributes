@@ -1,0 +1,7 @@
+# Normalise line endings in the repository; check out with native endings.
+* text=auto
+*.sh   text eol=lf
+*.py   text eol=lf
+*.pdf  binary
+*.png  binary
+*.svg  text

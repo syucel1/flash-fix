@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Appendix</span><span class="crumb-sep">/</span>Glossary</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="../00-index.html">TuringFix Design</a></li>
+<li><a href="../01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="../02-requirements.html">Requirements</a></li>
+<li><a href="../03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="../04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="../19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="../20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="../05-core-runtime.html">Core Runtime</a></li>
+<li><a href="../18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="../06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="../07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="../08-session-layer.html">Session Layer</a></li>
+<li><a href="../09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="../10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="../11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="../12-security.html">Security</a></li>
+<li><a href="../13-configuration.html">Configuration</a></li>
+<li><a href="../14-application-api.html">Application API</a></li>
+<li><a href="../15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="../16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="../17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="../roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="../adr/README.html">Architecture Decision Records</a></li>
+<li><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="../adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="../adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li class="current"><a href="../appendix/glossary.html">Glossary</a></li>
+<li><a href="../appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Appendix</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#glossary" id="toc-glossary">Glossary</a></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="glossary">Glossary</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 11);
+extended as later documents add terms.</p>
+</blockquote>
+<table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Acceptor</strong></td>
+<td>The side of a FIX session that listens for connections and responds
+to Logon; usually the sell side or venue.</td>
+</tr>
+<tr class="even">
+<td><strong>Admin message</strong></td>
+<td>A session-level message: Logon, Logout, Heartbeat, TestRequest,
+ResendRequest, Reject, SequenceReset.</td>
+</tr>
+<tr class="odd">
+<td><strong>Allocation guard</strong></td>
+<td>Test helper that measures a thread's allocated bytes
+(<code>ThreadMXBean.getThreadAllocatedBytes</code>) around a scenario
+and fails if any were allocated.</td>
+</tr>
+<tr class="even">
+<td><strong>Application-to-wire latency</strong></td>
+<td>Time from the application calling <code>send</code> to the last byte
+being handed to the NIC (or kernel). The headline latency metric.</td>
+</tr>
+<tr class="odd">
+<td><strong>ApplVerID</strong></td>
+<td>Tag 1128. Identifies the application-layer FIX version of a message
+on a FIXT 1.1 session. DefaultApplVerID (1137) sets the session
+default.</td>
+</tr>
+<tr class="even">
+<td><strong>BeginString</strong></td>
+<td>Tag 8. First field of every tagvalue message; identifies the session
+protocol version (e.g. <code>FIX.4.4</code>,
+<code>FIXT.1.1</code>).</td>
+</tr>
+<tr class="odd">
+<td><strong>BodyLength / CheckSum</strong></td>
+<td>Tags 9 and 10. Byte count of the message body, and modulo-256 sum of
+all bytes before tag 10. Used for framing and integrity.</td>
+</tr>
+<tr class="even">
+<td><strong>Busy polling</strong></td>
+<td>Spinning on a socket or queue instead of blocking, trading CPU for
+latency.</td>
+</tr>
+<tr class="odd">
+<td><strong>C2</strong></td>
+<td>HotSpot's optimising JIT compiler. Hot paths must be C2-compiled
+(after warm-up) before latency is measured or sessions go live.</td>
+</tr>
+<tr class="even">
+<td><strong>Coordinated omission</strong></td>
+<td>A benchmarking error where a slow response delays the next request,
+hiding queueing delay. Corrected by measuring from the intended send
+time.</td>
+</tr>
+<tr class="odd">
+<td><strong>Data dictionary</strong></td>
+<td>Metadata describing fields, messages, components and groups for a
+FIX version; drives validation and code generation.</td>
+</tr>
+<tr class="even">
+<td><strong>Dialect</strong></td>
+<td>A counterparty-specific variant of FIX: custom fields, messages,
+enums or usage rules.</td>
+</tr>
+<tr class="odd">
+<td><strong>Epsilon GC</strong></td>
+<td>A no-op garbage collector (<code>-XX:+UseEpsilonGC</code>) that
+never reclaims memory. Used in tests: any steady-state allocation
+eventually exhausts the heap and fails the run.</td>
+</tr>
+<tr class="even">
+<td><strong>FFM API</strong></td>
+<td>Java's Foreign Function &amp; Memory API
+(<code>java.lang.foreign</code>, final in Java 22): off-heap
+<code>MemorySegment</code>s, <code>Arena</code>s, mapped files and
+native downcalls.</td>
+</tr>
+<tr class="odd">
+<td><strong>FIXP</strong></td>
+<td>FIX Performance Session Layer: a lightweight, encoding-independent
+session protocol with selectable delivery guarantees per flow.</td>
+</tr>
+<tr class="even">
+<td><strong>FIXS</strong></td>
+<td>FIX-over-TLS: the FIX standard for securing sessions with TLS.</td>
+</tr>
+<tr class="odd">
+<td><strong>FIXT</strong></td>
+<td>FIX Transport 1.1: the session layer separated from application
+versions (used with FIX 5.0+).</td>
+</tr>
+<tr class="even">
+<td><strong>Flow (FIXP)</strong></td>
+<td>One direction of a FIXP session, typed as Recoverable, Idempotent,
+Unsequenced or None.</td>
+</tr>
+<tr class="odd">
+<td><strong>Flyweight</strong></td>
+<td>A small reusable object that reads or writes fields in place over a
+buffer, instead of materialising a new object per message.</td>
+</tr>
+<tr class="even">
+<td><strong>Gap fill</strong></td>
+<td>A SequenceReset(4) with GapFillFlag(123)=Y, telling the peer to skip
+sequence numbers that will not be resent (typically admin
+messages).</td>
+</tr>
+<tr class="odd">
+<td><strong>Hot path</strong></td>
+<td>Code executed per message on the latency-critical thread. Subject to
+the no-alloc, no-lock, no-syscall rules.</td>
+</tr>
+<tr class="even">
+<td><strong>Initiator</strong></td>
+<td>The side of a FIX session that connects and sends the first Logon;
+usually the buy side.</td>
+</tr>
+<tr class="odd">
+<td><strong>IR</strong></td>
+<td>Internal Representation: TuringFix's normalised in-memory model of a
+dictionary, produced from QuickFIX XML or Orchestra.</td>
+</tr>
+<tr class="even">
+<td><strong>Journal</strong></td>
+<td>TuringFix's append-only memory-mapped log of outbound messages and
+session events, used for resends and recovery.</td>
+</tr>
+<tr class="odd">
+<td><strong>Kernel bypass</strong></td>
+<td>Networking that avoids the OS kernel on the data path (e.g.
+Solarflare Onload, TCPDirect, ef_vi, DPDK).</td>
+</tr>
+<tr class="even">
+<td><strong>Orchestra</strong></td>
+<td>FIX Orchestra: the standard for machine-readable rules of engagement
+(messages, fields, code sets, workflows).</td>
+</tr>
+<tr class="odd">
+<td><strong>PossDupFlag</strong></td>
+<td>Tag 43. Marks a message as a possible duplicate (resent). Must carry
+OrigSendingTime(122).</td>
+</tr>
+<tr class="even">
+<td><strong>Repeating group</strong></td>
+<td>A counted sequence of field sets, introduced by a NumInGroup field
+and delimited by its first field.</td>
+</tr>
+<tr class="odd">
+<td><strong>Safepoint</strong></td>
+<td>A point where the JVM can pause Java threads (for GC,
+deoptimisation, biased-lock revocation and so on). Time-to-safepoint is
+a latency source to monitor.</td>
+</tr>
+<tr class="even">
+<td><strong>SBE</strong></td>
+<td>Simple Binary Encoding: the FIX binary encoding with fixed field
+offsets and schema-driven layout.</td>
+</tr>
+<tr class="odd">
+<td><strong>Sequence number</strong></td>
+<td>MsgSeqNum (34). Per-direction counter used to detect loss and
+duplication.</td>
+</tr>
+<tr class="even">
+<td><strong>Session ID</strong></td>
+<td>The identity of a FIX session: BeginString + SenderCompID +
+TargetCompID (+ optional sub/location IDs and qualifier).</td>
+</tr>
+<tr class="odd">
+<td><strong>Shard</strong></td>
+<td>A TuringFix execution unit: one thread that owns a set of sessions
+and their sockets, run to completion.</td>
+</tr>
+<tr class="even">
+<td><strong>SOFH</strong></td>
+<td>Simple Open Framing Header: a 6-byte header giving message length
+and encoding type.</td>
+</tr>
+<tr class="odd">
+<td><strong>SOH</strong></td>
+<td>Start-of-header byte (<code>0x01</code>): the field delimiter in
+tagvalue encoding.</td>
+</tr>
+<tr class="even">
+<td><strong>Tagvalue</strong></td>
+<td>The classic FIX ASCII encoding <code>tag=value&lt;SOH&gt;</code>,
+standardised as ISO 3531-1.</td>
+</tr>
+<tr class="odd">
+<td><strong>Template (outbound)</strong></td>
+<td>A pre-serialised message in which only variable fields are patched
+before sending.</td>
+</tr>
+<tr class="even">
+<td><strong>Warm-up</strong></td>
+<td>Driving every hot path with synthetic traffic at start-up so the JIT
+compiles it and pools reach steady size before real sessions start.</td>
+</tr>
+<tr class="odd">
+<td><strong>Zero GC</strong></td>
+<td>A steady state in which no objects are allocated, so the garbage
+collector never runs. TuringFix's goal on every shard thread after
+warm-up.</td>
+</tr>
+<tr class="even">
+<td><strong>Zero-copy view</strong></td>
+<td>A view (flyweight) referring to fields inside the receive buffer
+instead of copying them.</td>
+</tr>
+</tbody>
+</table>
+</article>
+
+    <footer class="pager"><a class="prev" href="../adr/0009-off-heap-memory-and-dependencies.html">← ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a><a class="next" href="../appendix/references.html">References →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="../site.js"></script>
+</body>
+</html>

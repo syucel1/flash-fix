@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build, Packaging and Repository Layout · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Build, Packaging and Repository Layout</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li class="current"><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Architecture</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#build-packaging-and-repository-layout"
+id="toc-build-packaging-and-repository-layout">Build, Packaging and
+Repository Layout</a>
+<ul>
+<li><a href="#toolchain" id="toc-toolchain">Toolchain</a>
+<ul>
+<li><a href="#gradle-tasks" id="toc-gradle-tasks">Gradle tasks</a></li>
+</ul></li>
+<li><a href="#repository-layout" id="toc-repository-layout">Repository
+layout</a></li>
+<li><a href="#dependencies" id="toc-dependencies">Dependencies</a></li>
+<li><a href="#build-options" id="toc-build-options">Build
+options</a></li>
+<li><a href="#packaging" id="toc-packaging">Packaging</a></li>
+<li><a href="#coding-standards" id="toc-coding-standards">Coding
+standards</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="build-packaging-and-repository-layout">Build, Packaging and
+Repository Layout</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+12)<br />
+<strong>Satisfies:</strong> NFR-POR-01..03, NFR-MNT-01..03, NFR-SEC-03,
+ADR-0007, ADR-0009</p>
+</blockquote>
+<h2 id="toolchain">Toolchain</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Baseline</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Language</td>
+<td>Java 21 (<code>--release 21</code>)</td>
+<td>Java 22+ source set for the FFM implementation (multi-release JAR)
+(<a href="adr/0007-language-java-zero-gc.html">ADR-0007</a>)</td>
+</tr>
+<tr class="even">
+<td>JDKs in CI</td>
+<td>21, 25 and the latest GA (currently 26)</td>
+<td>Temurin builds; GraalVM JIT as an extra job</td>
+</tr>
+<tr class="odd">
+<td>Build</td>
+<td>Gradle (Kotlin DSL) with the wrapper</td>
+<td>Version catalog <code>gradle/libs.versions.toml</code>, convention
+plugins in <code>build-logic/</code></td>
+</tr>
+<tr class="even">
+<td>Code generation</td>
+<td><code>io.turingfix.codegen</code> Gradle plugin (built in-repo)</td>
+<td>Output under <code>build/generated/</code>, never committed</td>
+</tr>
+<tr class="odd">
+<td>Formatting and lint</td>
+<td>Spotless (google-java-format), Error Prone, ArchUnit</td>
+<td>Hot-path rules from <a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a></td>
+</tr>
+<tr class="even">
+<td>Coverage</td>
+<td>JaCoCo</td>
+<td>See <a href="16-testing-and-compliance.html">Testing and
+Compliance</a></td>
+</tr>
+<tr class="odd">
+<td>Benchmarks</td>
+<td>JMH (Gradle JMH plugin)</td>
+<td>Separate <code>bench</code> source sets</td>
+</tr>
+</tbody>
+</table>
+<h3 id="gradle-tasks">Gradle tasks</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>./gradlew build</code></td>
+<td>Compile, generate, unit + property + conformance tests, coverage
+gates, lint</td>
+</tr>
+<tr class="even">
+<td><code>./gradlew epsilonTest</code></td>
+<td>Integration tests under <code>-XX:+UseEpsilonGC</code>
+(zero-allocation proof)</td>
+</tr>
+<tr class="odd">
+<td><code>./gradlew jcstress</code></td>
+<td>Concurrency stress tests for rings and hand-offs</td>
+</tr>
+<tr class="even">
+<td><code>./gradlew fuzz</code></td>
+<td>Jazzer fuzz targets (short run; long runs in nightly CI)</td>
+</tr>
+<tr class="odd">
+<td><code>./gradlew jmh</code></td>
+<td>Micro-benchmarks</td>
+</tr>
+<tr class="even">
+<td><code>./gradlew e2eBench</code></td>
+<td>End-to-end benchmark harness (<code>tfxbench</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>./gradlew docs</code></td>
+<td>Rebuild this design site and PDF (wraps
+<code>tools/docs/build_docs.py</code>)</td>
+</tr>
+<tr class="even">
+<td><code>./gradlew publishToMavenLocal</code></td>
+<td>Local publishing of all modules</td>
+</tr>
+</tbody>
+</table>
+<h2 id="repository-layout">Repository layout</h2>
+<pre><code>turing-fix/
+├── settings.gradle.kts
+├── build.gradle.kts
+├── gradle/libs.versions.toml           # version catalog (pinned)
+├── gradle/verification-metadata.xml    # dependency checksums
+├── build-logic/                        # convention plugins: java-library, hot-path lint, jmh, publishing
+├── turingfix-core/
+│   └── src/main/java  src/main/java22  src/test/java  src/jmh/java
+├── turingfix-dict/
+├── turingfix-codegen/                  # generator + Gradle plugin
+├── turingfix-tagvalue/
+├── turingfix-sbe/
+├── turingfix-session/
+├── turingfix-fixp/
+├── turingfix-store/
+├── turingfix-transport/
+├── turingfix-obs/
+├── turingfix-engine/
+├── turingfix-compat-qfj/               # QuickFIX/J migration shim
+├── turingfix-simd/                     # optional Vector API tokenizer
+├── turingfix-dictionaries/             # generated message flyweights per FIX version (fix40 … fix50sp2, fixlatest)
+├── spec/
+│   ├── quickfix/                       # FIX40.xml … FIX50SP2.xml, FIXT11.xml (QuickFIX/J dictionaries)
+│   ├── orchestra/                      # FIX Latest Orchestra repository
+│   ├── sbe/                            # generated + venue SBE schemas
+│   └── dialects/                       # example custom dialect overlays
+├── tools/
+│   ├── tfxlog/  tfxadmin/  tfxsim/  tfxbench/   # CLI tools (picocli)
+│   └── docs/                           # documentation build
+├── tests/
+│   ├── conformance/                    # ISO 3531-3 and FIXP scenario suites (YAML) + runner
+│   ├── acceptance/                     # QuickFIX .def scenarios + runner
+│   ├── interop/                        # in-process QuickFIX/J peers
+│   ├── integration/                    # multi-session, crash recovery, Epsilon-GC runs
+│   └── soak/                           # long-running chaos tests
+├── examples/                           # tradeclient, executor, ordermatch, dualstack, qfj-port
+├── docs/
+│   └── design/  site/  pdf/            # this documentation
+└── .github/workflows/                  # CI pipelines</code></pre>
+<p>Rules:</p>
+<ul>
+<li>Each module has <code>src/main/java</code> (Java 21) and, where
+needed, <code>src/main/java22</code> (FFM implementation), packaged as a
+multi-release JAR.</li>
+<li>Every module has a <code>module-info.java</code>. Only API packages
+are exported; <code>…internal</code> packages are not.</li>
+<li>Unit tests live next to the module (<code>src/test/java</code>).
+Cross-module suites live under <code>tests/</code>. Every test names the
+requirement IDs it verifies
+(<code>@Requirement("FR-COD-03")</code>).</li>
+</ul>
+<h2 id="dependencies">Dependencies</h2>
+<p>Full rationale is in <a
+href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Dependency</th>
+<th>Used by</th>
+<th>Scope</th>
+<th>Licence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>JDK only (StAX, NIO, <code>SSLEngine</code>, VarHandles, FFM)</td>
+<td>All core modules</td>
+<td>runtime</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>HdrHistogram</td>
+<td><code>turingfix-obs</code> optional histogram backend</td>
+<td>optional runtime</td>
+<td>BSD-2 / CC0</td>
+</tr>
+<tr class="odd">
+<td>QuickFIX/J (<code>quickfixj-core</code>)</td>
+<td><code>turingfix-compat-qfj</code>, interop tests, comparison
+benchmarks</td>
+<td>optional runtime / test</td>
+<td>QuickFIX licence (BSD-style)</td>
+</tr>
+<tr class="even">
+<td>JUnit 5, AssertJ</td>
+<td>tests</td>
+<td>test</td>
+<td>EPL-2.0 / Apache-2.0</td>
+</tr>
+<tr class="odd">
+<td>jqwik</td>
+<td>property tests</td>
+<td>test</td>
+<td>EPL-2.0</td>
+</tr>
+<tr class="even">
+<td>Jazzer</td>
+<td>fuzzing</td>
+<td>test</td>
+<td>Apache-2.0</td>
+</tr>
+<tr class="odd">
+<td>jcstress</td>
+<td>concurrency tests</td>
+<td>test</td>
+<td>GPL-2.0 with Classpath Exception (test tool only, not
+distributed)</td>
+</tr>
+<tr class="even">
+<td>JMH</td>
+<td>benchmarks</td>
+<td>bench</td>
+<td>GPL-2.0 with Classpath Exception (bench only, not distributed)</td>
+</tr>
+<tr class="odd">
+<td>ArchUnit, Error Prone</td>
+<td>lint</td>
+<td>build</td>
+<td>Apache-2.0</td>
+</tr>
+<tr class="even">
+<td>picocli</td>
+<td>CLI tools</td>
+<td>tools</td>
+<td>Apache-2.0</td>
+</tr>
+</tbody>
+</table>
+<p>The core runtime modules have <strong>no third-party runtime
+dependencies</strong>.</p>
+<h2 id="build-options">Build options</h2>
+<p>Gradle properties (<code>-P…</code> or
+<code>gradle.properties</code>):</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tfx.fixVersions</code></td>
+<td><code>all</code></td>
+<td>Restrict generated dictionaries (e.g. <code>FIX44,FIX50SP2</code>)
+to cut build time</td>
+</tr>
+<tr class="even">
+<td><code>tfx.withSimd</code></td>
+<td><code>false</code></td>
+<td>Build the Vector API module (needs
+<code>--add-modules jdk.incubator.vector</code> at runtime)</td>
+</tr>
+<tr class="odd">
+<td><code>tfx.withQfjCompat</code></td>
+<td><code>true</code></td>
+<td>Build the QuickFIX/J shim</td>
+</tr>
+<tr class="even">
+<td><code>tfx.testJdks</code></td>
+<td><code>21,25</code></td>
+<td>JDKs for the test matrix (toolchains)</td>
+</tr>
+<tr class="odd">
+<td><code>tfx.epsilonHeap</code></td>
+<td><code>256m</code></td>
+<td>Heap size for Epsilon-GC test runs</td>
+</tr>
+</tbody>
+</table>
+<h2 id="packaging">Packaging</h2>
+<ul>
+<li><strong>Maven Central</strong> artifacts under the group
+<code>io.turingfix</code> (one per module), plus a BOM
+(<code>turingfix-bom</code>) to align versions.</li>
+<li><strong>Multi-release JARs</strong> with a Java 22+ FFM
+implementation of <code>Bytes</code> and mapped journals.</li>
+<li><strong>Tool distribution:</strong> a zip/tar with
+<code>bin/tfxlog</code>, <code>bin/tfxadmin</code>,
+<code>bin/tfxsim</code> and <code>bin/tfxbench</code>, using the user's
+JDK.</li>
+<li><strong>Versioning:</strong> SemVer. The public API is the exported
+packages. Wire formats, the journal format and settings keys are
+versioned separately and documented.</li>
+<li>Every release publishes an <strong>SBOM</strong> (CycloneDX via the
+Gradle plugin), signed artefacts, a conformance report and a benchmark
+report.</li>
+</ul>
+<h2 id="coding-standards">Coding standards</h2>
+<ul>
+<li>Effective Java plus the zero-GC rules of <a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>, enforced on
+classes marked <code>@HotPath</code>:
+<ul>
+<li>no allocation outside constructors and pools; no boxing, autoboxing,
+varargs, capturing lambdas, streams or iterators</li>
+<li>no <code>String</code> concatenation or <code>String.format</code>;
+text through <code>AsciiView</code> and pre-rendered bytes</li>
+<li>no <code>synchronized</code>, <code>java.util.concurrent</code>
+locks or blocking calls</li>
+<li><code>final</code> classes and methods by default (helps C2 inline);
+megamorphic call sites are avoided in per-field loops</li>
+</ul></li>
+<li>Naming: standard Java conventions; constants
+<code>UPPER_SNAKE</code>; packages
+<code>io.turingfix.&lt;module&gt;[.internal]</code>.</li>
+<li>Every exported type and method has Javadoc, and the API reference is
+generated in CI. <code>-Xdoclint</code> is on.</li>
+</ul>
+</article>
+
+    <footer class="pager"><a class="prev" href="05-core-runtime.html">← Core Runtime</a><a class="next" href="06-dictionary-and-codegen.html">Dictionaries and Code Generation →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

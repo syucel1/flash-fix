@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX Standards Support Matrix · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Overview</span><span class="crumb-sep">/</span>FIX Standards Support Matrix</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li class="current"><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Overview</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#fix-standards-support-matrix"
+id="toc-fix-standards-support-matrix">FIX Standards Support Matrix</a>
+<ul>
+<li><a href="#application-layer-versions"
+id="toc-application-layer-versions">Application layer versions</a></li>
+<li><a href="#session-layer-profiles"
+id="toc-session-layer-profiles">Session layer profiles</a></li>
+<li><a href="#encodings" id="toc-encodings">Encodings</a></li>
+<li><a href="#framing-and-security"
+id="toc-framing-and-security">Framing and security</a></li>
+<li><a href="#metadata" id="toc-metadata">Metadata</a></li>
+<li><a href="#explicitly-unsupported-10"
+id="toc-explicitly-unsupported-10">Explicitly unsupported (1.0)</a></li>
+<li><a href="#quickfixj-parity-checklist"
+id="toc-quickfixj-parity-checklist">QuickFIX/J parity checklist</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="fix-standards-support-matrix">FIX Standards Support Matrix</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 11)</p>
+</blockquote>
+<p>This page is the contract for "fully compliant". It lists every FIX
+standard TuringFix supports, the version, the level of support and the
+milestone that delivers it. Anything not listed is unsupported.</p>
+<p><strong>Support levels</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>Level</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Full</strong></td>
+<td>Every normative requirement implemented and covered by conformance
+tests</td>
+</tr>
+<tr class="even">
+<td><strong>Core</strong></td>
+<td>Everything used in practice for trading sessions; documented gaps
+listed</td>
+</tr>
+<tr class="odd">
+<td><strong>Read</strong></td>
+<td>Decode / import only</td>
+</tr>
+<tr class="even">
+<td><strong>Planned</strong></td>
+<td>Post-1.0 roadmap item</td>
+</tr>
+</tbody>
+</table>
+<h2 id="application-layer-versions">Application layer versions</h2>
+<p>TuringFix ships dictionaries for every application version QuickFIX/J
+ships, plus FIX Latest from Orchestra.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Version</th>
+<th>BeginString / ApplVerID(1128)</th>
+<th>Session transport</th>
+<th>Dictionary source</th>
+<th>Level</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FIX 4.0</td>
+<td><code>FIX.4.0</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 4.1</td>
+<td><code>FIX.4.1</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX 4.2</td>
+<td><code>FIX.4.2</code></td>
+<td>FIX.4.2 profile</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 4.3</td>
+<td><code>FIX.4.3</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX 4.4</td>
+<td><code>FIX.4.4</code></td>
+<td>FIX4 session</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 5.0</td>
+<td>ApplVerID <code>7</code></td>
+<td>FIXT.1.1</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX 5.0 SP1</td>
+<td>ApplVerID <code>8</code></td>
+<td>FIXT.1.1</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX 5.0 SP2 (+ EPs)</td>
+<td>ApplVerID <code>9</code></td>
+<td>FIXT.1.1</td>
+<td>QuickFIX XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX Latest</td>
+<td>ApplVerID <code>10</code> (FIX50SP2 + EPs)</td>
+<td>FIXT.1.1 or FIXP</td>
+<td>Orchestra XML</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>Custom dialects</td>
+<td>any</td>
+<td>any</td>
+<td>XML or Orchestra overlay</td>
+<td>Full</td>
+<td>M3</td>
+</tr>
+</tbody>
+</table>
+<p>Notes:</p>
+<ul>
+<li><strong>Per-message ApplVerID</strong>: FIXT sessions may carry
+ApplVerID(1128) on individual messages, overriding
+DefaultApplVerID(1137). TuringFix selects the dictionary per message, as
+QuickFIX/J does.</li>
+<li><strong>Extension Packs</strong>: FIX Latest is consumed as
+published (with EPs applied). Users can pin a specific EP level by
+pinning the Orchestra file.</li>
+</ul>
+<h2 id="session-layer-profiles">Session layer profiles</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version / profile</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FIX Session Layer (ISO 3531-2)</td>
+<td>FIX.4.2 profile</td>
+<td>Full</td>
+<td>Legacy rules (e.g. no NextExpectedMsgSeqNum)</td>
+<td>M4</td>
+</tr>
+<tr class="even">
+<td>FIX Session Layer</td>
+<td>FIX4 profile (4.0–4.4)</td>
+<td>Full</td>
+<td>4.0/4.1 quirks handled by profile flags</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>FIX Session Layer</td>
+<td>FIXT profile (FIXT.1.1)</td>
+<td>Full</td>
+<td>Transport/application split, DefaultApplVerID</td>
+<td>M4</td>
+</tr>
+<tr class="even">
+<td>FIX Session Layer</td>
+<td>LFIXT (lightweight FIXT)</td>
+<td>Core</td>
+<td>Subset profile; enabled by configuration</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>Session Layer Test Cases (ISO 3531-3)</td>
+<td>all mandatory, plus optional cases where the feature exists</td>
+<td>Full</td>
+<td>Executable scenario suite</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>FIX Performance Session Layer (FIXP)</td>
+<td>1.1, point-to-point TCP</td>
+<td>Full</td>
+<td>Recoverable, Idempotent, Unsequenced, None flows</td>
+<td>M7</td>
+</tr>
+<tr class="odd">
+<td>FIXP</td>
+<td>Multicast</td>
+<td>Planned</td>
+<td>—</td>
+<td>post-1.0</td>
+</tr>
+<tr class="even">
+<td>FIXP over WebSocket</td>
+<td>1.1 guideline</td>
+<td>Planned</td>
+<td>—</td>
+<td>post-1.0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="encodings">Encodings</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tagvalue (ISO 3531-1)</td>
+<td>current</td>
+<td>Full</td>
+<td>Default encoding; ISO-8859-1 single-byte with <code>data</code>
+fields for binary or multibyte content; MessageEncoding(347) with
+Encoded* fields</td>
+<td>M2</td>
+</tr>
+<tr class="even">
+<td>Simple Binary Encoding (SBE)</td>
+<td>1.0 Technical Standard; 2.0 RC2</td>
+<td>Full</td>
+<td>Little- and big-endian schemas; schema extension; ISO/IEC SBE
+standard</td>
+<td>M7</td>
+</tr>
+<tr class="odd">
+<td>FAST</td>
+<td>1.1 / 1.x.1</td>
+<td>Planned</td>
+<td>Market-data legacy</td>
+<td>post-1.0</td>
+</tr>
+<tr class="even">
+<td>FIXML</td>
+<td>4.4 / 5.0 SP2 schemas</td>
+<td>Planned</td>
+<td>Post-trade tooling</td>
+<td>post-1.0</td>
+</tr>
+<tr class="odd">
+<td>FIX JSON encoding</td>
+<td>1.0</td>
+<td>Read (tools only)</td>
+<td>Log viewer and debug export</td>
+<td>M9</td>
+</tr>
+<tr class="even">
+<td>Google Protocol Buffers</td>
+<td>RC / Draft</td>
+<td>Not planned</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>ASN.1</td>
+<td>—</td>
+<td>Not planned</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="framing-and-security">Framing and security</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Simple Open Framing Header (SOFH)</td>
+<td>1.0</td>
+<td>Full</td>
+<td>6-octet header (4-byte length including header, 2-byte encoding
+type, big-endian); SBE LE encoding type <code>0xEB50</code>, BE
+<code>0x5BE0</code>; other registered codes recognised</td>
+<td>M7</td>
+</tr>
+<tr class="even">
+<td>FIX-over-TLS (FIXS)</td>
+<td>1.0</td>
+<td>Full</td>
+<td>JDK <code>SSLEngine</code>; TLS 1.2 minimum, TLS 1.3 preferred;
+cipher policy per FIXS recommendations; mutual TLS</td>
+<td>M8</td>
+</tr>
+</tbody>
+</table>
+<h2 id="metadata">Metadata</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Version</th>
+<th>Level</th>
+<th>Notes</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>QuickFIX XML data dictionary</td>
+<td>de-facto</td>
+<td>Full</td>
+<td>Same element names and semantics as QuickFIX (<code>fields</code>,
+<code>messages</code>, <code>components</code>, <code>group</code>,
+<code>required</code>)</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>FIX Orchestra</td>
+<td>1.0 Technical Standard; 1.1 RC2 elements read where present</td>
+<td>Core</td>
+<td>Messages, components, groups, fields, code sets, datatypes,
+presence. Score DSL conditional rules and workflows are imported but
+<strong>not enforced at runtime</strong> in 1.0</td>
+<td>M3</td>
+</tr>
+<tr class="odd">
+<td>FIX Repository (Unified/legacy)</td>
+<td>2010 edition</td>
+<td>Read</td>
+<td>Converted to IR via the Orchestra or QuickFIX path</td>
+<td>M3</td>
+</tr>
+</tbody>
+</table>
+<h2 id="explicitly-unsupported-10">Explicitly unsupported (1.0)</h2>
+<ul>
+<li>FIX 2.7 and 3.0 (pre-4.0 versions are not used in production
+today).</li>
+<li>FIXatdl (algorithm UI definitions): out of scope for an engine.</li>
+<li>FIX MMT, application-level semantics beyond validation (order state
+machines, trade flagging logic).</li>
+<li>Orchestra workflow execution and conditional-rule enforcement
+(planned post-1.0 as optional "rules of engagement" validation).</li>
+<li>FPGA offload.</li>
+</ul>
+<h2 id="quickfixj-parity-checklist">QuickFIX/J parity checklist</h2>
+<p>Feature-by-feature parity with <strong>QuickFIX/J</strong> (the
+reference for "QuickFIX-like" on the JVM; QuickFIX C++ behaves the same
+at the session level). This list is the acceptance contract for goal
+<strong>G1</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Area</th>
+<th>QuickFIX/J feature</th>
+<th>TuringFix</th>
+<th>Milestone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Versions</td>
+<td>FIX 4.0–4.4, 5.0, 5.0 SP1, 5.0 SP2, FIXT 1.1</td>
+<td>✓ plus FIX Latest</td>
+<td>M3</td>
+</tr>
+<tr class="even">
+<td>Roles</td>
+<td><code>SocketInitiator</code>, <code>SocketAcceptor</code>,
+<code>ThreadedSocketInitiator/Acceptor</code></td>
+<td>✓ <code>Engine</code> with initiator/acceptor sessions on shards
+(threading by configuration)</td>
+<td>M5</td>
+</tr>
+<tr class="odd">
+<td>Application</td>
+<td><code>quickfix.Application</code>: onCreate / onLogon / onLogout /
+toAdmin / fromAdmin / toApp / fromApp</td>
+<td>✓ same seven callbacks (zero-GC signatures)</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>Exceptions</td>
+<td>DoNotSend, RejectLogon, FieldNotFound, IncorrectTagValue,
+IncorrectDataFormat, UnsupportedMessageType</td>
+<td>✓ as return codes (no exceptions on the hot path); compat shim maps
+them to the QuickFIX/J exceptions</td>
+<td>M5 / M9</td>
+</tr>
+<tr class="odd">
+<td>Message cracker</td>
+<td><code>MessageCracker</code> (annotation or overload based)</td>
+<td>✓ generated dispatcher; shim supports
+<code>MessageCracker</code></td>
+<td>M3 / M9</td>
+</tr>
+<tr class="even">
+<td>Message factory</td>
+<td><code>DefaultMessageFactory</code>, generated
+<code>quickfix.fixNN</code> message classes</td>
+<td>✓ generated flyweights; shim provides allocating
+<code>quickfix.Message</code></td>
+<td>M3 / M9</td>
+</tr>
+<tr class="odd">
+<td>Validation</td>
+<td>UseDataDictionary, ValidateFieldsOutOfOrder,
+ValidateFieldsHaveValues, ValidateUserDefinedFields,
+AllowUnknownMsgFields, ValidateIncomingMessage, ValidateChecksum,
+CheckCompID</td>
+<td>✓ same keys</td>
+<td>M2 / M4</td>
+</tr>
+<tr class="even">
+<td>Schedules</td>
+<td>StartTime/EndTime, StartDay/EndDay, TimeZone, NonStopSession,
+Weekdays</td>
+<td>✓</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>Sequence handling</td>
+<td>ResetOnLogon/Logout/Disconnect, RefreshOnLogon,
+SendRedundantResendRequests, ResendRequestChunkSize,
+EnableNextExpectedMsgSeqNum</td>
+<td>✓</td>
+<td>M4</td>
+</tr>
+<tr class="even">
+<td>Latency check</td>
+<td>CheckLatency, MaxLatency</td>
+<td>✓</td>
+<td>M4</td>
+</tr>
+<tr class="odd">
+<td>Timestamps</td>
+<td>TimeStampPrecision (SECONDS / MILLIS / MICROS / NANOS)</td>
+<td>✓</td>
+<td>M2</td>
+</tr>
+<tr class="even">
+<td>Stores</td>
+<td>MemoryStore, FileStore, CachedFileStore, JdbcStore, NoopStore</td>
+<td>✓ Memory, mapped journal, Noop; JDBC via the external-store adapter
+(post-1.0)</td>
+<td>M6</td>
+</tr>
+<tr class="odd">
+<td>Logs</td>
+<td>ScreenLog, FileLog, SLF4JLog, JdbcLog</td>
+<td>✓ binary log + text decoder, screen log, SLF4J bridge (async, off
+the hot path)</td>
+<td>M6 / M9</td>
+</tr>
+<tr class="even">
+<td>SSL</td>
+<td><code>SocketUseSSL</code> with Java keystores
+(<code>SocketKeyStore</code>, <code>SocketTrustStore</code>, …)</td>
+<td>✓ FIXS via JDK <code>SSLEngine</code>, same keystore settings</td>
+<td>M8</td>
+</tr>
+<tr class="odd">
+<td>Proxy / failover</td>
+<td>SocketConnectHost<n>/Port<n>, ProxyType/ProxyHost/ProxyPort</td>
+<td>✓ failover; proxies post-1.0</td>
+<td>M5</td>
+</tr>
+<tr class="even">
+<td>Dynamic sessions</td>
+<td><code>DynamicAcceptorSessionProvider</code> templates</td>
+<td>✓ (should)</td>
+<td>M5</td>
+</tr>
+<tr class="odd">
+<td>JMX</td>
+<td><code>quickfixj-jmx</code> session MBeans</td>
+<td>✓ session MBeans + admin CLI</td>
+<td>M9</td>
+</tr>
+<tr class="even">
+<td>Settings file</td>
+<td><code>.cfg</code> [DEFAULT]/[SESSION]</td>
+<td>✓ same format and keys</td>
+<td>M5</td>
+</tr>
+<tr class="odd">
+<td>Acceptance tests</td>
+<td><code>.def</code> scenario files</td>
+<td>✓ imported and run</td>
+<td>M5</td>
+</tr>
+</tbody>
+</table>
+</article>
+
+    <footer class="pager"><a class="prev" href="02-requirements.html">← Requirements</a><a class="next" href="04-architecture-overview.html">Architecture Overview →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

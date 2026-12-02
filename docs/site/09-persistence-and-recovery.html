@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Persistence and Recovery · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Protocol</span><span class="crumb-sep">/</span>Persistence and Recovery</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li class="current"><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Protocol</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#persistence-and-recovery"
+id="toc-persistence-and-recovery">Persistence and Recovery</a>
+<ul>
+<li><a href="#requirements-recap"
+id="toc-requirements-recap">Requirements recap</a></li>
+<li><a href="#store-interface" id="toc-store-interface">Store
+interface</a></li>
+<li><a href="#journal-format-default-store"
+id="toc-journal-format-default-store">Journal format (default store)</a>
+<ul>
+<li><a href="#state-page" id="toc-state-page">State page</a></li>
+<li><a href="#journal-records" id="toc-journal-records">Journal
+records</a></li>
+<li><a href="#durability-modes-fr-sto-03"
+id="toc-durability-modes-fr-sto-03">Durability modes
+(FR-STO-03)</a></li>
+</ul></li>
+<li><a href="#recovery" id="toc-recovery">Recovery</a></li>
+<li><a href="#store-implementations"
+id="toc-store-implementations">Store implementations</a></li>
+<li><a href="#archiving-and-tooling"
+id="toc-archiving-and-tooling">Archiving and tooling</a></li>
+<li><a href="#java-specific-notes"
+id="toc-java-specific-notes">Java-specific notes</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="persistence-and-recovery">Persistence and Recovery</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+13)<br />
+<strong>Satisfies:</strong> FR-STO-01..06, NFR-REL-01,
+NFR-DET-01..02</p>
+</blockquote>
+<h2 id="requirements-recap">Requirements recap</h2>
+<ul>
+<li>Outbound messages must be retrievable by sequence number for
+resends, across process restarts (FR-STO-01).</li>
+<li>Sequence numbers in both directions must survive a crash
+(NFR-REL-01).</li>
+<li>Persisting must not add a syscall or a lock to the send path in the
+default mode (NFR-DET-02).</li>
+<li>Recovery time must be proportional to recent activity, not total
+history (FR-STO-04).</li>
+</ul>
+<h2 id="store-interface">Store interface</h2>
+<p>The interface mirrors QuickFIX/J's <code>quickfix.MessageStore</code>
+so the semantics are familiar, but it works on off-heap bytes and status
+codes instead of <code>String</code>s and exceptions:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.store</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> MessageStore <span class="op">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Outbound messages</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">append</span><span class="op">(</span><span class="dt">long</span> seq<span class="op">,</span> Bytes src<span class="op">,</span> <span class="dt">int</span> offset<span class="op">,</span> <span class="dt">int</span> length<span class="op">,</span> <span class="dt">long</span> sentNanos<span class="op">);</span>   <span class="co">// Status</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">forRange</span><span class="op">(</span><span class="dt">long</span> beginSeq<span class="op">,</span> <span class="dt">long</span> endSeq<span class="op">,</span> StoredMessageVisitor visitor<span class="op">);</span>    <span class="co">// visitor gets (seq, bytes, offset, length)</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Sequence numbers</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> <span class="fu">nextSenderSeq</span><span class="op">();</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> <span class="fu">nextTargetSeq</span><span class="op">();</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">setNextSenderSeq</span><span class="op">(</span><span class="dt">long</span> seq<span class="op">);</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">setNextTargetSeq</span><span class="op">(</span><span class="dt">long</span> seq<span class="op">);</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Lifecycle</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> <span class="fu">creationTimeNanos</span><span class="op">();</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">reset</span><span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">);</span>          <span class="co">// new session period</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">refresh</span><span class="op">();</span>                     <span class="co">// RefreshOnLogon</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">sync</span><span class="op">();</span>                        <span class="co">// durability point</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Sessions hold the store through its concrete <code>final</code> class
+wherever possible (the default <code>JournalStore</code>). The call site
+is then monomorphic, and C2 inlines it.</p>
+<h2 id="journal-format-default-store">Journal format (default
+store)</h2>
+<p>Each session has a directory:
+<code>&lt;FileStorePath&gt;/&lt;SessionID&gt;/</code>.</p>
+<pre><code>state.tfxs           4 KiB state page (mapped), updated in place
+journal-000001.tfxj  segment files, fixed size (default 64 MiB), mapped append-only
+journal-000002.tfxj
+index.tfxi           dense seq → (segment, offset) array, mapped
+archive/2026-12-01/  previous session periods (after reset)</code></pre>
+<h3 id="state-page">State page</h3>
+<pre><code>offset  size  field
+0       8     magic &quot;TFXSTATE&quot; + format version
+8       8     creation_time (ns since epoch)
+16      8     next_sender_seq   (8-byte aligned, written with a single store)
+24      8     next_target_seq   (8-byte aligned, written with a single store)
+32      8     last_checkpoint (segment, offset)
+40      4     crc32c of bytes 0..39 (refreshed on every checkpoint)
+...           reserved</code></pre>
+<p>Sequence numbers are updated in place with aligned 8-byte
+<code>setRelease</code> stores through a <code>VarHandle</code> (or
+<code>ValueLayout.JAVA_LONG</code> on a <code>MemorySegment</code>),
+which are atomic on supported platforms. After a process crash, the page
+cache still holds the last written values, so no <code>force()</code> is
+needed for <strong>process-crash durability</strong>.</p>
+<h3 id="journal-records">Journal records</h3>
+<pre><code>+----------+--------+-------+-----------+-------------+---------+--------------+---------+
+| len u32  | type   | flags | seq u64   | time_ns u64 | crc32c  | payload …    | pad→8B  |
+|          | u16    | u16   |           |             | u32     | (len bytes)  |         |
++----------+--------+-------+-----------+-------------+---------+--------------+---------+</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th>Record type</th>
+<th>Payload</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>OUT_MSG</code></td>
+<td>Exact outbound bytes as written to the wire (tagvalue or
+SBE+SOFH)</td>
+</tr>
+<tr class="even">
+<td><code>OUT_ADMIN</code></td>
+<td>Marker only (no payload). Admin messages are never resent, only
+gap-filled</td>
+</tr>
+<tr class="odd">
+<td><code>SEQ_RESET</code></td>
+<td>New sender/target sequence numbers (admin command,
+ResetSeqNumFlag)</td>
+</tr>
+<tr class="even">
+<td><code>CHECKPOINT</code></td>
+<td>Copy of the state-page fields; lets recovery start here</td>
+</tr>
+<tr class="odd">
+<td><code>EVENT</code></td>
+<td>Logon, logout, disconnect, schedule transitions (for audit and
+replay)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>CRC32C uses <code>java.util.zip.CRC32C</code>, a JIT intrinsic
+backed by the CPU's CRC instructions (SSE4.2 on x86, CRC32 on ARMv8).
+<code>update(ByteBuffer)</code> on a direct buffer is allocation-free.
+It detects torn writes at the tail after a power loss.</li>
+<li>The <strong>index</strong> is a dense array indexed by
+<code>seq - base_seq</code> (outbound sequence numbers are contiguous),
+so locating a message for resend is a single load.</li>
+<li>Append cost on the hot path: one bulk copy of the message into the
+mapped segment, plus header fields and the CRC. <strong>No
+syscall.</strong> Segment roll-over (extending the next file and mapping
+it with <code>FileChannel.map</code>, or
+<code>FileChannel.map(…, Arena)</code> on Java 22+) is done
+<strong>ahead of time</strong> by the service thread, so the shard
+always has a pre-mapped next segment.</li>
+</ul>
+<h3 id="durability-modes-fr-sto-03">Durability modes (FR-STO-03)</h3>
+<table>
+<thead>
+<tr class="header">
+<th><code>TFX.PersistMode</code></th>
+<th>Hot-path cost</th>
+<th>Survives process crash</th>
+<th>Survives OS crash / power loss</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>none</code> (MemoryStore)</td>
+<td>~0</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr class="even">
+<td><code>async</code> (<strong>default</strong>)</td>
+<td>buffer copy + CRC (~40–80 ns for 200 B)</td>
+<td>✓</td>
+<td>Up to the last <code>force()</code>: the service thread calls
+<code>MappedByteBuffer.force()</code> /
+<code>MemorySegment.force()</code> every <code>TFX.SyncIntervalMs</code>
+(default 10 ms)</td>
+</tr>
+<tr class="odd">
+<td><code>sync</code></td>
+<td>+ <code>force()</code> per message (tens of µs on NVMe)</td>
+<td>✓</td>
+<td>✓ before the message is sent</td>
+</tr>
+<tr class="even">
+<td><code>group</code></td>
+<td>as <code>sync</code>, but one flush per loop iteration covers a
+batch</td>
+<td>✓</td>
+<td>✓ before the batch is sent</td>
+</tr>
+</tbody>
+</table>
+<p><code>PersistMessages=N</code> (QuickFIX/J key) disables message
+storage but keeps sequence numbers. All resends then become gap
+fills.</p>
+<h2 id="recovery">Recovery</h2>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-3809dc33044a9d51-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-3809dc33044a9d51-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-e493e6f15fec4ee3-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-e493e6f15fec4ee3-dark.svg" alt="diagram"></a></figure>
+
+<ul>
+<li>Checkpoints are written by the shard every
+<code>TFX.CheckpointInterval</code> messages (default 10,000) and at
+every logout. Recovery cost is bounded by the interval: at most 10,000
+records to scan, typically &lt; 5 ms.</li>
+<li>If the journal shows an outbound message with a sequence number
+beyond the state page's <code>next_sender_seq</code> (the crash happened
+between append and state update), the journal wins. Messages that may
+have reached the wire are never re-used for a different message.</li>
+<li><strong>Inbound recovery is protocol-driven.</strong> If
+<code>next_target_seq</code> lagged behind what was actually processed,
+the duplicates arrive as PossDup resends and are ignored, or arrive in
+sequence and are delivered again. Applications that must be exactly-once
+on inbound handle idempotency by business ID (ClOrdID, ExecID), as the
+FIX specification recommends. <code>TFX.PersistInboundSeq=sync</code>
+narrows the window if required.</li>
+</ul>
+<h2 id="store-implementations">Store implementations</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Store</th>
+<th>Use</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NullStore</code></td>
+<td>Market data / unsequenced flows, tests</td>
+<td>Sequence numbers in memory only</td>
+</tr>
+<tr class="even">
+<td><code>MemoryStore</code></td>
+<td>Tests, non-critical sessions</td>
+<td>Bounded off-heap ring</td>
+</tr>
+<tr class="odd">
+<td><code>JournalStore</code></td>
+<td><strong>Default</strong> for production</td>
+<td>As described above</td>
+</tr>
+<tr class="even">
+<td><code>ExternalStore</code> adapter</td>
+<td>Database or remote replication</td>
+<td>The shard appends to an SPSC ring; an adapter thread writes to the
+external system. Durability is reported asynchronously. A reference
+adapter (SQLite) post-1.0 demonstrates the interface (FR-STO-06)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="archiving-and-tooling">Archiving and tooling</h2>
+<ul>
+<li>On a new session period (schedule reset or
+<code>ResetOnLogon</code>), the current journal set moves to
+<code>archive/&lt;date&gt;/</code> and a fresh set is created.
+<code>TFX.ArchiveRetentionDays</code> controls clean-up, which the
+service thread performs.</li>
+<li><code>tfxlog journal &lt;dir&gt;</code> decodes a journal into
+QuickFIX/J-style text logs
+(<code>YYYYMMDD-HH:MM:SS.uuuuuu : 8=FIX.4.4|9=…</code>), JSON, or a
+pretty field-name view (FR-STO-05).</li>
+<li><code>tfxlog verify &lt;dir&gt;</code> checks CRCs, index
+consistency and sequence continuity. It is used by the soak tests and by
+operators after incidents.</li>
+</ul>
+<h2 id="java-specific-notes">Java-specific notes</h2>
+<ul>
+<li>A single mapping is limited to 2 GiB on Java 21
+(<code>MappedByteBuffer</code>), which is why segments are fixed-size
+files (default 64 MiB). On Java 22+ the FFM API removes the limit, but
+segments are kept for rotation and archiving.</li>
+<li>Mappings are released deterministically when a segment is retired:
+on Java 22+ by closing its <code>Arena</code>; on Java 21 the old
+segment is kept mapped until the session period ends, because
+<code>MappedByteBuffer</code> cannot be unmapped without internal APIs.
+Bounded by <code>TFX.JournalSegmentsMappedMax</code>.</li>
+<li>Journal files are opened with <code>StandardOpenOption.SPARSE</code>
+disabled and pre-touched by the service thread, so first writes from the
+shard never take a page fault.</li>
+</ul>
+</article>
+
+    <footer class="pager"><a class="prev" href="08-session-layer.html">← Session Layer</a><a class="next" href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

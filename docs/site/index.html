@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TuringFix Design · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Overview</span><span class="crumb-sep">/</span>TuringFix Design</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li class="current"><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Overview</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#turingfix-design" id="toc-turingfix-design">TuringFix
+Design</a>
+<ul>
+<li><a href="#how-to-read-these-documents"
+id="toc-how-to-read-these-documents">How to read these
+documents</a></li>
+<li><a href="#document-set" id="toc-document-set">Document set</a></li>
+<li><a href="#design-commit-plan" id="toc-design-commit-plan">Design
+commit plan</a></li>
+<li><a href="#design-status" id="toc-design-status">Design
+status</a></li>
+<li><a href="#building-these-documents"
+id="toc-building-these-documents">Building these documents</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="turingfix-design">TuringFix Design</h1>
+<div class="hero">
+<div class="hero-title">FIX at <span>machine speed</span>.</div>
+<p>A low-latency, zero-GC FIX engine for Java 21+. It is fully compliant with the FIX standards a QuickFIX/J user expects, and it adds the FIX Trading Community's binary stack (SBE, SOFH, FIXP) for smaller, faster messages.</p>
+<p>This is the design, written before any code and evolving in small, reviewable commits. Every requirement, decision and test target is numbered, so the implementation can trace back to it.</p>
+<div class="pills"><span class="pill">Java 21+ LTS</span><span class="pill">Zero GC</span><span class="pill">FIX 4.0 – 5.0 SP2 · FIXT 1.1 · FIX Latest</span><span class="pill">SBE · SOFH · FIXP</span><span class="pill">QuickFIX/J compatible</span><span class="pill">ISO 3531-3 conformance</span></div>
+</div>
+
+<div class="cards">
+<a class="card" href="01-vision-and-goals.html"><div class="card-k">Start here</div><div class="card-t">Vision and goals</div><div class="card-d">Why TuringFix exists, the targets, and how it compares with other engines.</div></a>
+<a class="card" href="04-architecture-overview.html"><div class="card-k">Big picture</div><div class="card-t">Architecture</div><div class="card-d">Stacked layers, modules, threads and how a message flows through them.</div></a>
+<a class="card" href="20-sequence-diagrams.html"><div class="card-k">Step by step</div><div class="card-t">Sequence diagrams</div><div class="card-d">Order round trip, gaps and resends, logon, logout, crash recovery and more.</div></a>
+<a class="card" href="19-connections-initiator-acceptor.html"><div class="card-k">Connectivity</div><div class="card-t">Initiator &amp; acceptor</div><div class="card-d">How sessions connect, get identified, handed to a shard and logged on.</div></a>
+<a class="card" href="03-fix-standards-support.html"><div class="card-k">Compliance</div><div class="card-t">Standards matrix</div><div class="card-d">Every FIX version and standard supported, plus the QuickFIX parity checklist.</div></a>
+<a class="card" href="08-session-layer.html"><div class="card-k">Correctness</div><div class="card-t">Session layer</div><div class="card-d">The state machine, sequence numbers, resends and recovery.</div></a>
+<a class="card" href="17-performance-engineering.html"><div class="card-k">Speed</div><div class="card-t">Performance</div><div class="card-d">Latency budget, techniques and how every claim is measured.</div></a>
+<a class="card" href="roadmap/implementation-roadmap.html"><div class="card-k">Delivery</div><div class="card-t">Roadmap</div><div class="card-d">Ten milestones and 57 commits from first line of code to 1.0.</div></a>
+</div>
+
+<h2 id="how-to-read-these-documents">How to read these documents</h2>
+<table>
+<thead>
+<tr class="header">
+<th>If you want to…</th>
+<th>Start with</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Understand why the project exists</td>
+<td><a href="01-vision-and-goals.html">Vision and Goals</a></td>
+</tr>
+<tr class="even">
+<td>See exactly which FIX specifications are supported</td>
+<td><a href="03-fix-standards-support.html">FIX Standards Support
+Matrix</a></td>
+</tr>
+<tr class="odd">
+<td>Get the big picture of the engine</td>
+<td><a href="04-architecture-overview.html">Architecture Overview</a></td>
+</tr>
+<tr class="even">
+<td>See how connections are made and accepted</td>
+<td><a href="19-connections-initiator-acceptor.html">Connections:
+Initiator and Acceptor</a></td>
+</tr>
+<tr class="odd">
+<td>Follow a scenario step by step</td>
+<td><a href="20-sequence-diagrams.html">Sequence Diagram
+Catalogue</a></td>
+</tr>
+<tr class="even">
+<td>Know how a message is parsed or built</td>
+<td><a href="07-tagvalue-codec.html">Tagvalue Codec</a>, <a
+href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack</a></td>
+</tr>
+<tr class="odd">
+<td>Review session correctness</td>
+<td><a href="08-session-layer.html">Session Layer</a>, <a
+href="09-persistence-and-recovery.html">Persistence and Recovery</a></td>
+</tr>
+<tr class="even">
+<td>Write an application on TuringFix</td>
+<td><a href="14-application-api.html">Application API</a>, <a
+href="13-configuration.html">Configuration</a></td>
+</tr>
+<tr class="odd">
+<td>Know how quality and speed are proven</td>
+<td><a href="16-testing-and-compliance.html">Testing and Compliance</a>,
+<a href="17-performance-engineering.html">Performance Engineering</a></td>
+</tr>
+<tr class="even">
+<td>See the delivery plan</td>
+<td><a href="roadmap/implementation-roadmap.html">Implementation
+Roadmap</a></td>
+</tr>
+<tr class="odd">
+<td>Understand a past decision</td>
+<td><a href="adr/README.html">Architecture Decision Records</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="document-set">Document set</h2>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Document</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>01</td>
+<td><a href="01-vision-and-goals.html">Vision and Goals</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>02</td>
+<td><a href="02-requirements.html">Requirements</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>03</td>
+<td><a href="03-fix-standards-support.html">FIX Standards Support
+Matrix</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>04</td>
+<td><a href="04-architecture-overview.html">Architecture Overview</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>05</td>
+<td><a href="05-core-runtime.html">Core Runtime</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>06</td>
+<td><a href="06-dictionary-and-codegen.html">Dictionaries and Code
+Generation</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>07</td>
+<td><a href="07-tagvalue-codec.html">Tagvalue Codec</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>08</td>
+<td><a href="08-session-layer.html">Session Layer</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>09</td>
+<td><a href="09-persistence-and-recovery.html">Persistence and
+Recovery</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH
+and FIXP</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td><a href="11-transport-and-io.html">Transport and I/O</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td><a href="12-security.html">Security</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td><a href="13-configuration.html">Configuration</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td><a href="14-application-api.html">Application API</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td><a href="15-observability-and-metrics.html">Observability and
+Metrics</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>16</td>
+<td><a href="16-testing-and-compliance.html">Testing and
+Compliance</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>17</td>
+<td><a href="17-performance-engineering.html">Performance Engineering and
+Benchmarks</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>18</td>
+<td><a href="18-build-and-repository-layout.html">Build, Packaging and
+Repository Layout</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>19</td>
+<td><a href="19-connections-initiator-acceptor.html">Connections:
+Initiator and Acceptor</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>20</td>
+<td><a href="20-sequence-diagrams.html">Sequence Diagram
+Catalogue</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="odd">
+<td>—</td>
+<td><a href="roadmap/implementation-roadmap.html">Implementation
+Roadmap</a></td>
+<td>draft v1</td>
+</tr>
+<tr class="even">
+<td>—</td>
+<td><a href="adr/README.html">Architecture Decision Records</a></td>
+<td>6 ADRs</td>
+</tr>
+<tr class="odd">
+<td>—</td>
+<td><a href="appendix/glossary.html">Glossary</a> · <a
+href="appendix/references.html">References</a></td>
+<td>draft v1</td>
+</tr>
+</tbody>
+</table>
+<h2 id="design-commit-plan">Design commit plan</h2>
+<p>The design was delivered in eight commits: commit 1 laid out the
+skeleton, and each of the next seven filled in and refined one area. Two
+review follow-ups then improved readability and diagrams, and commits
+11–15 moved the design from C++ to Java with a zero-GC steady state.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Commit</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Skeleton: document tree, outlines, ADR process, documentation build
+(HTML site and PDF)</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Vision, requirements, FIX standards support matrix, glossary</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Architecture overview, core runtime, build and repository layout,
+foundational ADRs</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Dictionaries and code generation, tagvalue codec</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Session layer, persistence and recovery</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Binary stack (SBE, SOFH, FIXP), transport and I/O, security</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Configuration, application API, observability and metrics</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Testing and compliance, performance engineering, implementation
+roadmap, references</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Restyled design site: dark theme, navigation, theme-aware
+diagrams</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Stacked architecture, component interactions, initiator/acceptor and
+sequence diagrams</td>
+</tr>
+<tr class="odd">
+<td>11–15</td>
+<td>Switch to Java 21+ with a zero-GC design (ADR-0007 to ADR-0009) and
+rework of every affected page</td>
+</tr>
+</tbody>
+</table>
+<h2 id="design-status">Design status</h2>
+<p>All design documents are at <strong>draft v1</strong>: complete
+enough to start implementation milestone M1. They will keep evolving
+through review and implementation. Changes to accepted decisions go
+through new ADRs, and changes to requirements keep their IDs stable.</p>
+<h2 id="building-these-documents">Building these documents</h2>
+<p>The Markdown under <code>docs/design/</code> is the source of truth.
+The HTML site (<code>docs/site/</code>) and the PDF
+(<code>docs/pdf/TuringFix-Design.pdf</code>) are generated from it:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> tools/docs/build_docs.py          <span class="co"># site + PDF</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> tools/docs/build_docs.py <span class="at">--no-pdf</span> <span class="co"># site only</span></span></code></pre></div>
+<p>You need pandoc 3.x, the Mermaid CLI
+(<code>npm i -g @mermaid-js/mermaid-cli</code>) and Google Chrome or
+Chromium. Open <code>docs/site/index.html</code> in a browser for the
+navigable version.</p>
+</article>
+
+    <footer class="pager"><span></span><a class="next" href="01-vision-and-goals.html">Vision and Goals →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

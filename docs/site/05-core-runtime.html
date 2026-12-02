@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Core Runtime · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Core Runtime</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="02-requirements.html">Requirements</a></li>
+<li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li class="current"><a href="05-core-runtime.html">Core Runtime</a></li>
+<li><a href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="08-session-layer.html">Session Layer</a></li>
+<li><a href="09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="12-security.html">Security</a></li>
+<li><a href="13-configuration.html">Configuration</a></li>
+<li><a href="14-application-api.html">Application API</a></li>
+<li><a href="15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="adr/README.html">Architecture Decision Records</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="appendix/glossary.html">Glossary</a></li>
+<li><a href="appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Architecture</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a href="#core-runtime" id="toc-core-runtime">Core Runtime</a>
+<ul>
+<li><a href="#zero-gc-memory-model"
+id="toc-zero-gc-memory-model">Zero-GC memory model</a>
+<ul>
+<li><a href="#where-data-lives" id="toc-where-data-lives">Where data
+lives</a></li>
+<li><a href="#rules" id="toc-rules">Rules</a></li>
+<li><a href="#building-blocks" id="toc-building-blocks">Building
+blocks</a></li>
+</ul></li>
+<li><a href="#buffers" id="toc-buffers">Buffers</a>
+<ul>
+<li><a href="#receive-buffer" id="toc-receive-buffer">Receive
+buffer</a></li>
+<li><a href="#send-buffer" id="toc-send-buffer">Send buffer</a></li>
+</ul></li>
+<li><a href="#clocks-and-timestamps"
+id="toc-clocks-and-timestamps">Clocks and timestamps</a></li>
+<li><a href="#queues" id="toc-queues">Queues</a></li>
+<li><a href="#reactor-and-threading"
+id="toc-reactor-and-threading">Reactor and threading</a>
+<ul>
+<li><a href="#shard-loop" id="toc-shard-loop">Shard loop</a></li>
+<li><a href="#idle-strategies" id="toc-idle-strategies">Idle
+strategies</a></li>
+<li><a href="#timers" id="toc-timers">Timers</a></li>
+<li><a href="#cpu-placement-and-jvm-settings"
+id="toc-cpu-placement-and-jvm-settings">CPU placement and JVM
+settings</a></li>
+<li><a href="#warm-up-nfr-det-05" id="toc-warm-up-nfr-det-05">Warm-up
+(NFR-DET-05)</a></li>
+<li><a href="#session--shard-assignment"
+id="toc-session--shard-assignment">Session → shard assignment</a></li>
+</ul></li>
+<li><a href="#error-handling" id="toc-error-handling">Error
+handling</a></li>
+<li><a href="#fixed-point-decimal"
+id="toc-fixed-point-decimal">Fixed-point decimal</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1 id="core-runtime">Core Runtime</h1>
+<blockquote>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+12)<br />
+<strong>Satisfies:</strong> NFR-DET-01..05, NFR-LAT-01..03,
+NFR-THR-01..02, NFR-POR-01..03, ADR-0008, ADR-0009</p>
+</blockquote>
+<p>The core runtime (<code>turingfix-core</code>) and the shard loop (in
+<code>turingfix-engine</code>) are the foundation every other layer
+stands on. Their job is to make the fast path the default path, and to
+make the zero-GC path the only path.</p>
+<h2 id="zero-gc-memory-model">Zero-GC memory model</h2>
+<h3 id="where-data-lives">Where data lives</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Data</th>
+<th>Location</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Receive and send buffers, journal segments, log rings, cross-thread
+rings</td>
+<td><strong>Off-heap</strong> (<code>Bytes</code> over a direct
+<code>ByteBuffer</code> on Java 21, or a <code>MemorySegment</code> on
+22+)</td>
+<td>Large, long-lived, zero-copy I/O with NIO, mappable to files,
+invisible to the GC</td>
+</tr>
+<tr class="even">
+<td>Message flyweights, session state, field index arrays, pools</td>
+<td><strong>On-heap, allocated once</strong> at session creation or
+warm-up</td>
+<td>Small, cache-friendly; never freed in steady state, so they tenure
+once and are never collected</td>
+</tr>
+<tr class="odd">
+<td>Per-message objects</td>
+<td><strong>None</strong></td>
+<td>Messages are read and written in place through flyweights</td>
+</tr>
+</tbody>
+</table>
+<h3 id="rules">Rules</h3>
+<ol type="1">
+<li><strong>No allocation after warm-up on shard threads</strong> (<a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>). All
+per-session and per-connection memory is reserved when the session is
+created, sized from configuration.</li>
+<li><strong>Allocation is visible.</strong> Tests wrap hot paths in
+<code>AllocationGuard.assertNoAllocation(() -&gt; …)</code>, which
+compares <code>ThreadMXBean.getThreadAllocatedBytes()</code> before and
+after. Integration and soak tests also run under the <strong>Epsilon
+GC</strong> with a small heap.</li>
+<li><strong>Ownership is explicit.</strong> Pools belong to a shard.
+Objects never migrate across shards; only bytes move between threads,
+through rings.</li>
+</ol>
+<h3 id="building-blocks">Building blocks</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Purpose</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Bytes</code></td>
+<td>Off-heap byte region with primitive accessors (<code>getByte</code>,
+<code>getIntLE</code>, <code>getLongLE</code>, <code>putLongBE</code>,
+bulk copy, ASCII helpers)</td>
+<td>Java 21: <code>ByteBuffer</code> +
+<code>byteBufferViewVarHandle</code>. Java 22+:
+<code>MemorySegment</code> + <code>ValueLayout</code>. Selected from a
+multi-release JAR (<a
+href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>)</td>
+</tr>
+<tr class="even">
+<td><code>AsciiView</code></td>
+<td>Reusable <code>CharSequence</code> over a slice of
+<code>Bytes</code></td>
+<td><code>equals</code>, <code>hashCode</code>, <code>compareTo</code>
+without allocation; <code>toString()</code> exists but is named and
+banned in <code>@HotPath</code> code</td>
+</tr>
+<tr class="odd">
+<td><code>MutableAsciiBuffer</code></td>
+<td>Caller-owned buffer for keeping text beyond a callback</td>
+<td>Fixed capacity, set from configuration</td>
+</tr>
+<tr class="even">
+<td><code>ObjectPool&lt;T&gt;</code></td>
+<td>Bounded pool of pre-constructed objects (pending sends, timers, held
+messages)</td>
+<td>Array-backed free list, single owner, no locking</td>
+</tr>
+<tr class="odd">
+<td>Primitive collections</td>
+<td><code>Int2ObjectHashMap</code>, <code>Long2LongHashMap</code>,
+<code>IntArrayList</code>, <code>LongHashSet</code></td>
+<td>Open addressing, no boxing; algorithms after Agrona's, implemented
+in-house</td>
+</tr>
+<tr class="even">
+<td><code>Decimal</code></td>
+<td>Mutable fixed-point value: <code>long mantissa</code>,
+<code>int scale</code></td>
+<td>Exact parse and format; no <code>BigDecimal</code> and no
+<code>double</code> on the wire path</td>
+</tr>
+</tbody>
+</table>
+<p>Pool exhaustion is never silent (NFR-DET-03). Inbound exhaustion
+closes the connection with a logged reason; outbound exhaustion returns
+<code>Status.BACKPRESSURE</code> to the sender.</p>
+<h2 id="buffers">Buffers</h2>
+<h3 id="receive-buffer">Receive buffer</h3>
+<p>Each connection owns an off-heap <strong>receive buffer</strong>
+sized from <code>TFX.RecvBufferSize</code> (default 256 KiB). It must be
+at least twice the maximum message size.</p>
+<p>The JVM offers no portable way to map the same physical pages twice
+(the "mirrored ring" trick), so TuringFix uses a <strong>linear buffer
+with lazy compaction</strong>:</p>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-7da209af5cf5c280-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-7da209af5cf5c280-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-89c7fae8306219a0-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-89c7fae8306219a0-dark.svg" alt="diagram"></a></figure>
+
+<ul>
+<li><code>channel.read(buffer)</code> appends bytes after the current
+write position.</li>
+<li>The framer emits complete messages as offset/length pairs into the
+same buffer, so the parser and the application read the bytes
+<strong>where they arrived</strong>.</li>
+<li>When free space falls below <code>MaxMessageSize</code>, the
+<strong>partial tail</strong> (at most one incomplete message) is moved
+to offset 0. On a busy connection this is a copy of a few hundred bytes
+now and then, far cheaper than copying every message.</li>
+</ul>
+<p>Lifetime rule: a <code>MessageView</code> handed to the application
+is valid <strong>until the callback returns</strong>. Applications that
+need the message later call <code>view.copyTo(MutableBytes)</code>, or
+<code>view.detach(pool)</code>, which returns a pooled holder.</p>
+<h3 id="send-buffer">Send buffer</h3>
+<p>Outbound messages are encoded directly into the connection's off-heap
+<strong>send buffer</strong>. The same bytes are then:</p>
+<ol type="1">
+<li>appended to the journal by a bulk copy into a mapped segment (no
+syscall), and</li>
+<li>written with <code>channel.write(buffer)</code>. If the kernel
+accepts only part, the remainder stays in the send buffer and the
+connection is armed for writability.</li>
+</ol>
+<p>Encoding straight into the send buffer removes the classic encode →
+copy-to-socket-buffer step. Because the buffer is direct (off-heap), the
+JDK does not copy it into a temporary native buffer on
+<code>write</code>, as it would for a heap <code>ByteBuffer</code>.</p>
+<h2 id="clocks-and-timestamps">Clocks and timestamps</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Clock</th>
+<th>Source</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NanoClock</code></td>
+<td><code>System.nanoTime()</code> (an intrinsic; vDSO-backed on
+Linux)</td>
+<td>Latency measurement, timers, heartbeats</td>
+</tr>
+<tr class="even">
+<td><code>EpochNanoClock</code></td>
+<td><code>System.currentTimeMillis()</code> calibrated against
+<code>nanoTime()</code> at start-up and periodically by the service
+thread; nanosecond resolution via <code>Instant</code>-free
+arithmetic</td>
+<td>SendingTime(52), TransactTime(60), schedules</td>
+</tr>
+<tr class="odd">
+<td><code>CachedClock</code></td>
+<td>Snapshot of both clocks taken once per loop iteration</td>
+<td>Default for session logic: one clock read per batch, not per
+message</td>
+</tr>
+<tr class="even">
+<td><code>ManualClock</code></td>
+<td>Test clock</td>
+<td>Unit, conformance and schedule tests</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Calibration drift</strong> is checked every second by the
+service thread. Drift beyond 50 µs triggers recalibration and a metric
+(<code>tfx_clock_drift_ns</code>).</li>
+<li><strong>Timestamp formatting</strong>
+(<code>YYYYMMDD-HH:MM:SS.sss[sss[sss]]</code>) is the most expensive
+per-message field. TuringFix caches the date and second prefix as
+pre-rendered ASCII bytes, and rewrites only the sub-second digits,
+falling back to a full format when the second changes. No
+<code>java.time</code> objects are created. Target cost: &lt; 15 ns per
+stamp.</li>
+<li>Session state machines receive time as an argument
+(<code>long nowNanos</code>) and never read clocks themselves (<a
+href="04-architecture-overview.html#dependency-rules">Architecture
+Overview</a> rule 3).</li>
+</ul>
+<h2 id="queues">Queues</h2>
+<p>All inter-thread queues are <strong>bounded</strong>,
+<strong>lock-free</strong> and <strong>padded</strong> against false
+sharing (field padding by class hierarchy, as in Agrona and the LMAX
+Disruptor, since <code>@Contended</code> needs a JVM flag).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Queue</th>
+<th>Producers → consumers</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>SpscRing</code> (records over <code>Bytes</code>)</td>
+<td>1 → 1</td>
+<td>Shard → service thread events (log records, metrics, journal
+notifications)</td>
+</tr>
+<tr class="even">
+<td><code>MpscRing</code> (records over <code>Bytes</code>)</td>
+<td>N → 1</td>
+<td>Application threads → shard send hand-off</td>
+</tr>
+<tr class="odd">
+<td><code>ControlRing</code></td>
+<td>1 → 1 per direction</td>
+<td>Service thread ↔︎ shard commands (socket hand-over, admin
+commands)</td>
+</tr>
+</tbody>
+</table>
+<p>Design notes:</p>
+<ul>
+<li>Records are length-prefixed byte slots in an off-heap ring, so
+moving data between threads never allocates.</li>
+<li>Head and tail positions sit in separately padded fields. Producers
+cache the consumer position (and vice versa) to minimise cross-core
+traffic.</li>
+<li>Ordering uses <code>VarHandle</code> acquire/release
+(<code>getAcquire</code>, <code>setRelease</code>) and
+<code>getAndAdd</code> for MPSC claims. No <code>synchronized</code>, no
+<code>java.util.concurrent</code> locks.</li>
+<li>A full queue returns <code>Status.BACKPRESSURE</code>. It never
+blocks the shard thread.</li>
+<li>Socket hand-over passes a reference to a pre-allocated
+<code>ConnectionHandoff</code> holder. Holders are recycled through a
+pool owned by the service thread, so the steady state stays
+allocation-free.</li>
+</ul>
+<h2 id="reactor-and-threading">Reactor and threading</h2>
+<h3 id="shard-loop">Shard loop</h3>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Simplified shard loop (turingfix-engine, io.turingfix.engine.internal.Shard)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">@HotPath</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">run</span><span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="op">(</span>running<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        clock<span class="op">.</span><span class="fu">update</span><span class="op">();</span>                                   <span class="co">// one clock read per iteration</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        <span class="dt">final</span> <span class="dt">long</span> now <span class="op">=</span> clock<span class="op">.</span><span class="fu">nanos</span><span class="op">();</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> work <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        work <span class="op">+=</span> poller<span class="op">.</span><span class="fu">poll</span><span class="op">(</span>now<span class="op">);</span>                         <span class="co">// read → frame → decode → session → app</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        work <span class="op">+=</span> sendRing<span class="op">.</span><span class="fu">drain</span><span class="op">(</span>sendHandler<span class="op">,</span> now<span class="op">);</span>         <span class="co">// cross-thread sends</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        work <span class="op">+=</span> controlRing<span class="op">.</span><span class="fu">drain</span><span class="op">(</span>controlHandler<span class="op">,</span> now<span class="op">);</span>   <span class="co">// hand-overs, admin commands</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        work <span class="op">+=</span> timers<span class="op">.</span><span class="fu">expire</span><span class="op">(</span>now<span class="op">);</span>                       <span class="co">// heartbeats, test requests, timeouts</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>        work <span class="op">+=</span> <span class="fu">flushPendingWrites</span><span class="op">(</span>now<span class="op">);</span>                  <span class="co">// partial writes, coalesced sends</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        idle<span class="op">.</span><span class="fu">idle</span><span class="op">(</span>work<span class="op">);</span>                                  <span class="co">// busy-spin, yield, back-off or park</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="idle-strategies">Idle strategies</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Strategy</th>
+<th>Behaviour</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>BusySpinIdle</code></td>
+<td>Never sleeps; <code>Thread.onSpinWait()</code> between polls</td>
+<td>Isolated cores, lowest latency</td>
+</tr>
+<tr class="even">
+<td><code>YieldIdle</code></td>
+<td><code>Thread.yield()</code> when idle</td>
+<td>Shared cores, low latency</td>
+</tr>
+<tr class="odd">
+<td><code>BackoffIdle</code></td>
+<td>Spin → yield → <code>LockSupport.parkNanos</code> with exponential
+growth up to a cap</td>
+<td>Default for mixed workloads</td>
+</tr>
+<tr class="even">
+<td><code>BlockingIdle</code></td>
+<td><code>Selector.select(timeout)</code> up to the next timer</td>
+<td>Many idle sessions, development</td>
+</tr>
+</tbody>
+</table>
+<h3 id="timers">Timers</h3>
+<p>A <strong>hierarchical timing wheel</strong> (256 slots × 4 levels at
+1 ms resolution) handles heartbeat, test-request, logon, logout and
+reconnect timers. Timers are pooled objects with intrusive links, so
+arming and cancelling are O(1) and allocation-free.</p>
+<h3 id="cpu-placement-and-jvm-settings">CPU placement and JVM
+settings</h3>
+<ul>
+<li>Shards should run on isolated cores (<code>isolcpus</code>,
+<code>nohz_full</code>). Pinning is done with OS tools
+(<code>taskset</code>, cgroups cpusets) or by an optional affinity hook
+(<code>TFX.AffinityProvider</code>), for example backed by the OpenHFT
+Affinity library supplied by the user. The core adds no native
+dependency.</li>
+<li>Pools and buffers for a shard's sessions are allocated <strong>on
+the shard thread</strong> during start-up, so first-touch NUMA placement
+puts them on the local node.</li>
+<li>Recommended JVM flags (documented and checked at start-up with
+warnings):</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Flag</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>-XX:+AlwaysPreTouch</code>, fixed <code>-Xms</code> =
+<code>-Xmx</code></td>
+<td>No heap growth or page faults at runtime</td>
+</tr>
+<tr class="even">
+<td><code>-XX:+UseZGC</code> (or <code>-XX:+UseParallelGC</code>)</td>
+<td>Any collector works, since none should run; ZGC keeps any accidental
+collection short</td>
+</tr>
+<tr class="odd">
+<td><code>-XX:+UnlockDiagnosticVMOptions -XX:GuaranteedSafepointInterval=0</code></td>
+<td>Avoid periodic safepoints when nothing needs one</td>
+</tr>
+<tr class="even">
+<td><code>-Xlog:safepoint*,gc*:file=…</code></td>
+<td>Evidence: zero GCs and short safepoints in production</td>
+</tr>
+<tr class="odd">
+<td><code>-XX:+UseEpsilonGC</code></td>
+<td>Tests only: prove zero allocation</td>
+</tr>
+</tbody>
+</table>
+<h3 id="warm-up-nfr-det-05">Warm-up (NFR-DET-05)</h3>
+<p><code>Engine.warmUp(WarmUpOptions)</code> runs before sessions go
+live. It drives every hot path with synthetic messages through in-memory
+loopback sessions: tagvalue and SBE decode and encode for every
+generated message type in use, every session FSM path, journal append
+and replay, logging, and timers. It continues until the JIT reports the
+hot methods C2-compiled (checked through JFR compilation events, or a
+configured iteration count), and until pools reach their steady size.
+Warm-up traffic never touches real journals or sockets.</p>
+<h3 id="session--shard-assignment">Session → shard assignment</h3>
+<p>Sessions are assigned at start-up by configuration
+(<code>TFX.Shard=&lt;n&gt;</code>) or round-robin. Acceptor connections
+are accepted by a listener on the service thread, matched to a session
+by Logon contents, and the channel is then <strong>handed over to the
+owning shard</strong> through a control ring. After hand-over, the shard
+performs all reads and writes on the channel.</p>
+<h2 id="error-handling">Error handling</h2>
+<p>Details are in <a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>. In
+summary:</p>
+<ul>
+<li>Hot-path methods return an <code>int</code> or <code>long</code>
+<strong>status</strong> (≥ 0 success or a value; &lt; 0 an error code
+from <code>io.turingfix.core.Status</code>). Detail, such as the
+offending tag, goes into a per-thread reusable <code>ErrorInfo</code>
+flyweight.</li>
+<li>Exceptions are used only for programming errors, start-up and
+configuration failures, and tools. A shard thread catches anything that
+escapes a callback at the loop boundary: the affected session is
+disconnected, the event is logged, and the shard continues (or the
+process halts, if <code>TFX.OnCallbackException=halt</code>).</li>
+<li>Protocol errors (bad checksum, missing required field, sequence too
+low) are <strong>values</strong>. The session state machine decides on
+Reject, Logout or disconnect, as the specification requires.</li>
+</ul>
+<h2 id="fixed-point-decimal">Fixed-point decimal</h2>
+<p>Prices and quantities are <code>Decimal</code>: a mutable flyweight
+holding a 64-bit signed mantissa and a base-10 scale (0 … 18). Parsing
+and formatting are exact and branch-light, and work directly on ASCII
+bytes. Conversion to <code>double</code> is explicit
+(<code>toDouble()</code>) and never happens inside the engine. Values
+beyond 18 significant digits are rejected with reason 6 (incorrect data
+format), unless the field is configured as <code>LargeDecimal</code>,
+which uses two longs.</p>
+</article>
+
+    <footer class="pager"><a class="prev" href="20-sequence-diagrams.html">← Sequence Diagram Catalogue</a><a class="next" href="18-build-and-repository-layout.html">Build, Packaging and Repository Layout →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design · TuringFix Design</title>
+<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar">
+  <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <span class="crumb"><span class="crumb-section">Delivery</span><span class="crumb-sep">/</span>ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</span>
+  <div class="topbar-actions">
+    <a class="iconbtn" href="../../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
+    <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
+<li><a href="../00-index.html">TuringFix Design</a></li>
+<li><a href="../01-vision-and-goals.html">Vision and Goals</a></li>
+<li><a href="../02-requirements.html">Requirements</a></li>
+<li><a href="../03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
+</ul></div>
+<div class="navgroup"><h4>Architecture</h4><ul>
+<li><a href="../04-architecture-overview.html">Architecture Overview</a></li>
+<li><a href="../19-connections-initiator-acceptor.html">Connections: Initiator and Acceptor</a></li>
+<li><a href="../20-sequence-diagrams.html">Sequence Diagram Catalogue</a></li>
+<li><a href="../05-core-runtime.html">Core Runtime</a></li>
+<li><a href="../18-build-and-repository-layout.html">Build, Packaging and Repository Layout</a></li>
+</ul></div>
+<div class="navgroup"><h4>Protocol</h4><ul>
+<li><a href="../06-dictionary-and-codegen.html">Dictionaries and Code Generation</a></li>
+<li><a href="../07-tagvalue-codec.html">Tagvalue Codec</a></li>
+<li><a href="../08-session-layer.html">Session Layer</a></li>
+<li><a href="../09-persistence-and-recovery.html">Persistence and Recovery</a></li>
+<li><a href="../10-binary-stack-sbe-sofh-fixp.html">Binary Stack: SBE, SOFH and FIXP</a></li>
+</ul></div>
+<div class="navgroup"><h4>Platform</h4><ul>
+<li><a href="../11-transport-and-io.html">Transport and I/O</a></li>
+<li><a href="../12-security.html">Security</a></li>
+<li><a href="../13-configuration.html">Configuration</a></li>
+<li><a href="../14-application-api.html">Application API</a></li>
+<li><a href="../15-observability-and-metrics.html">Observability and Metrics</a></li>
+</ul></div>
+<div class="navgroup"><h4>Quality</h4><ul>
+<li><a href="../16-testing-and-compliance.html">Testing and Compliance</a></li>
+<li><a href="../17-performance-engineering.html">Performance Engineering and Benchmarks</a></li>
+</ul></div>
+<div class="navgroup"><h4>Delivery</h4><ul>
+<li><a href="../roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
+<li><a href="../adr/README.html">Architecture Decision Records</a></li>
+<li><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="../adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
+<li><a href="../adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
+<li><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
+<li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
+<li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
+<li class="current"><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
+<li><a href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
+</ul></div>
+<div class="navgroup"><h4>Appendix</h4><ul>
+<li><a href="../appendix/glossary.html">Glossary</a></li>
+<li><a href="../appendix/references.html">References</a></li>
+</ul></div></nav>
+  </aside>
+  <main>
+    <div class="page-head">
+      <div class="eyebrow">Delivery</div>
+    </div>
+    <nav class="page-toc" aria-label="On this page">
+<div class="page-toc-title">On this page</div>
+<ul>
+<li><a
+href="#adr-0007-implement-turingfix-in-java-21-with-a-zero-gc-design"
+id="toc-adr-0007-implement-turingfix-in-java-21-with-a-zero-gc-design">ADR-0007:
+Implement TuringFix in Java 21+ with a zero-GC design</a>
+<ul>
+<li><a href="#context" id="toc-context">Context</a></li>
+<li><a href="#options-considered" id="toc-options-considered">Options
+considered</a></li>
+<li><a href="#decision" id="toc-decision">Decision</a></li>
+<li><a href="#consequences" id="toc-consequences">Consequences</a></li>
+</ul></li>
+</ul>
+</nav>
+<article class="content">
+<h1
+id="adr-0007-implement-turingfix-in-java-21-with-a-zero-gc-design">ADR-0007:
+Implement TuringFix in Java 21+ with a zero-GC design</h1>
+<ul>
+<li><strong>Status:</strong> Accepted (supersedes <a
+href="0001-language-cpp20.html">ADR-0001</a>)</li>
+<li><strong>Date:</strong> 2026-12-02</li>
+<li><strong>Drivers:</strong> G1, G2, G3, G7, NFR-DET-01..03,
+NFR-POR-01..02</li>
+</ul>
+<h2 id="context">Context</h2>
+<p>ADR-0001 chose C++20. The project owner has decided that TuringFix
+will be a <strong>Java</strong> engine with a <strong>zero-GC</strong>
+steady state. The reasons:</p>
+<ul>
+<li>The largest open-source FIX user base is
+<strong>QuickFIX/J</strong>. A Java engine with QuickFIX/J-compatible
+configuration and a migration shim reaches those users directly.</li>
+<li>Most buy-side and many sell-side trading platforms are JVM-based. A
+Java engine integrates without JNI or a separate process.</li>
+<li>Zero-GC Java is proven in production trading: Aeron, Artio,
+Chronicle and the LMAX exchange reach low-microsecond latency with
+careful, allocation-free code.</li>
+</ul>
+<p>The JDK baseline must be widely deployable today <strong>and</strong>
+keep working as the JDK removes old escape hatches. In particular, the
+memory-access methods of <code>sun.misc.Unsafe</code> warn by default
+from JDK 24 and are planned to throw by default from JDK 26 (JEP 471,
+JEP 498).</p>
+<h2 id="options-considered">Options considered</h2>
+<ol type="1">
+<li><strong>Java 21 LTS baseline, standard APIs only.</strong>
+VarHandles over direct <code>ByteBuffer</code>s on 21; FFM
+<code>MemorySegment</code> on 22+ (multi-release JAR); no
+<code>sun.misc.Unsafe</code>.
+<ul>
+<li><em>Pros:</em> runs on every JDK from 21 upwards with no special
+flags; future-proof.</li>
+<li><em>Cons:</em> VarHandle code is a little more verbose than Unsafe;
+some bounds checks must be hoisted by the JIT (verified with
+benchmarks).</li>
+</ul></li>
+<li><strong>Java 21 baseline using Agrona
+<code>UnsafeBuffer</code>.</strong>
+<ul>
+<li><em>Pros:</em> proven, fast, less code to write.</li>
+<li><em>Cons:</em> Agrona 2.4+ needs
+<code>--add-opens java.base/jdk.internal.misc</code>; ties the engine to
+internal JDK APIs on their way out.</li>
+</ul></li>
+<li><strong>Java 25 baseline (FFM everywhere).</strong>
+<ul>
+<li><em>Pros:</em> cleanest code.</li>
+<li><em>Cons:</em> excludes the many firms still standardised on Java 21
+in 2026.</li>
+</ul></li>
+</ol>
+<h2 id="decision">Decision</h2>
+<ul>
+<li><strong>Language:</strong> Java, <strong>baseline Java 21
+LTS</strong>, tested on 21, 25 and the latest JDK. Built as a
+<strong>multi-release JAR</strong>: the Java 21 code path uses
+VarHandles, and the Java 22+ path uses the FFM API
+(<code>MemorySegment</code>, <code>Arena</code>, mapped segments).</li>
+<li><strong>Zero GC:</strong> after warm-up, the engine allocates
+<strong>no objects</strong> on shard threads, in steady state, for every
+supported feature that is not explicitly marked as allocating (see <a
+href="0008-zero-gc-programming-model.html">ADR-0008</a>).</li>
+<li><strong>No <code>sun.misc.Unsafe</code></strong> and no
+<code>--add-opens</code> requirements in the engine. Optional modules
+(for example the Vector API scanner) may require
+<code>--add-modules</code>, and are off by default.</li>
+<li><strong>JVM:</strong> HotSpot (C2) is the reference. GraalVM JIT is
+tested; native-image is out of scope for 1.0.</li>
+</ul>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>All C++-specific design choices are reworked for Java: CMake →
+Gradle; double-mapped rings → off-heap linear rings with compaction;
+OpenSSL/kTLS → JDK <code>SSLEngine</code>; TCPDirect/io_uring → post-1.0
+via FFM downcalls (Java 22+).</li>
+<li>Latency targets are restated for a JVM (<a
+href="../01-vision-and-goals.html#success-metrics">Vision and Goals</a>).
+The engine's own share of latency rises somewhat compared with C++, but
+it stays far below QuickFIX/J's.</li>
+<li>Proving zero GC is a first-class test concern: allocation-counting
+tests per thread, and test and benchmark runs under the <strong>Epsilon
+GC</strong> (a no-op collector). Under Epsilon any steady-state
+allocation eventually exhausts the heap and fails the run.</li>
+</ul>
+</article>
+
+    <footer class="pager"><a class="prev" href="../adr/0006-dependencies.html">← ADR-0006: Minimal, pinned third-party dependencies</a><a class="next" href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling →</a></footer>
+  </main>
+</div>
+<button class="totop" aria-label="Back to top" title="Back to top">↑</button>
+<script src="../site.js"></script>
+</body>
+</html>
