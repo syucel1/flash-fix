@@ -77,4 +77,19 @@ class SessionResendTest {
     assertThat(s.checkLatency()).isFalse();
     assertThat(s.enableNextExpectedMsgSeqNum()).isTrue();
   }
+
+  @Test
+  void aSlowResendDoesntMakeHeldMessagesStale() {
+    SessionId id = new SessionId("FIX.4.4", "CLIENT", "BROKER");
+    SessionPair p = new SessionPair(SessionSettings.initiator(id, 30), SessionSettings.acceptor(id.reverse()).withLatencyCheck(true, 5)).logon();
+    p.client.dropOutbound = true;
+    p.client.sendOrder("LOST");
+    p.client.dropOutbound = false;
+    p.client.sendOrder("HELD");
+    p.broker.deliverOne(); // held; the ResendRequest goes out
+    p.now += 10 * SessionPair.SECOND; // longer than MaxLatency before the gap is filled
+    p.pump();
+    assertThat(p.broker.events).containsExactly("logon", "gap 2..3", "app D 2", "app D 3");
+    assertThat(p.broker.session.state()).isEqualTo(SessionState.LOGGED_ON);
+  }
 }

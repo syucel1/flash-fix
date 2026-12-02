@@ -166,7 +166,8 @@ public final class Session {
       logoutAndDisconnect(now, "CompID problem");
       return;
     }
-    if (settings.checkLatency() && !sendingTimeAccurate(now)) {
+    // a held message was checked when it arrived; it can't be blamed for a slow resend
+    if (settings.checkLatency() && !draining && !sendingTimeAccurate(now)) {
       reject(now, (int) view.seqNum(), SessionRejectReason.SENDINGTIME_ACCURACY_PROBLEM, 52, "SendingTime accuracy problem");
       logoutAndDisconnect(now, "SendingTime accuracy problem");
       return;
