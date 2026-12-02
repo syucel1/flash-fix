@@ -7,6 +7,7 @@ import io.turingfix.core.HotPath;
 import io.turingfix.core.buffer.Bytes;
 import io.turingfix.core.number.AsciiLongs;
 import io.turingfix.core.number.Decimal;
+import io.turingfix.core.text.AsciiView;
 import io.turingfix.core.text.AsciiNumbers;
 import io.turingfix.core.time.TimestampFormatter;
 import io.turingfix.core.time.TimestampPrecision;
@@ -29,6 +30,10 @@ import io.turingfix.core.time.TimestampPrecision;
  *
  * Field values are not escaped or checked: writing a SOH inside a value produces a broken
  * message. Use {@link #putData} for binary content.
+ *
+ * <p>Writing fields before {@code begin} or after {@code finish} throws {@link
+ * IllegalStateException} - after {@code finish} the trailer is already written, so anything added
+ * would silently end up outside the message.
  */
 @HotPath
 public final class MessageWriter {
@@ -43,8 +48,9 @@ public final class MessageWriter {
   private int bodyStart;
   private int position;
   private int limit;
-  private int messageOffset;
+  private int messageOffset = -1;
   private CharSequence beginString;
+  private boolean open;
 
   /**
    * Starts a message at {@code offset}. Writes MsgType(35) as the first body field. The buffer
@@ -58,6 +64,7 @@ public final class MessageWriter {
     this.bodyStart = offset + headerReserve(beginString);
     this.position = bodyStart;
     this.messageOffset = -1;
+    this.open = true;
     return putAscii(Tags.MSG_TYPE, msgType);
   }
 
@@ -66,6 +73,9 @@ public final class MessageWriter {
   }
 
   public MessageWriter putAscii(int tag, CharSequence value) {
+    if (value instanceof AsciiView view) {
+      return putBytes(tag, view.bytes(), view.offset(), view.length());
+    }
     writeTag(tag);
     int n = value.length();
     ensure(n + 1);
@@ -84,6 +94,15 @@ public final class MessageWriter {
     position += length;
     buffer.putByte(position++, SOH);
     return this;
+  }
+
+  /**
+   * Copies the first {@code tag} of an inbound message as-is, e.g. ClOrdID(11) into an
+   * ExecutionReport. Does nothing if the message doesn't have it.
+   */
+  public MessageWriter copyFrom(MessageView source, int tag) {
+    int i = source.indexOf(tag);
+    return i < 0 ? this : putBytes(tag, source.buffer(), source.valueOffset(i), source.valueLength(i));
   }
 
   public MessageWriter putLong(int tag, long value) {
@@ -133,6 +152,8 @@ public final class MessageWriter {
    * total message length; the message starts at {@link #messageOffset()}.
    */
   public int finish() {
+    checkOpen();
+    open = false;
     int bodyLength = position - bodyStart;
     int digits = AsciiNumbers.digitCount(bodyLength);
     if (digits > BODY_LENGTH_DIGITS) {
@@ -178,9 +199,17 @@ public final class MessageWriter {
   }
 
   private void writeTag(int tag) {
+    checkOpen();
     ensure(11);
     position += AsciiLongs.putPositive(buffer, position, tag);
     buffer.putByte(position++, EQUALS);
+  }
+
+  private void checkOpen() {
+    if (!open) {
+      throw new IllegalStateException(
+          messageOffset < 0 ? "begin() not called" : "message already finished");
+    }
   }
 
   private void ensure(int bytes) {

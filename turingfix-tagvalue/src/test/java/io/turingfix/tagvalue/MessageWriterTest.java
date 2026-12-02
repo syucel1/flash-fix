@@ -90,6 +90,38 @@ class MessageWriterTest {
         .isInstanceOf(IndexOutOfBoundsException.class);
   }
 
+  @Test
+  void copiesFieldsFromAnInboundMessage() {
+    String order = FixMessages.build("FIX.4.4", "35=D|34=3|49=C|56=B|11=ORD-77|55=VOD.L|54=2");
+    Bytes in = FixMessages.bytes(order);
+    FieldIndex index = new FieldIndex(32);
+    new SwarTokenizer(DataFieldTags.defaults()).tokenize(in, 0, order.length(), index);
+    MessageView view = new MessageView(32).wrap(in, 0, order.length(), index);
+
+    int len =
+        writer
+            .begin(buffer, 0, "FIX.4.4", "8")
+            .copyFrom(view, 11)
+            .putAscii(55, view.ascii(55))
+            .copyFrom(view, 9999)
+            .putAscii(58, "plain string")
+            .finish();
+    assertThat(written(len)).contains("|35=8|11=ORD-77|55=VOD.L|58=plain string|10=");
+  }
+
+  @Test
+  void writingAfterFinishOrBeforeBeginThrows() {
+    MessageWriter fresh = new MessageWriter();
+    assertThatThrownBy(() -> fresh.putLong(34, 1)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(fresh::finish).isInstanceOf(IllegalStateException.class);
+
+    writer.begin(buffer, 0, "FIX.4.4", "0").finish();
+    assertThatThrownBy(() -> writer.putLong(34, 2))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("finished");
+    assertThatThrownBy(writer::finish).isInstanceOf(IllegalStateException.class);
+  }
+
   @Property(tries = 500)
   void roundTripsThroughFramerTokenizerAndView(
       @ForAll @IntRange(min = 1, max = 999_999) int seqNum,
