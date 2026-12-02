@@ -523,6 +523,10 @@ public final class Session {
 
   private void heartbeatCheck(long now) {
     long silence = (long) (heartBtIntNanos * (1 + settings.testRequestDelayMultiplier()));
+    if (pendingTestRequest != null && lastReceived > testRequestSentAt) {
+      // anything heard since proves they're alive, even if the answer itself was lost in a gap
+      pendingTestRequest = null;
+    }
     if (pendingTestRequest != null) {
       if (now - testRequestSentAt >= silence) {
         handler.onLogout(id, "no response to TestRequest");
