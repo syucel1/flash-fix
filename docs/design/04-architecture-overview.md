@@ -20,9 +20,9 @@ TuringFix is a stack of libraries. Each layer depends only on layers below it (N
 
 <div class="stack">
 <div class="main">
-<div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated typed views &amp; builders</span></div></div>
+<div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated flyweights &amp; encoders</span></div></div>
 <div class="arrow">▼ callbacks · send() ▲</div>
-<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings / SettingsBuilder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings + builder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
 <div class="layer eng"><div class="ln"><b>Engine runtime</b><code>turingfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
 <div class="split">
 <div class="layer a"><div class="ln"><b>FIX session</b><code>turingfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
@@ -175,7 +175,7 @@ sequenceDiagram
     S->>W: stamp header (34 seq, 52 time, 49/56 comp IDs)
     W->>W: patch template fields, compute 9 and 10 incrementally
     W->>J: append bytes to mapped journal segment (buffer copy, no syscall)
-    W->>T: write() / send() from the same buffer
+    W->>T: channel.write() from the same buffer
     T-->>S: partial write → keep tail in send buffer, arm writable
 ```
 

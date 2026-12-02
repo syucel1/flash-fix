@@ -83,9 +83,9 @@ id="toc-implementation-roadmap">Implementation Roadmap</a>
 <li><a href="#principles" id="toc-principles">Principles</a></li>
 <li><a href="#milestones-overview"
 id="toc-milestones-overview">Milestones overview</a></li>
-<li><a href="#m1--foundation-and-core-runtime"
-id="toc-m1--foundation-and-core-runtime">M1 — Foundation and core
-runtime</a></li>
+<li><a href="#m1--foundation-core-runtime-and-zero-gc-harness"
+id="toc-m1--foundation-core-runtime-and-zero-gc-harness">M1 —
+Foundation, core runtime and zero-GC harness</a></li>
 <li><a href="#m2--tagvalue-codec-core"
 id="toc-m2--tagvalue-codec-core">M2 — Tagvalue codec core</a></li>
 <li><a href="#m3--dictionaries-ir-and-code-generation"
@@ -103,12 +103,12 @@ logging</a></li>
 <li><a href="#m7--binary-stack-sofh-sbe-fixp"
 id="toc-m7--binary-stack-sofh-sbe-fixp">M7 — Binary stack: SOFH, SBE,
 FIXP</a></li>
-<li><a href="#m8--security-and-advanced-transports"
-id="toc-m8--security-and-advanced-transports">M8 — Security and advanced
-transports</a></li>
-<li><a href="#m9--observability-admin-tools-quickfix-shim-and-examples"
-id="toc-m9--observability-admin-tools-quickfix-shim-and-examples">M9 —
-Observability, admin, tools, QuickFIX shim and examples</a></li>
+<li><a href="#m8--tls-hardening-and-transport-options"
+id="toc-m8--tls-hardening-and-transport-options">M8 — TLS, hardening and
+transport options</a></li>
+<li><a href="#m9--observability-admin-tools-quickfixj-shim-and-examples"
+id="toc-m9--observability-admin-tools-quickfixj-shim-and-examples">M9 —
+Observability, admin, tools, QuickFIX/J shim and examples</a></li>
 <li><a href="#m10--performance-conformance-completion-and-10-hardening"
 id="toc-m10--performance-conformance-completion-and-10-hardening">M10 —
 Performance, conformance completion and 1.0 hardening</a></li>
@@ -126,31 +126,38 @@ post-1.0)</a></li>
 <article class="content">
 <h1 id="implementation-roadmap">Implementation Roadmap</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 8)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+15)<br />
 <strong>Satisfies:</strong> delivery plan for G1–G8; traces every
 <code>M</code> requirement to a milestone</p>
 </blockquote>
 <h2 id="principles">Principles</h2>
 <ul>
 <li><strong>Ten milestones, 5–6 commits each (~57 commits to
-1.0).</strong> Every commit builds, passes all tests, keeps coverage at
-or above the gate, and does one thing.</li>
+1.0).</strong> Every commit builds, passes all tests (including the
+zero-GC checks for code that exists so far), keeps coverage at or above
+the gate, and does one thing.</li>
+<li><strong>Zero GC from the first line.</strong>
+<code>AllocationGuard</code>, the Epsilon-GC test task and the ArchUnit
+<code>@HotPath</code> rules arrive in M1, before any hot-path code
+exists. Allocation is never "optimised away later".</li>
 <li><strong>Vertical before horizontal.</strong> By the end of M5 a real
-FIX 4.4 session runs end to end over TCP, even though persistence and
-the binary stack come later.</li>
+FIX 4.4 session runs end to end over TCP, and interoperates with
+QuickFIX/J, even though persistence and the binary stack come
+later.</li>
 <li><strong>Tests land with code</strong>, in the same commit.
 Conformance scenarios land before or with the behaviour they
 verify.</li>
-<li><strong>Measure early.</strong> Micro-benchmarks start in M1; the
+<li><strong>Measure early.</strong> JMH benchmarks start in M1; the
 end-to-end harness exists from M5; comparisons and published metrics
 close the roadmap in M10.</li>
-<li><strong>Size target ≈ 40K lines</strong> (hand-written source,
+<li><strong>Size target ≈ 40K lines</strong> (hand-written main code,
 tests, tools, benchmarks and examples; generated code excluded). If the
 codebase lands below 40K at M10, the reserve features at the end of this
 page fill the gap.</li>
 </ul>
 <h2 id="milestones-overview">Milestones overview</h2>
-<figure class="diagram wide"><a class="only-light" href="../diagrams/mmd-74bda5d79ddce6f4-light.svg" target="_blank" title="Open full size"><img src="../diagrams/mmd-74bda5d79ddce6f4-light.svg" width="904" alt="diagram"></a><a class="only-dark" href="../diagrams/mmd-d9068a9734db1f49-dark.svg" target="_blank" title="Open full size"><img src="../diagrams/mmd-d9068a9734db1f49-dark.svg" width="904" alt="diagram"></a></figure>
+<figure class="diagram wide"><a class="only-light" href="../diagrams/mmd-ba0b5917b7f7589d-light.svg" target="_blank" title="Open full size"><img src="../diagrams/mmd-ba0b5917b7f7589d-light.svg" width="904" alt="diagram"></a><a class="only-dark" href="../diagrams/mmd-63236715e666ffcf-dark.svg" target="_blank" title="Open full size"><img src="../diagrams/mmd-63236715e666ffcf-dark.svg" width="904" alt="diagram"></a></figure>
 
 <table>
 <thead>
@@ -158,44 +165,44 @@ page fill the gap.</li>
 <th>Milestone</th>
 <th>Theme</th>
 <th>Commits</th>
-<th>Est. lines (src / tests / tools+bench)</th>
+<th>Est. lines (main / tests / tools+bench)</th>
 <th>Cumulative</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>M1</td>
-<td>Foundation and core runtime</td>
+<td>Foundation, core runtime, zero-GC harness</td>
 <td>6</td>
-<td>2,000 / 1,500 / 300</td>
-<td>3.8K</td>
+<td>2,200 / 1,600 / 300</td>
+<td>4.1K</td>
 </tr>
 <tr class="even">
 <td>M2</td>
 <td>Tagvalue codec core</td>
 <td>6</td>
 <td>2,000 / 1,800 / 300</td>
-<td>7.9K</td>
+<td>8.2K</td>
 </tr>
 <tr class="odd">
 <td>M3</td>
-<td>Dictionaries, IR and code generation</td>
+<td>Dictionaries, IR, code generation (Gradle plugin)</td>
 <td>6</td>
-<td>2,400 / 1,800 / 600</td>
-<td>12.7K</td>
+<td>2,600 / 1,700 / 400</td>
+<td>12.9K</td>
 </tr>
 <tr class="even">
 <td>M4</td>
 <td>FIX session layer (sans-I/O)</td>
 <td>6</td>
-<td>2,300 / 2,600 / 100</td>
-<td>17.7K</td>
+<td>2,200 / 2,600 / 100</td>
+<td>17.8K</td>
 </tr>
 <tr class="odd">
 <td>M5</td>
-<td>Engine runtime, transport, configuration, API</td>
+<td>Engine runtime, NIO transport, configuration, API</td>
 <td>6</td>
-<td>2,800 / 2,000 / 800</td>
+<td>2,800 / 2,000 / 700</td>
 <td>23.3K</td>
 </tr>
 <tr class="even">
@@ -214,44 +221,45 @@ page fill the gap.</li>
 </tr>
 <tr class="even">
 <td>M8</td>
-<td>Security and advanced transports</td>
+<td>TLS, hardening and transport options</td>
 <td>5</td>
-<td>1,500 / 1,000 / 300</td>
-<td>34.6K</td>
+<td>1,300 / 1,100 / 300</td>
+<td>34.5K</td>
 </tr>
 <tr class="odd">
 <td>M9</td>
-<td>Observability, admin, tools, QuickFIX shim, examples</td>
+<td>Observability, admin, tools, QuickFIX/J shim, examples</td>
 <td>5</td>
-<td>1,600 / 900 / 1,600</td>
+<td>1,800 / 900 / 1,500</td>
 <td>38.7K</td>
 </tr>
 <tr class="even">
 <td>M10</td>
 <td>Performance, conformance completion, 1.0 hardening</td>
 <td>6</td>
-<td>600 / 1,400 / 1,500</td>
+<td>500 / 1,500 / 1,500</td>
 <td><strong>42.2K</strong></td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><strong>Total</strong></td>
 <td><strong>57</strong></td>
-<td><strong>19.3K / 16.5K / 6.4K</strong></td>
+<td><strong>19.5K / 16.7K / 6.0K</strong></td>
 <td><strong>≈ 42K</strong></td>
 </tr>
 </tbody>
 </table>
 <p>Estimates are planning numbers. Actual counts are tracked per
-milestone with <code>tools/loc</code> (cloc-based, excluding generated
-and vendored code) and compared with this table at each milestone
-exit.</p>
+milestone with a <code>loc</code> Gradle task (cloc-based, excluding
+generated code) and compared with this table at each milestone exit.</p>
 <hr />
-<h2 id="m1--foundation-and-core-runtime">M1 — Foundation and core
-runtime</h2>
-<p><strong>Goal:</strong> a buildable, tested, benchmarked skeleton with
-the primitives everything else uses. <strong>Requirements:</strong>
-NFR-POR-01, NFR-MNT-01..03, NFR-DET-01 (tooling), NFR-TST-02</p>
+<h2 id="m1--foundation-core-runtime-and-zero-gc-harness">M1 —
+Foundation, core runtime and zero-GC harness</h2>
+<p><strong>Goal:</strong> a buildable, tested, benchmarked multi-module
+project with the primitives everything else uses, and with zero-GC
+enforcement in place before any hot-path code.
+<strong>Requirements:</strong> NFR-POR-01, NFR-MNT-01..03,
+NFR-DET-01..02 (tooling), NFR-TST-02</p>
 <table>
 <thead>
 <tr class="header">
@@ -262,50 +270,53 @@ NFR-POR-01, NFR-MNT-01..03, NFR-DET-01 (tooling), NFR-TST-02</p>
 <tbody>
 <tr class="odd">
 <td>1.1</td>
-<td>CMake project, presets (dev/release/asan/ubsan/tsan/coverage),
-warnings-as-errors, clang-format/tidy configs, GitHub Actions build +
-test matrix (Linux GCC/Clang, Windows MSVC)</td>
+<td>Gradle multi-module skeleton (Kotlin DSL), <code>build-logic</code>
+conventions, version catalog + dependency verification, Java 21
+toolchain, JPMS <code>module-info</code>s, Spotless, Error Prone; GitHub
+Actions matrix (JDK 21/25/latest × Linux, plus Windows and macOS)</td>
 </tr>
 <tr class="even">
 <td>1.2</td>
-<td><code>Expected&lt;T, Error&gt;</code>, error categories,
-<code>TFX_ASSERT</code>; allocation-tracking hook and
-<code>TFX_ASSERT_NO_ALLOC</code>; GoogleTest wiring and the
-<code>TFX_REQ</code> traceability macro</td>
+<td>Zero-GC harness: <code>AllocationGuard</code>,
+<code>epsilonTest</code> Gradle task, <code>@HotPath</code> annotation
+and ArchUnit rules, <code>@Requirement</code> traceability annotation
+and report task; JUnit 5, jqwik, AssertJ wiring</td>
 </tr>
 <tr class="odd">
 <td>1.3</td>
-<td><code>Decimal</code>/<code>Decimal128</code> with exact parse/format
-and property tests; SWAR integer parsing and two-digit-LUT
-formatting</td>
+<td><code>Bytes</code> off-heap abstraction: Java 21 VarHandle
+implementation + Java 22 FFM implementation in a multi-release JAR;
+<code>AsciiView</code>, <code>MutableAsciiBuffer</code>; equivalence
+property tests across both implementations</td>
 </tr>
 <tr class="even">
 <td>1.4</td>
-<td>Clocks: TSC calibration, <code>MonoClock</code>,
-<code>WallClock</code>, <code>CachedClock</code>,
-<code>ManualClock</code>; UTCTimestamp parse/format with cached prefix
-(s/ms/µs/ns)</td>
+<td><code>Decimal</code> with exact parse/format; SWAR integer parsing
+and two-digit-LUT formatting; status codes and
+<code>ErrorInfo</code></td>
 </tr>
 <tr class="odd">
 <td>1.5</td>
-<td>Memory: <code>Arena</code>, <code>FixedPool</code>,
-<code>SlabPool</code>, <code>InlineVector</code>; mirrored ring buffer
-(Linux) with compaction fallback (Windows)</td>
+<td>Clocks (<code>NanoClock</code>, calibrated
+<code>EpochNanoClock</code>, <code>CachedClock</code>,
+<code>ManualClock</code>); allocation-free UTCTimestamp parse/format
+(s/ms/µs/ns); <code>ObjectPool</code>; primitive collections</td>
 </tr>
 <tr class="even">
 <td>1.6</td>
 <td>Lock-free <code>SpscRing</code>, <code>MpscRing</code>,
-<code>SpscByteRing</code> with TSan stress tests; Google Benchmark
-harness + first micro-benchmarks; CPU feature detection
-(AVX2/AVX-512/NEON)</td>
+<code>ControlRing</code> over <code>Bytes</code> with jcstress tests;
+JMH plugin wiring and first benchmarks (with <code>-prof gc</code>
+showing 0 B/op)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Exit criteria:</strong> CI green on all platforms; core
-coverage ≥ 90/80; micro-benchmarks recorded as the first baseline.</p>
+<p><strong>Exit criteria:</strong> CI green on all JDKs and OSes; core
+coverage ≥ 90/80; every core benchmark at 0 B/op; the first baseline is
+recorded.</p>
 <h2 id="m2--tagvalue-codec-core">M2 — Tagvalue codec core</h2>
 <p><strong>Goal:</strong> frame, tokenize, read and write tagvalue
-messages without a dictionary, at target speed.
+messages without a dictionary, at target speed and with zero allocation.
 <strong>Requirements:</strong> FR-COD-01, -02, -04, -06, -07, -08, -09;
 NFR-LAT-01 (partial)</p>
 <table>
@@ -318,25 +329,25 @@ NFR-LAT-01 (partial)</p>
 <tbody>
 <tr class="odd">
 <td>2.1</td>
-<td>Framer state machine (8/9/10), SIMD checksum, garbled-message
+<td>Framer state machine (8/9/10), SWAR checksum, garbled-message
 handling, <code>MaxMessageSize</code>; fragmentation property tests</td>
 </tr>
 <tr class="even">
 <td>2.2</td>
-<td>Scalar tokenizer → <code>FieldRef</code> array; length-tag set and
-data-field skipping; malformed-input errors</td>
+<td>Reference (simple) tokenizer → <code>FieldIndex</code> primitive
+arrays; length-tag set and data-field skipping; malformed-input status
+codes</td>
 </tr>
 <tr class="odd">
 <td>2.3</td>
-<td>SIMD tokenizer (AVX2, AVX-512, NEON) with runtime dispatch;
-scalar-equivalence property tests; first fuzz targets (framer,
-tokenizer)</td>
+<td>SWAR tokenizer with equivalence property tests against the
+reference; first Jazzer fuzz targets (framer, tokenizer)</td>
 </tr>
 <tr class="even">
 <td>2.4</td>
-<td><code>MessageView</code> (no-dictionary mode): header slot
-extraction, first-occurrence lookup, typed getters for every FIX
-datatype</td>
+<td><code>MessageView</code> (no-dictionary mode): header primitives,
+first-occurrence lookup, typed getters for every FIX datatype into
+reusable holders</td>
 </tr>
 <tr class="odd">
 <td>2.5</td>
@@ -345,18 +356,17 @@ checksum, typed field writers; round-trip tests</td>
 </tr>
 <tr class="even">
 <td>2.6</td>
-<td>Resend re-stamping (PossDup/OrigSendingTime); pretty printer; codec
-benchmarks (decode/encode, by size and SIMD flavour)</td>
+<td>Resend re-stamping (PossDup/OrigSendingTime); pretty printer (tools
+only); JMH codec benchmarks (by size, validation level and scanner)</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Exit:</strong> decode of a 200 B ExecutionReport (no
-validation) ≤ 100 ns on the reference machine; zero allocations; fuzzers
-clean for 1 h.</p>
+validation) ≤ 180 ns; 0 B/op; fuzzers clean for 1 h.</p>
 <h2 id="m3--dictionaries-ir-and-code-generation">M3 — Dictionaries, IR
 and code generation</h2>
-<p><strong>Goal:</strong> everything QuickFIX knows about FIX versions,
-plus Orchestra, flowing into validation and typed APIs.
+<p><strong>Goal:</strong> everything QuickFIX/J knows about FIX
+versions, plus Orchestra, flowing into validation and typed flyweights.
 <strong>Requirements:</strong> FR-DIC-01..05, -07; FR-COD-03, -05;
 FR-API-05</p>
 <table>
@@ -369,42 +379,42 @@ FR-API-05</p>
 <tbody>
 <tr class="odd">
 <td>3.1</td>
-<td>IR data model + validation of IR consistency; vendored QuickFIX
+<td>IR model and consistency validation; vendored QuickFIX/J
 dictionaries (FIX 4.0–5.0 SP2, FIXT 1.1) in <code>spec/</code></td>
 </tr>
 <tr class="even">
 <td>3.2</td>
-<td>QuickFIX-XML loader (pugixml) with derived indices; IR golden
+<td>QuickFIX-XML loader (StAX) with derived primitive indices; IR golden
 snapshots for every bundled version</td>
 </tr>
 <tr class="odd">
 <td>3.3</td>
-<td>Orchestra 1.0 loader (FIX Latest); cross-check against the QuickFIX
-import; dialect overlay merger</td>
+<td>Orchestra 1.0 loader (FIX Latest); cross-check against the
+QuickFIX-XML import; dialect overlay merger</td>
 </tr>
 <tr class="even">
 <td>3.4</td>
-<td><code>tfxgen</code>: field tags, traits, enums, typed views, group
-views, builders, dispatcher; CMake <code>tfx_generate()</code>;
+<td>Code generator: tag constants, enums, decoders, group decoders,
+encoders, dispatcher; <code>io.turingfix.codegen</code> Gradle plugin;
 generated-code compile tests</td>
 </tr>
 <tr class="odd">
 <td>3.5</td>
-<td>Structurer (groups, nested groups, top-level hash index) +
-table-driven validator with all QuickFIX validation settings and
+<td>Structurer (groups, nested groups, <code>int[]</code> hash index) +
+table-driven validator with all QuickFIX/J validation settings and
 SessionRejectReason mapping</td>
 </tr>
 <tr class="even">
 <td>3.6</td>
 <td>Runtime dictionary (<code>.tfxd</code>) + generated-vs-runtime
-equivalence property test; templates (<code>…Template</code>)
-generation; validation benchmarks</td>
+equivalence property test; template generation; validation
+benchmarks</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Exit:</strong> all bundled dictionaries load, generate and
-validate; full decode + validate ≤ 150 ns (NFR-LAT-01 met); encode from
-template ≤ 80 ns.</p>
+validate; full decode + validate ≤ 250 ns (NFR-LAT-01 met); template
+encode ≤ 120 ns; 0 B/op.</p>
 <h2 id="m4--fix-session-layer-sans-io">M4 — FIX session layer
 (sans-I/O)</h2>
 <p><strong>Goal:</strong> a complete, provably correct FIX session state
@@ -420,9 +430,9 @@ machine. <strong>Requirements:</strong> FR-SES-01, -03..07, -09, -10,
 <tbody>
 <tr class="odd">
 <td>4.1</td>
-<td><code>SessionId</code>, <code>SessionState</code>, event/action
-model, <code>ActionSink</code>; conformance scenario runner (YAML) for
-the sans-I/O FSM</td>
+<td><code>SessionId</code>, <code>SessionState</code>, event model and
+array-backed <code>ActionSink</code>; YAML conformance scenario runner
+for the sans-I/O FSM</td>
 </tr>
 <tr class="even">
 <td>4.2</td>
@@ -433,13 +443,13 @@ cases</td>
 <tr class="odd">
 <td>4.3</td>
 <td>Inbound sequence handling: gaps, too-low, PossDup/OrigSendingTime,
-SequenceReset (Reset and GapFill), hold queue, chunked
+SequenceReset (Reset and GapFill), off-heap hold queue, chunked
 ResendRequests</td>
 </tr>
 <tr class="even">
 <td>4.4</td>
 <td>Outbound resend generation: gap-fill runs, PossDup resends,
-<code>to_app(PossDup)</code> → DoNotSend, NextExpectedMsgSeqNum(789),
+<code>toApp(possDup)</code> → DO_NOT_SEND, NextExpectedMsgSeqNum(789),
 ResetSeqNumFlag</td>
 </tr>
 <tr class="odd">
@@ -449,20 +459,21 @@ ResetSeqNumFlag</td>
 </tr>
 <tr class="even">
 <td>4.6</td>
-<td>Schedules (daily/weekly, time zones, DST, non-stop) + model checker
-for FSM invariants; session coverage ≥ 95/90</td>
+<td>Schedules (daily/weekly/<code>Weekdays</code>, time zones via
+precomputed transitions, DST, non-stop) + model checker for FSM
+invariants; session coverage ≥ 95/90</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Exit:</strong> all mandatory ISO 3531-3 cases pass in
-sans-I/O mode; model checker finds no invariant violation at depth
-8.</p>
+sans-I/O mode; the model checker finds no invariant violation at depth
+8; FSM paths at 0 B/op.</p>
 <h2 id="m5--engine-runtime-transport-configuration-and-api">M5 — Engine
 runtime, transport, configuration and API</h2>
 <p><strong>Goal:</strong> real sessions over real sockets, configured
-like QuickFIX. <strong>First end-to-end FIX 4.4 order flow.</strong>
-<strong>Requirements:</strong> FR-SES-02, -08, -11; FR-TRN-01, -02
-(Linux); FR-CFG-01..04; FR-API-01..03, -05</p>
+like QuickFIX/J. <strong>First end-to-end FIX 4.4 order flow, against
+QuickFIX/J.</strong> <strong>Requirements:</strong> FR-SES-02, -08, -11;
+FR-TRN-01, -02; FR-CFG-01..04; FR-API-01..03, -05; NFR-DET-05</p>
 <table>
 <thead>
 <tr class="header">
@@ -473,46 +484,48 @@ like QuickFIX. <strong>First end-to-end FIX 4.4 order flow.</strong>
 <tbody>
 <tr class="odd">
 <td>5.1</td>
-<td>Settings parser (QuickFIX format + <code>TFX.</code> keys),
+<td>Settings parser (QuickFIX/J format + <code>TFX.</code> keys),
 substitution, full validation with precise errors;
-<code>SettingsBuilder</code></td>
+<code>Settings.builder()</code></td>
 </tr>
 <tr class="even">
 <td>5.2</td>
-<td>Epoll reactor, connections with mirrored recv/send rings, partial
-writes, write coalescing, back-pressure watermarks</td>
+<td>NIO transport: <code>SelectorPoller</code> (zero-GC
+<code>selectNow(Consumer)</code>), <code>BusyPollPoller</code>,
+connections with off-heap buffers, partial writes, write coalescing,
+back-pressure watermarks</td>
 </tr>
 <tr class="odd">
 <td>5.3</td>
-<td>Shard loop, idle strategies, timing wheel, CPU pinning; service
-thread; control rings; initiator connect/failover/reconnect via the
-service thread</td>
+<td>Shard loop, idle strategies, timing wheel; service thread; control
+rings; initiator connect/failover/reconnect via the service thread</td>
 </tr>
 <tr class="even">
 <td>5.4</td>
-<td>Acceptor listener, Logon peek and socket hand-over to shards,
+<td>Acceptor listener, Logon peek and channel hand-over to shards,
 dynamic session templates</td>
 </tr>
 <tr class="odd">
 <td>5.5</td>
-<td><code>Application</code> API, <code>Session</code> handle, inbound
-dispatch, outbound builders and templates, cross-thread
-<code>send</code> via MPSC; <code>Engine</code> lifecycle</td>
+<td><code>Application</code> API, <code>Session</code> handle, dispatch,
+encoders and templates, cross-thread <code>send</code> via MPSC;
+<code>Engine</code> lifecycle and <code>warmUp()</code></td>
 </tr>
 <tr class="even">
 <td>5.6</td>
 <td>QuickFIX <code>.def</code> acceptance-suite runner over loopback;
-ISO 3531-3 scripts in live mode; first e2e benchmark
-(<code>client_latency</code>, <code>server_throughput</code>)</td>
+ISO 3531-3 scripts in live mode; in-JVM QuickFIX/J interop tests; first
+e2e benchmark and first Epsilon-GC engine run</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Exit:</strong> tradeclient ↔︎ executor exchange orders over
-TCP; acceptance suite ≥ 90% passing (remaining gaps tracked); first e2e
-numbers published internally.</p>
+TCP and interoperate with QuickFIX/J; acceptance suite ≥ 90% passing
+(remaining gaps tracked); engine runs under Epsilon GC.</p>
 <h2 id="m6--persistence-and-logging">M6 — Persistence and logging</h2>
-<p><strong>Goal:</strong> crash-safe sessions and production logs.
-<strong>Requirements:</strong> FR-STO-01..05; FR-OBS-01; NFR-REL-01</p>
+<p><strong>Goal:</strong> crash-safe sessions and production logs, still
+garbage-free. <strong>Requirements:</strong> FR-STO-01..05; FR-OBS-01;
+NFR-REL-01</p>
 <table>
 <thead>
 <tr class="header">
@@ -523,24 +536,26 @@ numbers published internally.</p>
 <tbody>
 <tr class="odd">
 <td>6.1</td>
-<td><code>MessageStore</code> interface, <code>NullStore</code>,
+<td><code>MessageStore</code> interface, <code>NoopStore</code>,
 <code>MemoryStore</code>; store contract test suite</td>
 </tr>
 <tr class="even">
 <td>6.2</td>
-<td>Journal: state page, segment files, record format with CRC32C, dense
-index, ahead-of-time segment mapping</td>
+<td>Journal: state page, mapped segment files
+(<code>FileChannel.map</code> / FFM), record format with intrinsic
+CRC32C, dense index, ahead-of-time segment mapping</td>
 </tr>
 <tr class="odd">
 <td>6.3</td>
 <td>Recovery (checkpoint scan, torn-tail truncation, index rebuild),
-durability modes (async/sync/group), archiving and retention; kill -9
-crash tests</td>
+durability modes (async/sync/group), archiving and retention;
+<code>destroyForcibly()</code> crash tests</td>
 </tr>
 <tr class="even">
 <td>6.4</td>
 <td>Binary async logger (SPSC → service thread), deferred-format event
-log, QuickFIX-compatible text logs, password masking</td>
+log, QuickFIX/J-compatible text logs, SLF4J bridge (service thread
+only), password masking</td>
 </tr>
 <tr class="odd">
 <td>6.5</td>
@@ -550,7 +565,8 @@ verify); acceptance suite at 100%</td>
 </tbody>
 </table>
 <p><strong>Exit:</strong> randomised crash tests (1,000 iterations)
-pass; journal append ≤ 60 ns for 200 B; full acceptance suite green.</p>
+pass; journal append ≤ 80 ns for 200 B at 0 B/op; full acceptance suite
+green.</p>
 <h2 id="m7--binary-stack-sofh-sbe-fixp">M7 — Binary stack: SOFH, SBE,
 FIXP</h2>
 <p><strong>Goal:</strong> the standards-based "smaller and faster" path,
@@ -577,8 +593,8 @@ tests</td>
 </tr>
 <tr class="odd">
 <td>7.3</td>
-<td><code>tfxgen</code> SBE: schema derivation from IR (+ layout
-overlay), flyweight encoders/decoders, wire-agnostic facade concept</td>
+<td>SBE code generation: schema derivation from IR (+ layout overlay),
+flyweight encoders/decoders, wire-agnostic message interfaces</td>
 </tr>
 <tr class="even">
 <td>7.4</td>
@@ -599,13 +615,13 @@ SBE/FIXP benchmarks and wire-size report</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Exit:</strong> SBE decode ≤ 25 ns; FIXP scenario suite green;
-dual-stack example passes on both wires.</p>
-<h2 id="m8--security-and-advanced-transports">M8 — Security and advanced
-transports</h2>
-<p><strong>Goal:</strong> production-grade TLS, hardening and the fast
-transports. <strong>Requirements:</strong> FR-TRN-03..05;
-NFR-SEC-01..03; FR-SES-10 (helpers)</p>
+<p><strong>Exit:</strong> SBE decode ≤ 40 ns at 0 B/op; FIXP scenario
+suite green; dual-stack example passes on both wires.</p>
+<h2 id="m8--tls-hardening-and-transport-options">M8 — TLS, hardening and
+transport options</h2>
+<p><strong>Goal:</strong> production-grade TLS, hardening, and the
+remaining transport options. <strong>Requirements:</strong>
+FR-TRN-03..04; NFR-SEC-01..03; FR-SES-10 (helpers)</p>
 <table>
 <thead>
 <tr class="header">
@@ -616,18 +632,19 @@ NFR-SEC-01..03; FR-SES-10 (helpers)</p>
 <tbody>
 <tr class="odd">
 <td>8.1</td>
-<td>FIXS via OpenSSL 3: handshake on the service thread, mutual TLS,
-identity binding, QuickFIX SSL key mapping</td>
+<td>FIXS via <code>SSLEngine</code>: handshake on the service thread,
+pre-sized buffers, mutual TLS, identity binding, QuickFIX/J SSL key
+mapping</td>
 </tr>
 <tr class="even">
 <td>8.2</td>
-<td>kTLS hand-off on Linux with OpenSSL fallback; TLS interop tests
-against QuickFIX/J</td>
+<td>TLS allocation audit per JDK and cipher (AllocationGuard + Epsilon),
+TLS interop with QuickFIX/J, documented TLS-offload deployment</td>
 </tr>
 <tr class="odd">
 <td>8.3</td>
-<td>Busy-poll backend; io_uring backend (optional build); WSAPoll
-backend completion for Windows</td>
+<td>Blocking poller, Windows and macOS transport hardening, Onload
+benchmark profile</td>
 </tr>
 <tr class="even">
 <td>8.4</td>
@@ -637,15 +654,16 @@ fuzz targets for settings and dictionaries</td>
 </tr>
 <tr class="odd">
 <td>8.5</td>
-<td>TCPDirect backend (optional build) + Onload benchmark profile;
-<code>SECURITY.md</code>; SBOM generation</td>
+<td><code>SECURITY.md</code>, CycloneDX SBOM generation, signed
+artefacts, dependency vulnerability scanning in CI</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Exit:</strong> TLS sessions interoperate with QuickFIX/J; all
-fuzz targets clean for 24 h; kernel-bypass e2e results recorded.</p>
-<h2 id="m9--observability-admin-tools-quickfix-shim-and-examples">M9 —
-Observability, admin, tools, QuickFIX shim and examples</h2>
+fuzz targets clean for 24 h; the TLS allocation profile is
+documented.</p>
+<h2 id="m9--observability-admin-tools-quickfixj-shim-and-examples">M9 —
+Observability, admin, tools, QuickFIX/J shim and examples</h2>
 <p><strong>Goal:</strong> operable in production, easy to adopt.
 <strong>Requirements:</strong> FR-OBS-02..05; FR-API-04; FR-COD-10; G7,
 G8</p>
@@ -659,39 +677,42 @@ G8</p>
 <tbody>
 <tr class="odd">
 <td>9.1</td>
-<td>Metrics registry (per-session/per-shard), Prometheus exporter, JSON
-snapshots</td>
+<td>Off-heap counters (optionally file-mapped), Prometheus exporter, JMX
+MBeans</td>
 </tr>
 <tr class="even">
 <td>9.2</td>
-<td>Latency histograms (HdrHistogram), sampling, double-buffered merge;
-callback-duration watchdog</td>
+<td>Histograms (in-house + optional HdrHistogram module), sampling,
+double-buffered merge; JFR custom events and the zero-GC violation
+monitor</td>
 </tr>
 <tr class="odd">
 <td>9.3</td>
-<td>Admin interface (JSON lines) + <code>tfxadmin</code> CLI (sessions,
-logon/logout, reset, set-seq, metrics, latency, config check)</td>
+<td>Admin protocol + <code>tfxadmin</code> CLI (sessions, logon/logout,
+reset, set-seq, stat, latency, config check)</td>
 </tr>
 <tr class="even">
 <td>9.4</td>
 <td><code>tfxsim</code> scriptable simulator; examples: tradeclient,
-executor, ordermatch, latency_probe</td>
+executor, ordermatch, latency-probe</td>
 </tr>
 <tr class="odd">
 <td>9.5</td>
-<td>QuickFIX compat shim (<code>FIX::Application</code>,
-<code>FIX::Message</code>, <code>MessageCracker</code>,
-<code>SocketInitiator</code>, …) + a ported QuickFIX example app</td>
+<td>QuickFIX/J compat shim (<code>quickfix.Application</code> bridge,
+<code>TfxInitiator</code>/<code>TfxAcceptor</code>,
+<code>MessageCracker</code> support) + Banzai/Executor running on
+it</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Exit:</strong> the operations runbook is exercised end to
-end; the ported QuickFIX example passes its scenarios.</p>
+end; QuickFIX/J example apps pass their scenarios on the shim.</p>
 <h2 id="m10--performance-conformance-completion-and-10-hardening">M10 —
 Performance, conformance completion and 1.0 hardening</h2>
 <p><strong>Goal:</strong> prove every claim with published metrics and
 reports; ship 1.0. <strong>Requirements:</strong> G2, G3, G5, G6;
-NFR-LAT-02..03, NFR-THR-01..02, NFR-REL-03, NFR-TST-01, -03</p>
+NFR-LAT-02..03, NFR-THR-01..02, NFR-DET-04, NFR-REL-03, NFR-TST-01,
+-03</p>
 <table>
 <thead>
 <tr class="header">
@@ -702,41 +723,45 @@ NFR-LAT-02..03, NFR-THR-01..02, NFR-REL-03, NFR-TST-01, -03</p>
 <tbody>
 <tr class="odd">
 <td>10.1</td>
-<td><code>bench/compare</code> adapters for QuickFIX C++, Fix8 and
-llfix; Coreware-compatible scenarios; reproducible lab scripts</td>
+<td><code>bench/compare</code> adapters for QuickFIX/J, Artio and
+Philadelphia (+ optional QuickFIX C++); Coreware-compatible scenarios;
+reproducible lab scripts</td>
 </tr>
 <tr class="even">
 <td>10.2</td>
-<td>Optimisation pass driven by profiles (codec, journal, shard loop);
-PGO release build; instruction-count gates</td>
+<td>Profile-driven optimisation pass (codec, journal, shard loop) with
+JITWatch/async-profiler evidence; optional Vector API scanner
+module</td>
 </tr>
 <tr class="odd">
 <td>10.3</td>
-<td>Interop suite (Docker QuickFIX/J and QuickFIX C++), nightly CI; FIXP
-cross-check vs Artio (optional)</td>
+<td>Full interop suite (QuickFIX/J current and previous, Artio) in
+nightly CI; FIXP cross-check</td>
 </tr>
 <tr class="even">
 <td>10.4</td>
-<td>Soak and chaos suite (72 h), leak and drift checks; coverage push to
-all module gates</td>
+<td>Soak and chaos suite (72 h) with GC/allocation accounting, leak and
+drift checks; coverage push to all module gates</td>
 </tr>
 <tr class="odd">
 <td>10.5</td>
-<td>Benchmark regression gate on the dedicated runner; performance
-report generation (<code>docs/reports/</code>) with full histograms</td>
+<td>Benchmark and allocation regression gates on the dedicated runner;
+performance report generation (<code>docs/reports/</code>) with full
+histograms and GC counts</td>
 </tr>
 <tr class="even">
 <td>10.6</td>
 <td>1.0 release: conformance report, benchmark report, traceability
-report (all <code>M</code> requirements green), API docs, CHANGELOG,
-packaging</td>
+report (all <code>M</code> requirements green), Javadoc, CHANGELOG,
+Maven Central publishing</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Exit (= 1.0):</strong> every success metric in <a
 href="../01-vision-and-goals.html#success-metrics">Vision and Goals</a> is
-met, or revised by an ADR with measurements; all <code>M</code>
-requirements have passing tests; reports are published.</p>
+met, or revised by an ADR with measurements; zero GC events in the
+1-hour steady-state run; all <code>M</code> requirements have passing
+tests; reports are published.</p>
 <hr />
 <h2 id="metrics-delivered-at-the-end-m10">Metrics delivered at the end
 (M10)</h2>
@@ -750,27 +775,33 @@ requirements have passing tests; reports are published.</p>
 <tbody>
 <tr class="odd">
 <td>Performance report</td>
-<td>Codec, SBE, session and e2e results; p50–p99.99/max; cross-engine
-tables vs QuickFIX/Fix8/llfix; hardware disclosure; raw
+<td>JMH codec, SBE, session and store results; e2e p50–p99.99/max;
+cross-engine tables vs QuickFIX/J, Artio and Philadelphia; GC counts and
+allocation per message; hardware and JVM disclosure; raw
 <code>.hgrm</code></td>
 </tr>
 <tr class="even">
+<td>Zero-GC report</td>
+<td>Allocation per message for every hot path on each supported JDK;
+Epsilon-GC run results; 1-hour and 72-hour soak GC counts</td>
+</tr>
+<tr class="odd">
 <td>Conformance report</td>
 <td>Each ISO 3531-3 case, each QuickFIX <code>.def</code> scenario, each
 FIXP scenario: pass / not applicable (with reason)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Coverage report</td>
-<td>Line/branch per module vs gates; mutation score (session,
+<td>JaCoCo line/branch per module vs gates; PIT mutation score (session,
 tagvalue)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Traceability report</td>
 <td>Requirement → design section → module → tests → status</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Size report</td>
-<td>Lines of code per module (src/tests/tools), compared with this
+<td>Lines of code per module (main/tests/tools), compared with this
 plan</td>
 </tr>
 </tbody>
@@ -781,23 +812,23 @@ features (used if the codebase is below ~40K at M10, else post-1.0)</h2>
 <p>Ranked by value. Each is roughly one milestone-sized chunk (2–4K
 lines):</p>
 <ol type="1">
-<li><strong>C ABI + Python bindings</strong> (<code>tfx_c.h</code>,
-pybind/nanobind wheel) for research and test tooling.</li>
+<li><strong>Native pollers via FFM (Java 22+):</strong> io_uring and
+TCPDirect downcalls, keeping the zero-GC model.</li>
 <li><strong>Venue profile: CME iLink 3</strong> (FIXP variant, HMAC
 credentials, SBE schemas) with a simulator.</li>
-<li><strong>External store adapter</strong> (SQLite reference;
-PostgreSQL) via the async adapter thread.</li>
+<li><strong>External store adapter</strong> (JDBC, asynchronous via the
+adapter thread), for QuickFIX/J <code>JdbcStore</code> users.</li>
 <li><strong>FAST 1.1 decoder</strong> for legacy market-data feeds.</li>
 <li><strong>Orchestra rules engine:</strong> enforce Score DSL
 conditional-presence rules at runtime (optional validation level).</li>
 <li><strong>FIXP multicast</strong> (recoverable publish) for internal
 market-data distribution.</li>
-<li><strong>Windows IOCP / RIO backend</strong> for low-latency Windows
-deployments.</li>
+<li><strong>Proxy support</strong> (SOCKS/HTTP CONNECT) for initiators,
+as in QuickFIX/J.</li>
 <li><strong>Hot reload</strong> of the session list and selected
 settings.</li>
-<li><strong>FIXML / FIX JSON encoders</strong> for post-trade and
-tooling.</li>
+<li><strong>GraalVM native-image</strong> packaging for tools and the
+engine.</li>
 </ol>
 </article>
 

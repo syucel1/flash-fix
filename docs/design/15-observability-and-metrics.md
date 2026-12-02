@@ -75,7 +75,7 @@ TuringFix measures itself (FR-OBS-03) with pre-allocated histograms: an in-house
 | `inbound` | Bytes read from the socket | `from_app` invoked |
 | `app` | `from_app` invoked | `from_app` returned |
 | `encode` | `send()` called | Message bytes complete |
-| `outbound` | `send()` called | `send()` syscall returned (or bypass equivalent) |
+| `outbound` | `send()` called | `channel.write()` returned |
 | `tick_to_trade` (opt.) | Inbound read | First outbound send caused within the callback |
 
 - Timestamps come from `System.nanoTime()`, and each sample is one call (~20 ns). Sampling is configurable (`TFX.LatencySampling=1/1|1/16|off`) to bound overhead.

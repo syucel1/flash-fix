@@ -1,6 +1,6 @@
 # References
 
-> **Status:** draft v1 (design commit 8)
+> **Status:** draft v2 (Java rework, design commit 15)
 
 ## FIX standards
 
@@ -36,6 +36,23 @@
 | Aeron / Agrona | Lock-free rings, back-pressure, design principles | https://github.com/real-logic/aeron |
 | OnixS FIX Engine performance comparisons | Commercial reference numbers vs QuickFIX | https://help.onixs.biz/kb/onixs-fix-engine-c-vs-quickfix-c-performance-comparison |
 
+## Java platform and zero-GC references
+
+| Reference | Used for |
+|---|---|
+| JEP 454: Foreign Function & Memory API (final in JDK 22) — https://openjdk.org/jeps/454 | Off-heap `MemorySegment`, mapped journals, future native pollers |
+| JEP 471 / JEP 498: deprecation of, and warnings on, `sun.misc.Unsafe` memory access — https://openjdk.org/jeps/471 · https://openjdk.org/jeps/498 | Why the core uses VarHandles / FFM and no Unsafe (ADR-0009) |
+| JEP 508 / JEP 529: Vector API (tenth and eleventh incubator) — https://openjdk.org/jeps/508 · https://openjdk.org/jeps/529 | Optional SIMD scanner module |
+| JEP 318: Epsilon, a no-op garbage collector — https://openjdk.org/jeps/318 | Zero-allocation proof in tests |
+| `java.nio.channels.Selector#select(Consumer)` (JDK 11+) and Agrona issue #281 — https://github.com/real-logic/agrona/issues/281 | Garbage-free selector loop |
+| Agrona (Real Logic / Aeron) — https://github.com/aeron-io/agrona | Reference algorithms for rings, primitive collections and buffers |
+| Artio — https://github.com/real-logic/artio | Zero-GC Java FIX engine; comparison target |
+| QuickFIX/J — https://github.com/quickfix-j/quickfixj | Settings vocabulary, `Application` contract, migration target, interop peer |
+| Philadelphia — https://github.com/paritytrading/philadelphia | Lean zero-allocation Java FIX engine; comparison target |
+| JMH, jcstress (OpenJDK Code Tools) — https://github.com/openjdk/jmh · https://github.com/openjdk/jcstress | Benchmarks and concurrency testing |
+| Jazzer — https://github.com/CodeIntelligenceTesting/jazzer | Coverage-guided fuzzing for Java |
+| async-profiler — https://github.com/async-profiler/async-profiler | CPU and allocation profiling |
+
 ## Papers, talks and articles
 
 | Reference | Used for |
@@ -44,9 +61,9 @@
 | G. Langdale, D. Lemire, *Parsing Gigabytes of JSON per Second* (VLDB Journal, 2019), arXiv:1902.08318 | SIMD structural-character scanning applied to SOH/`=` |
 | D. Lemire et al., SWAR and fast integer parsing techniques (lemire.me blog) | Branch-free tag and integer parsing |
 | G. Tene, *How NOT to Measure Latency* (talk) and HdrHistogram | Coordinated omission; percentile reporting |
-| J. Axboe, *Efficient IO with io_uring* (2019) | io_uring backend |
-| Linux kernel documentation: *Kernel TLS* (`Documentation/networking/tls.rst`) | kTLS offload for FIXS |
-| Aeron Design Principles (wiki) | Lock-free, non-blocking, single-writer, back-pressure |
+| J. Axboe, *Efficient IO with io_uring* (2019) | Post-1.0 native poller via FFM |
+| M. Thompson, *Mechanical Sympathy* (blog) and the LMAX architecture (M. Fowler, 2011) | Single-writer, zero-GC Java trading design |
+| Aeron Design Principles (wiki) | Lock-free, non-blocking, single-writer, back-pressure, garbage-free in steady state |
 | Seastar shared-nothing design (ScyllaDB) | Shard-per-core architecture |
 | A-Team Insight, high-performance FIX messaging consortium benchmarks | Historical commercial vs open-source latency gap |
 | TuringFix research note 01: *Open-source FIX engine landscape* (project docs) | Survey of engines, metrics and standards that motivated this design |

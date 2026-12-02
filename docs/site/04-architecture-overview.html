@@ -168,9 +168,9 @@ SOFH + FIXP</strong> (violet lane). Dictionaries, storage and
 observability serve several layers, so they sit to the side.</p>
 <div class="stack">
 <div class="main">
-<div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated typed views &amp; builders</span></div></div>
+<div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated flyweights &amp; encoders</span></div></div>
 <div class="arrow">▼ callbacks · send() ▲</div>
-<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings / SettingsBuilder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings + builder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
 <div class="layer eng"><div class="ln"><b>Engine runtime</b><code>turingfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
 <div class="split">
 <div class="layer a"><div class="ln"><b>FIX session</b><code>turingfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
@@ -400,7 +400,7 @@ into the connection's off-heap receive buffer, which stays valid until
 the callback returns.</p>
 <h2 id="life-of-an-outbound-message-tagvalue">Life of an outbound
 message (tagvalue)</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-eb28f796add0b2b3-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-eb28f796add0b2b3-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-a2c79633a3bd2d22-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-a2c79633a3bd2d22-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-a094352024cb041a-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-a094352024cb041a-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-8739c8a8e4dc85bb-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-8739c8a8e4dc85bb-dark.svg" alt="diagram"></a></figure>
 
 <p>Sends from a non-shard thread go into the shard's MPSC <strong>send
 ring</strong> as a pre-encoded body plus metadata. The shard stamps

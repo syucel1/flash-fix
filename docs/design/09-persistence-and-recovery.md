@@ -120,7 +120,7 @@ flowchart TD
 | Store | Use | Notes |
 |---|---|---|
 | `NullStore` | Market data / unsequenced flows, tests | Sequence numbers in memory only |
-| `MemoryStore` | Tests, non-critical sessions | Ring of slabs, bounded |
+| `MemoryStore` | Tests, non-critical sessions | Bounded off-heap ring |
 | `JournalStore` | **Default** for production | As described above |
 | `ExternalStore` adapter | Database or remote replication | The shard appends to an SPSC ring; an adapter thread writes to the external system. Durability is reported asynchronously. A reference adapter (SQLite) post-1.0 demonstrates the interface (FR-STO-06) |
 

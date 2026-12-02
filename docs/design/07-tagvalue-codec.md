@@ -41,7 +41,7 @@ Rules:
 - **Garbled messages are dropped silently** and do not advance the expected inbound sequence number, as the session specification requires. They are counted and logged with a hex excerpt for diagnosis.
 - `MaxMessageSize` (default 64 KiB, configurable) is enforced **as soon as BodyLength is parsed**, before waiting for the body. This prevents memory exhaustion from a hostile peer (NFR-SEC-01).
 - **Checksum** is computed 8 bytes at a time with SWAR arithmetic on `long` reads (byte lanes summed with masks and shifts, folded at the end). The optional Vector API module uses `ByteVector.reduceLanes(ADD)` over 32- or 64-byte lanes. `ValidateChecksum=N` (QuickFIX/J key) skips the comparison but never the length parse.
-- The framer emits each complete message as an (offset, length) pair. Several messages can be framed from one `recv()` (batching) before any are processed.
+- The framer emits each complete message as an (offset, length) pair. Several messages can be framed from one `read()` (batching) before any are processed.
 
 ## Parsing
 

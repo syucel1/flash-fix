@@ -84,6 +84,9 @@ standards</a></li>
 <li><a href="#engines-and-libraries-studied"
 id="toc-engines-and-libraries-studied">Engines and libraries
 studied</a></li>
+<li><a href="#java-platform-and-zero-gc-references"
+id="toc-java-platform-and-zero-gc-references">Java platform and zero-GC
+references</a></li>
 <li><a href="#papers-talks-and-articles"
 id="toc-papers-talks-and-articles">Papers, talks and articles</a></li>
 </ul></li>
@@ -92,7 +95,7 @@ id="toc-papers-talks-and-articles">Papers, talks and articles</a></li>
 <article class="content">
 <h1 id="references">References</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 8)</p>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit 15)</p>
 </blockquote>
 <h2 id="fix-standards">FIX standards</h2>
 <table>
@@ -274,6 +277,89 @@ href="https://help.onixs.biz/kb/onixs-fix-engine-c-vs-quickfix-c-performance-com
 </tr>
 </tbody>
 </table>
+<h2 id="java-platform-and-zero-gc-references">Java platform and zero-GC
+references</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Reference</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>JEP 454: Foreign Function &amp; Memory API (final in JDK 22) — <a
+href="https://openjdk.org/jeps/454">https://openjdk.org/jeps/454</a></td>
+<td>Off-heap <code>MemorySegment</code>, mapped journals, future native
+pollers</td>
+</tr>
+<tr class="even">
+<td>JEP 471 / JEP 498: deprecation of, and warnings on,
+<code>sun.misc.Unsafe</code> memory access — <a
+href="https://openjdk.org/jeps/471">https://openjdk.org/jeps/471</a> ·
+<a
+href="https://openjdk.org/jeps/498">https://openjdk.org/jeps/498</a></td>
+<td>Why the core uses VarHandles / FFM and no Unsafe (ADR-0009)</td>
+</tr>
+<tr class="odd">
+<td>JEP 508 / JEP 529: Vector API (tenth and eleventh incubator) — <a
+href="https://openjdk.org/jeps/508">https://openjdk.org/jeps/508</a> ·
+<a
+href="https://openjdk.org/jeps/529">https://openjdk.org/jeps/529</a></td>
+<td>Optional SIMD scanner module</td>
+</tr>
+<tr class="even">
+<td>JEP 318: Epsilon, a no-op garbage collector — <a
+href="https://openjdk.org/jeps/318">https://openjdk.org/jeps/318</a></td>
+<td>Zero-allocation proof in tests</td>
+</tr>
+<tr class="odd">
+<td><code>java.nio.channels.Selector#select(Consumer)</code> (JDK 11+)
+and Agrona issue #281 — <a
+href="https://github.com/real-logic/agrona/issues/281">https://github.com/real-logic/agrona/issues/281</a></td>
+<td>Garbage-free selector loop</td>
+</tr>
+<tr class="even">
+<td>Agrona (Real Logic / Aeron) — <a
+href="https://github.com/aeron-io/agrona">https://github.com/aeron-io/agrona</a></td>
+<td>Reference algorithms for rings, primitive collections and
+buffers</td>
+</tr>
+<tr class="odd">
+<td>Artio — <a
+href="https://github.com/real-logic/artio">https://github.com/real-logic/artio</a></td>
+<td>Zero-GC Java FIX engine; comparison target</td>
+</tr>
+<tr class="even">
+<td>QuickFIX/J — <a
+href="https://github.com/quickfix-j/quickfixj">https://github.com/quickfix-j/quickfixj</a></td>
+<td>Settings vocabulary, <code>Application</code> contract, migration
+target, interop peer</td>
+</tr>
+<tr class="odd">
+<td>Philadelphia — <a
+href="https://github.com/paritytrading/philadelphia">https://github.com/paritytrading/philadelphia</a></td>
+<td>Lean zero-allocation Java FIX engine; comparison target</td>
+</tr>
+<tr class="even">
+<td>JMH, jcstress (OpenJDK Code Tools) — <a
+href="https://github.com/openjdk/jmh">https://github.com/openjdk/jmh</a>
+· <a
+href="https://github.com/openjdk/jcstress">https://github.com/openjdk/jcstress</a></td>
+<td>Benchmarks and concurrency testing</td>
+</tr>
+<tr class="odd">
+<td>Jazzer — <a
+href="https://github.com/CodeIntelligenceTesting/jazzer">https://github.com/CodeIntelligenceTesting/jazzer</a></td>
+<td>Coverage-guided fuzzing for Java</td>
+</tr>
+<tr class="even">
+<td>async-profiler — <a
+href="https://github.com/async-profiler/async-profiler">https://github.com/async-profiler/async-profiler</a></td>
+<td>CPU and allocation profiling</td>
+</tr>
+</tbody>
+</table>
 <h2 id="papers-talks-and-articles">Papers, talks and articles</h2>
 <table>
 <thead>
@@ -307,16 +393,17 @@ HdrHistogram</td>
 </tr>
 <tr class="odd">
 <td>J. Axboe, <em>Efficient IO with io_uring</em> (2019)</td>
-<td>io_uring backend</td>
+<td>Post-1.0 native poller via FFM</td>
 </tr>
 <tr class="even">
-<td>Linux kernel documentation: <em>Kernel TLS</em>
-(<code>Documentation/networking/tls.rst</code>)</td>
-<td>kTLS offload for FIXS</td>
+<td>M. Thompson, <em>Mechanical Sympathy</em> (blog) and the LMAX
+architecture (M. Fowler, 2011)</td>
+<td>Single-writer, zero-GC Java trading design</td>
 </tr>
 <tr class="odd">
 <td>Aeron Design Principles (wiki)</td>
-<td>Lock-free, non-blocking, single-writer, back-pressure</td>
+<td>Lock-free, non-blocking, single-writer, back-pressure, garbage-free
+in steady state</td>
 </tr>
 <tr class="even">
 <td>Seastar shared-nothing design (ScyllaDB)</td>

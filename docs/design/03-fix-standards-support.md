@@ -99,7 +99,7 @@ Feature-by-feature parity with **QuickFIX/J** (the reference for "QuickFIX-like"
 | Sequence handling | ResetOnLogon/Logout/Disconnect, RefreshOnLogon, SendRedundantResendRequests, ResendRequestChunkSize, EnableNextExpectedMsgSeqNum | ✓ | M4 |
 | Latency check | CheckLatency, MaxLatency | ✓ | M4 |
 | Timestamps | TimeStampPrecision (SECONDS / MILLIS / MICROS / NANOS) | ✓ | M2 |
-| Stores | MemoryStore, FileStore, CachedFileStore, JdbcStore, NoopStore | ✓ Memory, mmap journal, Noop; JDBC via the external-store adapter (post-1.0) | M6 |
+| Stores | MemoryStore, FileStore, CachedFileStore, JdbcStore, NoopStore | ✓ Memory, mapped journal, Noop; JDBC via the external-store adapter (post-1.0) | M6 |
 | Logs | ScreenLog, FileLog, SLF4JLog, JdbcLog | ✓ binary log + text decoder, screen log, SLF4J bridge (async, off the hot path) | M6 / M9 |
 | SSL | `SocketUseSSL` with Java keystores (`SocketKeyStore`, `SocketTrustStore`, …) | ✓ FIXS via JDK `SSLEngine`, same keystore settings | M8 |
 | Proxy / failover | SocketConnectHost<n>/Port<n>, ProxyType/ProxyHost/ProxyPort | ✓ failover; proxies post-1.0 | M5 |

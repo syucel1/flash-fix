@@ -102,6 +102,8 @@ id="toc-fixp-and-sbe-scenarios">FIXP and SBE scenarios</a></li>
 id="toc-model-checking-the-session-state-machine">Model checking the
 session state machine</a></li>
 </ul></li>
+<li><a href="#zero-gc-verification"
+id="toc-zero-gc-verification">Zero-GC verification</a></li>
 <li><a href="#integration-tests" id="toc-integration-tests">Integration
 tests</a></li>
 <li><a href="#interop-tests" id="toc-interop-tests">Interop
@@ -116,7 +118,8 @@ id="toc-coverage-policy-nfr-tst-01">Coverage policy
 <article class="content">
 <h1 id="testing-and-compliance">Testing and Compliance</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 8)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+15)<br />
 <strong>Satisfies:</strong> G5, G6, NFR-TST-01..03, NFR-REL-01..03,
 traceability rules in <a
 href="02-requirements.html#traceability">Requirements</a></p>
@@ -125,7 +128,7 @@ href="02-requirements.html#traceability">Requirements</a></p>
 makes them checkable: every layer has a defined test strategy, a
 coverage gate and a CI job.</p>
 <h2 id="test-pyramid">Test pyramid</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-8ca3e2b3de1dec0b-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-8ca3e2b3de1dec0b-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-6b89cb747e8315a2-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-6b89cb747e8315a2-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-8d044faccbc96218-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-8d044faccbc96218-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-7b0cd41476bc3f19-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-7b0cd41476bc3f19-dark.svg" alt="diagram"></a></figure>
 
 <table>
 <thead>
@@ -139,22 +142,34 @@ coverage gate and a CI job.</p>
 <tbody>
 <tr class="odd">
 <td>Unit</td>
-<td>GoogleTest + GoogleMock</td>
+<td>JUnit 5 + AssertJ</td>
 <td>Every commit</td>
-<td>45%</td>
+<td>42%</td>
 </tr>
 <tr class="even">
 <td>Property</td>
-<td>In-house generators on GoogleTest (<code>TFX_PROPERTY</code>),
-seeded and reproducible</td>
+<td>jqwik (seeded, shrinking, reproducible)</td>
 <td>Every commit (short), nightly (long)</td>
 <td>15%</td>
 </tr>
 <tr class="odd">
 <td>Fuzz</td>
-<td>libFuzzer (+ ASan/UBSan), seed corpora in repo</td>
+<td>Jazzer (coverage-guided, libFuzzer-based), seed corpora in repo</td>
 <td>Every commit (60 s per target), nightly (hours)</td>
 <td>5%</td>
+</tr>
+<tr class="even">
+<td>Zero-GC</td>
+<td><code>AllocationGuard</code>, Epsilon-GC runs, JFR allocation
+checks</td>
+<td>Every commit</td>
+<td>3%</td>
+</tr>
+<tr class="odd">
+<td>Concurrency</td>
+<td>jcstress for rings, hand-offs, counters</td>
+<td>Every commit (quick mode), nightly (full)</td>
+<td>2%</td>
 </tr>
 <tr class="even">
 <td>Conformance</td>
@@ -170,8 +185,8 @@ seeded and reproducible</td>
 </tr>
 <tr class="even">
 <td>Interop</td>
-<td>Docker peers (QuickFIX/J, QuickFIX C++)</td>
-<td>Nightly + release</td>
+<td>QuickFIX/J peers in the same test JVM; Artio peer</td>
+<td>Every commit (core set), nightly (full)</td>
 <td>3%</td>
 </tr>
 <tr class="odd">
@@ -184,13 +199,16 @@ seeded and reproducible</td>
 </table>
 <h2 id="unit-tests">Unit tests</h2>
 <ul>
-<li>One test file per source file, in a tree that mirrors
-<code>src/</code>. Tests are tagged with requirement IDs:
-<code>TFX_REQ("FR-COD-03")</code> registers the test in the traceability
-report.</li>
+<li>One test class per production class, in the same package under
+<code>src/test/java</code>. Tests are tagged with requirement IDs:
+<code>@Requirement("FR-COD-03")</code> registers the test in the
+traceability report.</li>
 <li><strong>Allocation assertions:</strong> hot-path tests wrap the code
-under test in <code>TFX_ASSERT_NO_ALLOC { … }</code>, which fails if the
-per-thread allocation counter moves (NFR-DET-01).</li>
+under test in
+<code>AllocationGuard.assertNoAllocation(() -&gt; …)</code>, which fails
+if the thread's allocated-bytes counter
+(<code>ThreadMXBean.getThreadAllocatedBytes</code>) moves after warm-up
+iterations (NFR-DET-01).</li>
 <li><strong>Clock control:</strong> all time-dependent code takes time
 as input. Tests use <code>ManualClock</code>; there are no sleeps in
 unit tests.</li>
@@ -216,7 +234,8 @@ type</td>
 groups and types)</td>
 </tr>
 <tr class="even">
-<td>SIMD tokenizer output == scalar tokenizer output</td>
+<td>SWAR and Vector API tokenizer output == simple reference tokenizer
+output</td>
 <td>Random valid and invalid byte strings</td>
 </tr>
 <tr class="odd">
@@ -245,17 +264,20 @@ truncation at any byte</td>
 </tbody>
 </table>
 <h3 id="fuzz-targets">Fuzz targets</h3>
-<p><code>fuzz_framer</code>, <code>fuzz_tokenizer</code>,
-<code>fuzz_structurer_validator</code> (with FIX 4.4 and 5.0 SP2
-dictionaries), <code>fuzz_sofh</code>, <code>fuzz_sbe_decoder</code>
-(generated), <code>fuzz_fix_session</code> (event sequences into the
-FSM), <code>fuzz_fixp_session</code>, <code>fuzz_settings_parser</code>,
-<code>fuzz_dictionary_loader</code>,
-<code>fuzz_journal_recovery</code>.</p>
+<p><code>FramerFuzz</code>, <code>TokenizerFuzz</code>,
+<code>StructurerValidatorFuzz</code> (with FIX 4.4 and 5.0 SP2
+dictionaries), <code>SofhFuzz</code>, <code>SbeDecoderFuzz</code>
+(generated), <code>FixSessionFuzz</code> (event sequences into the FSM),
+<code>FixpSessionFuzz</code>, <code>SettingsParserFuzz</code>,
+<code>DictionaryLoaderFuzz</code>, <code>JournalRecoveryFuzz</code>. All
+are Jazzer <code>@FuzzTest</code> methods that also run as plain
+regression tests over the corpus.</p>
 <ul>
 <li>Seed corpora include real-world messages from every bundled
 dictionary's example set, plus all conformance scenario messages.</li>
-<li>Crashes, sanitizer findings and timeouts fail CI. Minimised
+<li>Uncaught exceptions (including
+<code>IndexOutOfBoundsException</code> from bounds-checked
+<code>Bytes</code>), infinite loops and timeouts fail CI. Minimised
 reproducers are added to <code>tests/regression/</code>.</li>
 <li>Corpora are kept in a separate artefact store and grow nightly.
 Coverage-guided fuzzing campaigns run before every release.</li>
@@ -331,13 +353,51 @@ disconnects.</li>
 <li>The outbound sequence is strictly increasing on the wire; resends
 carry PossDupFlag=Y.</li>
 </ul>
+<h2 id="zero-gc-verification">Zero-GC verification</h2>
+<p>Zero GC is a release-blocking requirement (NFR-DET-01, NFR-DET-04),
+so it is proven three independent ways:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Method</th>
+<th>Catches</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Unit</td>
+<td><code>AllocationGuard</code> around every hot-path scenario (decode,
+encode, session events, journal append, logging, timers), after warm-up
+iterations</td>
+<td>Any allocation on the calling thread</td>
+</tr>
+<tr class="even">
+<td>Integration</td>
+<td>Full engine runs (initiator ↔︎ acceptor, all protocol combinations,
+resends, reconnects) under <code>-XX:+UseEpsilonGC -Xmx256m</code>, with
+traffic volumes far larger than the heap</td>
+<td>Steady-state allocation anywhere, including JDK internals</td>
+</tr>
+<tr class="odd">
+<td>Benchmark and soak</td>
+<td>GC MXBean counts and JFR <code>ObjectAllocationSample</code> events
+filtered to shard threads</td>
+<td>Rare-path allocation that tests did not reach</td>
+</tr>
+</tbody>
+</table>
+<p>Each allocation found is a bug. The failing test reports the
+allocation site (JFR stack trace), and the fix lands with a regression
+test.</p>
 <h2 id="integration-tests">Integration tests</h2>
 <ul>
 <li>Multi-session engines (initiator ↔︎ acceptor over loopback) with
 every protocol combination.</li>
-<li><strong>Crash recovery:</strong> a child process is killed with
-<code>SIGKILL</code> at random points mid-stream; on restart, sequence
-numbers and resends are verified (NFR-REL-01).</li>
+<li><strong>Crash recovery:</strong> a child JVM is killed with
+<code>SIGKILL</code> (<code>Process.destroyForcibly()</code>) at random
+points mid-stream; on restart, sequence numbers and resends are verified
+(NFR-REL-01).</li>
 <li><strong>Fault injection</strong> at the transport layer
 (<code>FaultyTransport</code>): partial reads and writes, delays,
 resets, duplicated or reordered segments across reconnects.</li>
@@ -345,7 +405,9 @@ resets, duplicated or reordered segments across reconnects.</li>
 clock across DST transitions and weekly windows.</li>
 </ul>
 <h2 id="interop-tests">Interop tests</h2>
-<p>Docker-based peers run in CI (nightly and on release):</p>
+<p>QuickFIX/J is a Java library, so interop peers run <strong>in the
+same test JVM</strong> over loopback sockets. No containers are needed,
+and every CI run includes the core interop set:</p>
 <table>
 <thead>
 <tr class="header">
@@ -362,9 +424,9 @@ clock across DST transitions and weekly windows.</li>
 TLS</td>
 </tr>
 <tr class="even">
-<td>QuickFIX C++</td>
-<td>FIX 4.2, 4.4</td>
-<td>Same</td>
+<td>QuickFIX/J (previous major)</td>
+<td>FIX 4.4</td>
+<td>Logon, order flow, resend</td>
 </tr>
 <tr class="odd">
 <td>TuringFix ↔︎ TuringFix</td>
@@ -372,9 +434,9 @@ TLS</td>
 <td>Full FIXP scenario set</td>
 </tr>
 <tr class="even">
-<td>Artio (optional)</td>
-<td>FIXP generic</td>
-<td>Cross-implementation FIXP sanity</td>
+<td>Artio</td>
+<td>FIX 4.4, FIXP generic</td>
+<td>Cross-implementation sanity (nightly)</td>
 </tr>
 </tbody>
 </table>
@@ -403,7 +465,7 @@ TLS</td>
 <td>Pure FSMs; conformance + model checking make this practical</td>
 </tr>
 <tr class="odd">
-<td><code>net</code>, <code>engine</code>, <code>obs</code></td>
+<td><code>transport</code>, <code>engine</code>, <code>obs</code></td>
 <td>≥ 80%</td>
 <td>≥ 70%</td>
 <td>Platform branches excluded per OS</td>
@@ -417,10 +479,9 @@ TLS</td>
 </tbody>
 </table>
 <ul>
-<li>Measured with Clang source-based coverage (<code>llvm-cov</code>) on
-the <code>coverage</code> preset. A coverage drop of more than 0.5% on a
-touched module fails the pull request.</li>
-<li>Nightly <strong>mutation testing</strong> (Mull) on
+<li>Measured with JaCoCo, aggregated across modules. A coverage drop of
+more than 0.5% on a touched module fails the pull request.</li>
+<li>Nightly <strong>mutation testing</strong> (PIT) on
 <code>session</code> and <code>tagvalue</code> reports the
 surviving-mutant ratio as a quality signal (not a gate).</li>
 </ul>
@@ -437,8 +498,8 @@ surviving-mutant ratio as a quality signal (not a gate).</li>
 <tr class="odd">
 <td><code>build-matrix</code></td>
 <td>PR, push</td>
-<td>GCC 12/14, Clang 16/18 (Linux x86-64), Clang on aarch64, MSVC 2022
-(Windows)</td>
+<td>JDK 21, 25, latest GA × Linux x86-64; JDK 21 on Linux aarch64,
+Windows and macOS</td>
 </tr>
 <tr class="even">
 <td><code>test</code></td>
@@ -446,44 +507,50 @@ surviving-mutant ratio as a quality signal (not a gate).</li>
 <td>Unit + property (short) + conformance + integration</td>
 </tr>
 <tr class="odd">
-<td><code>sanitizers</code></td>
+<td><code>zero-gc</code></td>
 <td>PR, push</td>
-<td>ASan+UBSan, TSan (engine and queues)</td>
+<td>Epsilon-GC integration runs + <code>AllocationGuard</code> suite on
+JDK 21 and 25</td>
 </tr>
 <tr class="even">
+<td><code>jcstress</code></td>
+<td>PR (quick), nightly (full)</td>
+<td>Rings, hand-offs, counters</td>
+</tr>
+<tr class="odd">
 <td><code>fuzz-smoke</code></td>
 <td>PR, push</td>
 <td>60 s per fuzz target</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>coverage</code></td>
 <td>PR, push</td>
 <td>Coverage report + gates</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lint</code></td>
 <td>PR, push</td>
-<td>clang-format, clang-tidy, header self-containment, dependency
-rules</td>
+<td>Spotless, Error Prone, ArchUnit (dependency and
+<code>@HotPath</code> rules), javadoc lint</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>bench-gate</code></td>
 <td>PR (label) / nightly</td>
 <td>Micro-benchmarks on a dedicated runner; &gt; 5% regression fails (<a
 href="17-performance-engineering.html#regression-gates-nfr-tst-03">Performance
 Engineering</a>)</td>
 </tr>
-<tr class="even">
-<td><code>interop</code></td>
-<td>nightly</td>
-<td>Docker QuickFIX peers</td>
-</tr>
 <tr class="odd">
+<td><code>interop</code></td>
+<td>PR (core), nightly (full)</td>
+<td>QuickFIX/J and Artio peers</td>
+</tr>
+<tr class="even">
 <td><code>fuzz-long</code>, <code>soak</code></td>
 <td>nightly / weekly</td>
 <td>Long fuzzing campaigns, 1 h / 72 h soak</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>release</code></td>
 <td>tag</td>
 <td>All of the above + conformance report + benchmark report + SBOM</td>

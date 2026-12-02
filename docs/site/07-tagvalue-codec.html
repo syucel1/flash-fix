@@ -162,7 +162,7 @@ shifts, folded at the end). The optional Vector API module uses
 <code>ValidateChecksum=N</code> (QuickFIX/J key) skips the comparison
 but never the length parse.</li>
 <li>The framer emits each complete message as an (offset, length) pair.
-Several messages can be framed from one <code>recv()</code> (batching)
+Several messages can be framed from one <code>read()</code> (batching)
 before any are processed.</li>
 </ul>
 <h2 id="parsing">Parsing</h2>

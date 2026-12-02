@@ -1,104 +1,117 @@
 # Performance Engineering and Benchmarks
 
-> **Status:** draft v1 (design commit 8)\
-> **Satisfies:** G2, G3, NFR-LAT-01..03, NFR-THR-01..02, NFR-TST-03
+> **Status:** draft v2 (Java rework, design commit 15)\
+> **Satisfies:** G2, G3, NFR-LAT-01..03, NFR-THR-01..02, NFR-DET-01..05, NFR-TST-03
 
 ## Targets
 
-From [Vision and Goals](01-vision-and-goals.md#success-metrics), restated with the benchmark that proves each one:
+From [Vision and Goals](01-vision-and-goals.md#success-metrics), restated with the benchmark that proves each one. All figures are measured on HotSpot C2 after warm-up:
 
 | Target | Value | Benchmark |
 |---|---|---|
-| Tagvalue decode + validate, ExecutionReport ~200 B | ≤ 150 ns | `bench/codec/decode_exec_report` |
-| Tagvalue encode from template, NewOrderSingle | ≤ 80 ns | `bench/codec/encode_nos_template` |
-| SBE decode, NewOrderSingle | ≤ 25 ns | `bench/sbe/decode_nos` |
-| Application-to-wire p50 / p99, kernel TCP | ≤ 1.5 µs / ≤ 4 µs | `bench/e2e/client_latency --transport=epoll` |
-| Application-to-wire p50 / p99, kernel bypass | ≤ 500 ns / ≤ 2 µs | `bench/e2e/client_latency --transport=onload\|tcpdirect` |
-| Round trip (ping-pong) p50, loopback | ≤ 5 µs (kernel), ≤ 2 µs (bypass) | `bench/e2e/rtt` |
-| Throughput, one session | ≥ 1 M msg/s | `bench/e2e/server_throughput` |
-| Steady-state tail | p99.9 ≤ 3 × p50 | all e2e benchmarks |
-| Allocations after warm-up | 0 | e2e benchmarks run with the allocation counter |
+| Tagvalue decode + validate, ExecutionReport ~200 B | ≤ 250 ns | `bench/codec` JMH `DecodeExecutionReport` |
+| Tagvalue encode from template, NewOrderSingle | ≤ 120 ns | `bench/codec` JMH `EncodeNosTemplate` |
+| SBE decode, NewOrderSingle | ≤ 40 ns | `bench/sbe` JMH `DecodeNos` |
+| Application-to-wire p50 / p99, kernel TCP | ≤ 2 µs / ≤ 6 µs | `tfxbench client-latency --poller=busy-poll` |
+| Application-to-wire p50 / p99, Onload | ≤ 1 µs / ≤ 3 µs | `onload tfxbench client-latency` |
+| Round trip (ping-pong) p50, loopback | ≤ 8 µs (kernel), ≤ 3 µs (Onload) | `tfxbench rtt` |
+| Throughput, one session | ≥ 1 M msg/s | `tfxbench server-throughput` |
+| Steady-state tail | p99.9 ≤ 4 × p50 | all e2e benchmarks |
+| Allocation after warm-up | 0 bytes on shard threads | all e2e benchmarks, `ThreadMXBean` + JFR |
+| GC events in a 1-hour steady-state run | 0 | `tfxbench soak --duration=1h` |
 
-## Latency budget (inbound ExecutionReport → application → outbound order, tagvalue, bypass)
+## Latency budget (inbound ExecutionReport → application → outbound order, tagvalue, Onload)
 
 | Stage | Budget |
 |---|---|
-| NIC → user space (Onload/TCPDirect receive) | ~300–600 ns (hardware and stack dependent) |
-| Framing + checksum | 15 ns |
-| Tokenize + structure + validate | 115 ns |
-| Session checks (sequence, CompIDs, PossDup) | 15 ns |
-| Dispatch to handler | 5 ns |
+| NIC → JVM (Onload receive, `read()` returns) | ~400–800 ns (hardware and stack dependent) |
+| Framing + checksum | 25 ns |
+| Tokenize + structure + validate | 210 ns |
+| Session checks (sequence, CompIDs, PossDup) | 20 ns |
+| Dispatch to handler | 10 ns |
 | *Application logic* | *user's* |
-| Encode from template + stamp header + checksum | 60 ns |
-| Journal append (memcpy + CRC) | 40 ns |
-| User space → NIC (bypass send) | ~200–400 ns |
-| **TuringFix's own share** | **≈ 250 ns** |
+| Encode from template + stamp header + checksum | 90 ns |
+| Journal append (copy + CRC32C) | 60 ns |
+| JVM → NIC (`write()` under Onload) | ~300–500 ns |
+| **TuringFix's own share** | **≈ 400 ns** |
 
-The engine's share must stay well below the network stack's. Beyond that point, further gains come from the transport (bypass, NIC tuning), not from the codec.
+The engine's share must stay well below the network stack's. Beyond that point, further gains come from the transport (Onload tuning, native pollers post-1.0), not from the codec.
 
 ## Techniques
 
 | Area | Technique | Where documented |
 |---|---|---|
-| Memory | Pre-sized pools and arenas, no hot-path allocation, huge pages, NUMA first-touch | [Core Runtime](05-core-runtime.md#memory-model) |
-| Buffers | Mirrored rings: zero-copy receive and encode-in-place send | [Core Runtime](05-core-runtime.md#buffers) |
-| Parsing | SIMD delimiter scan, SWAR integers, length-skip for data fields, tiny hash index | [Tagvalue Codec](07-tagvalue-codec.md#parsing) |
-| Validation | Precomputed bitmaps, bitset required-check, lazy type checks (opt.) | [Tagvalue Codec](07-tagvalue-codec.md#validation) |
+| Garbage | Flyweights, pools, primitive collections, no boxing, no capturing lambdas, no `String` on hot paths | [ADR-0008](adr/0008-zero-gc-programming-model.md) |
+| Memory | Off-heap `Bytes` (VarHandle / FFM), direct buffers for zero-copy NIO, pre-touched pages, first-touch NUMA | [Core Runtime](05-core-runtime.md#zero-gc-memory-model) |
+| Parsing | 8-byte SWAR scanning, SWAR integers, length-skip for data fields, `int[]` hash index; optional Vector API | [Tagvalue Codec](07-tagvalue-codec.md#parsing) |
+| Validation | Precomputed `long[]` bitmaps, bitset required check, lazy type checks (optional) | [Tagvalue Codec](07-tagvalue-codec.md#validation) |
 | Encoding | Right-aligned header gap, incremental checksum, templates, cached timestamp prefix | [Tagvalue Codec](07-tagvalue-codec.md#serialisation) |
-| Threading | Shard-per-core run-to-completion, single-writer state, lock-free rings | [ADR-0002](adr/0002-shard-per-core-threading.md) |
-| Time | One TSC read per loop iteration, cached wall clock | [Core Runtime](05-core-runtime.md#clocks-and-timestamps) |
-| Persistence | mmap journal, memcpy append, ahead-of-time segment mapping | [Persistence](09-persistence-and-recovery.md#journal-format-default-store) |
-| Observability | Binary records to SPSC rings, deferred formatting | [Observability](15-observability-and-metrics.md) |
-| I/O | Busy polling, kernel bypass, write coalescing, kTLS | [Transport](11-transport-and-io.md) |
+| JIT friendliness | `final` classes, monomorphic call sites, counted loops for bounds-check hoisting, small methods for inlining; verified with JITWatch / `-XX:+PrintInlining` | [Build](18-build-and-repository-layout.md#coding-standards) |
+| Warm-up | `Engine.warmUp()` exercises all hot paths until C2-compiled, before going live | [Core Runtime](05-core-runtime.md#warm-up-nfr-det-05) |
+| Threading | Shard-per-core run-to-completion, single-writer state, lock-free rings with VarHandle acquire/release | [ADR-0002](adr/0002-shard-per-core-threading.md) |
+| Time | One `nanoTime()` per loop iteration, cached epoch clock | [Core Runtime](05-core-runtime.md#clocks-and-timestamps) |
+| Persistence | Mapped journal, buffer-copy append, intrinsic CRC32C, ahead-of-time segment mapping | [Persistence](09-persistence-and-recovery.md#journal-format-default-store) |
+| Observability | Binary records to SPSC rings, deferred formatting, off-heap counters | [Observability](15-observability-and-metrics.md) |
+| I/O | Zero-GC selector or busy-poll, write coalescing, Onload | [Transport](11-transport-and-io.md) |
 | Binary stack | SBE fixed offsets, FIXP minimal headers | [Binary Stack](10-binary-stack-sbe-sofh-fixp.md) |
-| Code | Static polymorphism, `noexcept`, no exceptions, LTO, PGO builds for release | [Build](18-build-and-repository-layout.md) |
+| JVM | Fixed heap with `AlwaysPreTouch`, safepoint logging, no periodic guaranteed safepoints, any collector (none should run) | [Core Runtime](05-core-runtime.md#cpu-placement-and-jvm-settings) |
 
 ## Benchmark suite
 
 ```
-bench/
-├── micro/            Google Benchmark: decimal, timestamps, SWAR, rings, pools, CRC
-├── codec/            decode/encode per message type × size × validation level × SIMD flavour
-├── sbe/              SBE encode/decode, SOFH framing
-├── session/          FSM throughput (events/s), resend generation, gap handling
-├── store/            journal append, recovery time vs journal size
-└── e2e/              tfxbench scenarios over real sockets
-    ├── client_latency      application-to-wire (Coreware-compatible methodology)
-    ├── server_throughput   single session, loopback, 1 M messages
-    ├── rtt                 ping-pong between two engines
-    ├── fanout              N sessions per shard, scaling with shards
-    └── resend_storm        large gap recovery under load
+bench/                        (JMH, per module: src/jmh/java)
+├── core/            decimal, timestamps, SWAR helpers, rings, pools, CRC32C, Bytes (VarHandle vs FFM)
+├── codec/           decode/encode per message type × size × validation level × scanner (SWAR / Vector)
+├── sbe/             SBE encode/decode, SOFH framing
+├── session/         FSM throughput (events/s), resend generation, gap handling
+└── store/           journal append, recovery time vs journal size
+tools/tfxbench/      end-to-end harness over real sockets
+    ├── client-latency     application-to-wire (Coreware-compatible methodology)
+    ├── server-throughput  single session, loopback, 1 M messages
+    ├── rtt                ping-pong between two engines
+    ├── fanout             N sessions per shard, scaling with shards
+    ├── resend-storm       large gap recovery under load
+    └── soak               long steady-state run with GC / allocation accounting
 ```
+
+JMH runs with `-prof gc` (allocation rate per operation must read **0 B/op** for every tracked hot-path benchmark) and, on Linux, `-prof perfnorm` for per-operation hardware counters.
 
 ### Cross-engine comparison
 
-`bench/compare/` contains adapters running the **same scenario** on QuickFIX C++, Fix8, llfix and TuringFix, mirroring the published methodology of the open fix-engine-benchmarks project:
+`bench/compare/` runs the **same scenario** in the same harness on:
 
-- NewOrderSingle with a 2-entry repeating group, validation **on**, 1 M messages.
-- Client latency: RDTSCP timestamp before `send` → after the syscall returns (application-to-wire).
+| Engine | Why |
+|---|---|
+| QuickFIX/J | The engine TuringFix aims to replace (G2: ≥ 10× better) |
+| Artio | Zero-GC Java reference point |
+| Philadelphia | Lean zero-allocation Java engine |
+| QuickFIX C++ (optional) | Cross-language anchor to published C++ results |
+
+- Scenario: NewOrderSingle with a 2-entry repeating group, validation **on**, 1 M messages, after a fixed warm-up for every engine.
+- Client latency: `nanoTime()` before the engine's send API → after the channel write returns (application-to-wire).
 - Server throughput: a single loopback session; rate measured from the first to the last message.
-- Results are published as full percentile tables (p50 … p99.99, max) plus raw `.hgrm` files, with the exact hardware, kernel, compiler, flags and tuning.
+- Results are published as full percentile tables (p50 … p99.99, max), GC counts, allocation rate per message, and raw `.hgrm` files, with the exact hardware, kernel, JDK build, JVM flags and tuning.
 
 ## Methodology
 
 Benchmarks are only as good as their methodology. Rules:
 
-1. **Hardware and OS disclosure** in every report: CPU model and microcode, frequency policy, kernel, NIC, BIOS settings (C-states, turbo, SMT), compiler and flags.
-2. **Isolation:** `isolcpus`/`nohz_full`/`rcu_nocbs` on benchmark cores, IRQ affinity away from them, fixed CPU frequency (performance governor, turbo either fixed on or off, and stated), SMT off for latency runs.
-3. **Warm-up** (≥ 100 k messages) excluded from results. Steady-state runs of ≥ 1 M samples.
-4. **Coordinated omission correction:** load generators send on a fixed schedule and measure from the *intended* send time, so stalls are not hidden (Gil Tene's guidance; HdrHistogram's `recordValueWithExpectedInterval`).
+1. **Disclosure** in every report: CPU model and microcode, frequency policy, kernel, NIC, BIOS settings (C-states, turbo, SMT), JDK vendor and build, complete JVM flags, collector.
+2. **Isolation:** `isolcpus`/`nohz_full`/`rcu_nocbs` on benchmark cores, IRQ affinity away from them, fixed CPU frequency (stated), SMT off for latency runs.
+3. **JIT warm-up** (≥ 200 k messages, or until JFR reports the tracked methods compiled at tier 4) excluded from results. Steady-state runs of ≥ 1 M samples. JMH: ≥ 5 forks × 10 warm-up and 10 measurement iterations.
+4. **Coordinated omission correction:** load generators send on a fixed schedule and measure from the *intended* send time, so stalls (including any GC or safepoint) are not hidden (Gil Tene's guidance; HdrHistogram's `recordValueWithExpectedInterval`).
 5. **Distributions, not averages:** report p50, p90, p99, p99.9, p99.99 and max, plus histograms. Averages are never quoted alone.
-6. **Repetition:** each configuration runs ≥ 5 times. Report the median run and the spread. Any run differing by > 10% is investigated.
-7. **Same harness for every engine** in comparisons. No vendor-supplied numbers are mixed into TuringFix tables.
-8. **Hardware counters** (instructions, cycles, cache misses, branch misses per message, via `perf stat` / libpfm4) are recorded for codec benchmarks, to explain changes rather than just detect them.
+6. **GC and safepoint evidence:** every e2e run records GC counts and safepoint totals (`-Xlog:gc*,safepoint*`). A run with a GC event in steady state is reported as such, not discarded.
+7. **Repetition:** each configuration runs ≥ 5 times (fresh JVMs). Report the median run and the spread. Any run differing by > 10% is investigated.
+8. **Same harness and JVM flags for every Java engine** in comparisons. No vendor-supplied numbers are mixed into TuringFix tables.
 
 ## Regression gates (NFR-TST-03)
 
-- A dedicated, isolated CI runner executes the `micro`, `codec`, `sbe` and `session` suites on every labelled PR and nightly on `main`.
-- Each tracked benchmark's median over 10 repetitions is compared with a rolling baseline. A regression > 5% fails the job, unless the PR carries an approved `perf-accepted` label with a justification.
+- A dedicated, isolated CI runner executes the JMH suites for `core`, `codec`, `sbe` and `session` on every labelled PR and nightly on `main`.
+- Each tracked benchmark's score is compared with a rolling baseline. A regression > 5% (beyond the JMH error margin) fails the job, unless the PR carries an approved `perf-accepted` label with a justification.
+- **Allocation gate:** any tracked hot-path benchmark reporting more than 0 B/op (`-prof gc`) fails, with no tolerance.
 - e2e latency suites run nightly on lab hardware. Trends are charted and published with each release.
-- Instruction count per message (deterministic, unaffected by noise) is a second, tighter gate for codec benchmarks (> 2% increase is flagged).
 
 ## Profiling toolkit
 
-`perf record/annotate`, `perf c2c` (false sharing), Intel VTune / AMD uProf (top-down microarchitecture analysis), `llvm-mca` for hot loops, `bpftrace` for kernel-side latency, and NIC hardware timestamps for wire-to-wire validation. Each optimisation PR includes before/after counters from at least one of these.
+async-profiler (CPU, allocation and wall-clock modes, with flame graphs), JDK Flight Recorder and JDK Mission Control, JITWatch for inlining and compilation analysis, `-XX:+PrintAssembly` (hsdis) for hot loops, `perf stat` / `perf c2c` for counters and false sharing, and `bpftrace` for kernel-side latency. Each optimisation PR includes before/after evidence from at least one of these.
