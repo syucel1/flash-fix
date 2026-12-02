@@ -1,9 +1,9 @@
 # Dictionaries and Code Generation
 
-> **Status:** draft v1 (design commit 4)\
+> **Status:** draft v2 (Java rework, design commit 13)\
 > **Satisfies:** FR-DIC-01..07, FR-API-05, ADR-0003
 
-Everything TuringFix knows about FIX messages comes from machine-readable metadata. This page describes how that metadata is loaded, normalised into one **Internal Representation (IR)**, and turned into both generated C++ code and runtime dictionaries.
+Everything TuringFix knows about FIX messages comes from machine-readable metadata. This page describes how that metadata is loaded, normalised into one **Internal Representation (IR)**, and turned into both generated Java code and runtime dictionaries.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
     L1 --> M["Merge + normalise"]
     L2 --> M
     M --> IR[("IR")]
-    IR --> G1["tfxgen: C++ fields, enums, views, builders, dispatch"]
+    IR --> G1["tfxgen: Java fields, enums, flyweights, builders, dispatch"]
     IR --> G2["tfxgen: SBE schema (+ layout overlay)"]
     IR --> RD["Runtime dictionary (binary .tfxd)"]
     G2 --> G3["tfxgen: SBE flyweight codecs"]
@@ -70,21 +70,21 @@ Counterparty specifics are expressed as an **overlay** applied on top of a base 
 
 The IR is a compact, immutable, indexed model, built once at start-up or at code-generation time.
 
-```cpp
-namespace tfx::dict {
-struct Field     { uint32_t tag; NameId name; DataType type; CodeSetId codes; uint16_t max_len; FieldFlags flags; };
-struct CodeSet   { NameId name; DataType type; std::span<const Code> codes; };
-struct Member    { MemberKind kind; uint32_t ref; Presence presence; };   // field | component | group
-struct Group     { uint32_t num_in_group_tag; uint32_t delimiter_tag; std::span<const Member> members; };
-struct Component { NameId name; std::span<const Member> members; };
-struct Message   { MsgType type; NameId name; Category cat; std::span<const Member> members; ScenarioId scenario; };
-struct Dictionary {
-    VersionInfo version;          // BeginString, ApplVerID, EP, provenance
-    std::span<const Field> fields;        // sorted by tag
-    std::span<const Message> messages;    // sorted by MsgType
+```java
+// io.turingfix.dict — immutable after loading; held in flat primitive arrays for cache locality
+public final class Dictionary {
+    final VersionInfo version;        // BeginString, ApplVerID, EP, provenance
+    final int[]  fieldTags;           // sorted
+    final byte[] fieldTypes;          // DataType ordinal per field
+    final int[]  fieldCodeSet;        // index into codeSets, or -1
+    final int[]  fieldMaxLength;
+    final CodeSet[] codeSets;         // values as pre-encoded ASCII bytes
+    final MessageDef[] messages;      // sorted by MsgType
     // derived indices, see below
-};
 }
+public record MessageDef(byte[] msgType, String name, Category category, Member[] members, int scenario) {}
+public record Member(MemberKind kind, int ref, Presence presence) {}   // field | component | group
+public record GroupDef(int numInGroupTag, int delimiterTag, Member[] members) {}
 ```
 
 ### Derived indices (computed once)
@@ -97,7 +97,7 @@ struct Dictionary {
 | Flattened required set per message | Missing-required detection | Bitset over member slot indices |
 | Group delimiter table | Group parsing | Per group: delimiter tag, allowed-tag bitmap, nested groups |
 
-Header and trailer are modelled as components shared by every message. Components are **flattened** into messages for runtime checks (QuickFIX does the same), but kept nested in generated APIs for readability.
+Header and trailer are modelled as components shared by every message. Components are **flattened** into messages for runtime checks (QuickFIX/J does the same), but kept nested in generated APIs for readability.
 
 ### Validation of the IR itself
 
@@ -105,53 +105,66 @@ Loaders reject inconsistent dictionaries with a precise error and location. Chec
 
 ## Generated artefacts
 
-`tfxgen` emits one header-only library per dictionary (`tfx_gen_fix44`, …) into the build tree.
+The code generator emits one Java module per dictionary (for example `turingfix-fix44`, package `io.turingfix.fix44`) into the build tree.
 
 | Artefact | Example | Purpose |
 |---|---|---|
-| Field tags | `fix44::tag::ClOrdID = 11` | Constants |
-| Field traits | `FieldTraits<fix44::tag::Price>` → `Decimal` | Compile-time type mapping |
-| Enums | `enum class fix44::Side : char { Buy='1', Sell='2', … }` with `to_string`/`parse` | Type-safe values |
-| Message views | `fix44::NewOrderSingleView v{msg}; v.cl_ord_id(); v.price();` | Zero-copy typed read access |
-| Group views | `for (auto party : v.parties()) party.party_id();` | Iteration without allocation |
-| Builders | `fix44::NewOrderSingleBuilder b{writer}; b.cl_ord_id(id).side(Side::Buy)…` | Typed construction into a `MessageWriter` |
-| Templates | `fix44::NewOrderSingleTemplate` with pre-rendered constant fields | Fastest send path (see [Tagvalue Codec](07-tagvalue-codec.md#templates)) |
-| Dispatcher | `fix44::Dispatcher<Handler>` → `handler.on(NewOrderSingleView)` | Generated "message cracker" (FR-API-05) |
-| Static validator tables | `constexpr` bitmaps per message | Validation without a runtime dictionary |
+| Field tags | `Tags.CL_ORD_ID = 11` | `static final int` constants |
+| Enums | `Side.BUY` (`byte` code `'1'`) with `Side.decode(byte)` | Type-safe values without allocation (constants, never created per message) |
+| Message flyweights | `NewOrderSingleDecoder d = …; d.clOrdId(); d.price(decimal);` | Zero-copy typed read access |
+| Group flyweights | `PartiesDecoder p = d.parties(); while (p.next()) { p.partyId(); }` | Iteration without allocation (the group decoder is a reused flyweight) |
+| Builders | `NewOrderSingleEncoder e = …; e.clOrdId(id).side(Side.BUY)…` | Typed construction into a `MessageWriter` |
+| Templates | `NewOrderSingleTemplate` with pre-rendered constant fields | Fastest send path (see [Tagvalue Codec](07-tagvalue-codec.md#templates)) |
+| Dispatcher | `Fix44Dispatcher.dispatch(view, handler)` → `handler.onNewOrderSingle(decoder)` | Generated "message cracker" (FR-API-05) |
+| Static validator tables | `long[]` bitmaps per message in `static final` arrays | Validation without a runtime dictionary |
 | SBE schema | `fix44.sbe.xml` | Binary stack (see [Binary Stack](10-binary-stack-sbe-sofh-fixp.md)) |
 
-### Generated view example
+### Generated flyweight example
 
-```cpp
-// Generated (abridged): include/turingfix/gen/fix44/new_order_single.hpp
-namespace tfx::fix44 {
-class NewOrderSingleView {
-public:
-    explicit NewOrderSingleView(const tv::MessageView& m) noexcept : m_(m) {}
-    [[nodiscard]] std::string_view  cl_ord_id() const noexcept { return m_.get_string(tag::ClOrdID); }
-    [[nodiscard]] Side              side()      const noexcept { return Side{m_.get_char(tag::Side)}; }
-    [[nodiscard]] std::optional<Decimal> price() const noexcept { return m_.find_decimal(tag::Price); }
-    [[nodiscard]] PartiesGroupView  parties()   const noexcept { return PartiesGroupView{m_, 453}; }
-    // … one accessor per field; required fields return values, optional fields return std::optional
-private:
-    const tv::MessageView& m_;
-};
+```java
+// Generated (abridged): io/turingfix/fix44/NewOrderSingleDecoder.java
+public final class NewOrderSingleDecoder {
+    private MessageView m;                                   // re-pointed per message, never reallocated
+    private final PartiesDecoder parties = new PartiesDecoder();
+
+    public NewOrderSingleDecoder wrap(MessageView view) { this.m = view; return this; }
+
+    public CharSequence clOrdId()          { return m.ascii(Tags.CL_ORD_ID); }   // reused AsciiView
+    public Side side()                     { return Side.decode(m.byteValue(Tags.SIDE)); }
+    public boolean hasPrice()              { return m.has(Tags.PRICE); }
+    public Decimal price(Decimal out)      { return m.decimal(Tags.PRICE, out); } // caller-owned holder
+    public long orderQtyMantissa()         { return m.decimalMantissa(Tags.ORDER_QTY); }
+    public PartiesDecoder parties()        { return parties.wrap(m, Tags.NO_PARTY_IDS); }
+    // … one accessor per field. Optional fields have hasX(); no Optional<T>, no boxing.
 }
 ```
 
-Required fields return plain values because validation has already guaranteed their presence. Optional fields return `std::optional`, which costs no allocation.
+Required fields need no `hasX()` check, because validation has already guaranteed their presence. Text accessors return a **reused** `AsciiView`. It is valid until the next call on the same decoder or the end of the callback, whichever comes first; `clOrdIdAsString()` exists for code that needs a `String` and accepts the allocation.
 
 ### Generator design
 
-- Implemented in C++ in `tools/tfxgen`, reusing the IR loaders. One code path means generation and runtime can never disagree.
-- Templates for output are plain C++ string builders (no template engine dependency).
-- Output is **deterministic** (sorted, stable formatting) so generated code diffs are reviewable and builds are reproducible.
-- CMake integration: `tfx_generate(TARGET my_dialect DICTIONARY spec/FIX44.xml OVERLAYS spec/dialects/acme.overlay.xml NAMESPACE acme)`.
-- Build-time cost control: the `TFX_FIX_VERSIONS` option restricts which standard dictionaries are generated.
+- Implemented in Java in `turingfix-codegen`, reusing the IR loaders. One code path means generation and runtime can never disagree.
+- Output is written with a small in-house Java source writer (no template-engine dependency).
+- Output is **deterministic** (sorted, stable formatting), so generated code diffs are reviewable and builds are reproducible.
+- **Gradle plugin:**
+
+```kotlin
+plugins { id("io.turingfix.codegen") }
+turingfix {
+    dictionary("acme") {
+        source.set(file("spec/quickfix/FIX44.xml"))
+        overlays.from("spec/dialects/acme.overlay.xml")
+        packageName.set("com.acme.fix")
+        sbeSchema.set(true)          // also derive an SBE schema + flyweights
+    }
+}
+```
+
+- Build-time cost control: the `tfx.fixVersions` property restricts which standard dictionaries are generated.
 
 ## Runtime dictionaries (FR-DIC-07)
 
-Generic tools (log decoder, simulator, admin console) and dynamically configured sessions need validation without generated code. The IR is serialised to a compact binary `.tfxd` file: a memory-mappable, position-independent image of the IR plus indices. It loads in microseconds and is checked by version and hash. Validation runs from the same table layout the generated code uses, so generated and runtime validation are **behaviourally identical**. A property test compares them on random messages.
+Generic tools (log decoder, simulator, admin console) and dynamically configured sessions need validation without generated code. The IR is serialised to a compact binary `.tfxd` file: a memory-mappable, position-independent image of the IR plus indices. It loads in microseconds and is checked by version and hash. Validation runs from the same table layout the generated code uses, so generated and runtime validation are **behaviourally identical**. A jqwik property test compares them on random messages.
 
 ## Custom dialects
 
@@ -162,4 +175,4 @@ Generic tools (log decoder, simulator, admin console) and dynamically configured
 | Add or tighten fields in a message | Overlay `<message>` with `required` / `presence` |
 | Add a whole new message type | Overlay `<message msgtype="U1">` |
 | Venue with an Orchestra file | Load the venue Orchestra directly; overlays still apply |
-| Tolerate unknown fields at runtime | Session settings `AllowUnknownMsgFields`, `ValidateUserDefinedFields` (QuickFIX semantics) |
+| Tolerate unknown fields at runtime | Session settings `AllowUnknownMsgFields`, `ValidateUserDefinedFields` (QuickFIX/J semantics) |

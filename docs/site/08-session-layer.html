@@ -116,7 +116,8 @@ cases checklist</a></li>
 <article class="content">
 <h1 id="session-layer">Session Layer</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 5)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+13)<br />
 <strong>Satisfies:</strong> FR-SES-01..12, G1, G5</p>
 </blockquote>
 <p>The session layer (<code>tfx_session</code>) implements the FIX
@@ -128,26 +129,34 @@ session-layer bug loses or duplicates orders. The design optimises for
 <h2 id="design-principle-a-sans-io-state-machine">Design principle: a
 sans-I/O state machine</h2>
 <p><code>FixSession</code> performs no I/O, reads no clocks and
-allocates nothing. It consumes <strong>events</strong> and produces
-<strong>actions</strong>:</p>
+allocates nothing (no objects per event, so no garbage). It consumes
+<strong>events</strong> and produces <strong>actions</strong>:</p>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>session <span class="op">{</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">enum</span> <span class="kw">class</span> ActionKind <span class="op">:</span> <span class="dt">uint8_t</span> <span class="op">{</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    SendAdmin<span class="op">,</span> SendApp<span class="op">,</span> Resend<span class="op">,</span> DeliverApp<span class="op">,</span> DeliverAdmin<span class="op">,</span> Disconnect<span class="op">,</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    ArmTimer<span class="op">,</span> CancelTimer<span class="op">,</span> PersistSeq<span class="op">,</span> ResetStore<span class="op">,</span> Notify <span class="co">/* onLogon, onLogout, … */</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> FixSession <span class="op">{</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span><span class="op">:</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> on_connected   <span class="op">(</span>Timestamp now<span class="op">,</span> ActionSink<span class="op">&amp;</span> out<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> on_disconnected<span class="op">(</span>Timestamp now<span class="op">,</span> DisconnectReason<span class="op">,</span> ActionSink<span class="op">&amp;</span> out<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> on_message     <span class="op">(</span><span class="at">const</span> tv<span class="op">::</span>MessageView<span class="op">&amp;</span> m<span class="op">,</span> Timestamp now<span class="op">,</span> ActionSink<span class="op">&amp;</span> out<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> on_timer       <span class="op">(</span>TimerId id<span class="op">,</span> Timestamp now<span class="op">,</span> ActionSink<span class="op">&amp;</span> out<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    Expected<span class="op">&lt;</span>SeqNum<span class="op">&gt;</span> send<span class="op">(</span>OutboundMessage<span class="op">&amp;</span> m<span class="op">,</span> Timestamp now<span class="op">,</span> ActionSink<span class="op">&amp;</span> out<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> admin          <span class="op">(</span><span class="at">const</span> AdminCommand<span class="op">&amp;</span> c<span class="op">,</span> Timestamp now<span class="op">,</span> ActionSink<span class="op">&amp;</span> out<span class="op">)</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">const</span> SessionState<span class="op">&amp;</span> state<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span><span class="op">;</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.session — one instance per session, owned by a shard; no allocation per call</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> FixSession <span class="op">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onConnected</span>   <span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onDisconnected</span><span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">,</span> <span class="dt">int</span> disconnectReason<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onMessage</span>     <span class="op">(</span>MessageView m<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">onTimer</span>       <span class="op">(</span><span class="dt">int</span> timerId<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">long</span> <span class="fu">send</span>          <span class="op">(</span>MessageWriter body<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span> <span class="co">// ≥ 0: MsgSeqNum; &lt; 0: Status</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">void</span> <span class="fu">admin</span>         <span class="op">(</span>AdminCommand c<span class="op">,</span> <span class="dt">long</span> nowNanos<span class="op">,</span> ActionSink out<span class="op">);</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> SessionState <span class="fu">state</span><span class="op">();</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co">// Actions are written into a reusable, array-backed sink — not allocated as objects.</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> ActionSink <span class="op">{</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">sendAdmin</span><span class="op">(</span><span class="dt">int</span> msgTypeCode<span class="op">,</span> MessageWriter w<span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">sendApp</span><span class="op">(</span><span class="dt">long</span> seqNum<span class="op">,</span> <span class="dt">int</span> offset<span class="op">,</span> <span class="dt">int</span> length<span class="op">);</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">resend</span><span class="op">(</span><span class="dt">long</span> fromSeq<span class="op">,</span> <span class="dt">long</span> toSeq<span class="op">);</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">deliverApp</span><span class="op">(</span>MessageView m<span class="op">);</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">deliverAdmin</span><span class="op">(</span>MessageView m<span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">disconnect</span><span class="op">(</span><span class="dt">int</span> reason<span class="op">);</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">armTimer</span><span class="op">(</span><span class="dt">int</span> timerId<span class="op">,</span> <span class="dt">long</span> deadlineNanos<span class="op">);</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">cancelTimer</span><span class="op">(</span><span class="dt">int</span> timerId<span class="op">);</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">persistSequence</span><span class="op">(</span><span class="dt">long</span> nextSender<span class="op">,</span> <span class="dt">long</span> nextTarget<span class="op">);</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">resetStore</span><span class="op">();</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">notify</span><span class="op">(</span><span class="dt">int</span> event<span class="op">);</span>                          <span class="co">// onLogon, onLogout, …</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <p>The engine shard feeds events in and executes actions (write bytes,
 call the application, arm timers, persist). This separation means:</p>
 <ul>
@@ -292,15 +301,16 @@ MsgSeqNum</strong>. NewSeqNo &lt; expected → Reject reason 5</td>
 </table>
 <p><strong>Hold queue.</strong> Messages received above a gap are copied
 into a bounded per-session hold queue (default 1,024 messages / 4 MiB,
-from the shard's slab pool). When the gap closes they are replayed in
-order without a second resend round-trip, matching QuickFIX behaviour.
-If the hold queue overflows, held messages are discarded; the
-counterparty resends them anyway, because the ResendRequest asked for
-everything up to infinity.</p>
+copied into a preallocated off-heap region owned by the session). When
+the gap closes they are replayed in order without a second resend
+round-trip, matching QuickFIX/J behaviour. If the hold queue overflows,
+held messages are discarded; the counterparty resends them anyway,
+because the ResendRequest asked for everything up to infinity.</p>
 <p><strong>Chunked resends.</strong>
-<code>ResendRequestChunkSize=N</code> (QuickFIX key) requests large gaps
-in chunks of N. <code>SendRedundantResendRequests=N</code> suppresses a
-new ResendRequest while one is outstanding for an overlapping range.</p>
+<code>ResendRequestChunkSize=N</code> (QuickFIX/J key) requests large
+gaps in chunks of N. <code>SendRedundantResendRequests=N</code>
+suppresses a new ResendRequest while one is outstanding for an
+overlapping range.</p>
 <h3 id="outbound-resend-handling-answering-a-resendrequest">Outbound
 resend handling (answering a ResendRequest)</h3>
 <p>On ResendRequest(2) for <code>[begin, end]</code> (<code>end</code>=0
@@ -459,7 +469,7 @@ drop-in behaviour.</p>
 <p>With <code>CheckLatency=Y</code>, the SendingTime(52) of each inbound
 message must be within <code>MaxLatency</code> seconds (default 120) of
 the local wall clock. Violation sends Reject reason 10 followed by
-Logout (QuickFIX semantics). The check uses the cached loop timestamp,
+Logout (QuickFIX/J semantics). The check uses the cached loop timestamp,
 so it costs nothing extra.</p>
 <h2 id="schedules-fr-ses-06">Schedules (FR-SES-06)</h2>
 <p>A session is <strong>in session</strong> only inside its configured
@@ -471,7 +481,7 @@ UTC). Windows spanning midnight are supported.</li>
 <li>Weekly window: <code>StartDay</code>, <code>EndDay</code>.
 <code>NonStopSession=Y</code> disables windows entirely.</li>
 <li><code>LogonTime</code>/<code>LogoutTime</code> restrict when logon
-is attempted inside the session window (QuickFIX).</li>
+is attempted inside the session window (QuickFIX/J).</li>
 <li><strong>Leaving</strong> the window: send Logout and disconnect.
 <strong>Entering a new window</strong> (a new session period) resets
 sequence numbers and archives the journal, unless

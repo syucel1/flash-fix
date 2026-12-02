@@ -99,13 +99,16 @@ id="toc-durability-modes-fr-sto-03">Durability modes
 id="toc-store-implementations">Store implementations</a></li>
 <li><a href="#archiving-and-tooling"
 id="toc-archiving-and-tooling">Archiving and tooling</a></li>
+<li><a href="#java-specific-notes"
+id="toc-java-specific-notes">Java-specific notes</a></li>
 </ul></li>
 </ul>
 </nav>
 <article class="content">
 <h1 id="persistence-and-recovery">Persistence and Recovery</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 5)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+13)<br />
 <strong>Satisfies:</strong> FR-STO-01..06, NFR-REL-01,
 NFR-DET-01..02</p>
 </blockquote>
@@ -121,41 +124,37 @@ default mode (NFR-DET-02).</li>
 history (FR-STO-04).</li>
 </ul>
 <h2 id="store-interface">Store interface</h2>
-<p>The interface mirrors QuickFIX's <code>MessageStore</code> so the
-semantics are familiar, but it uses spans and <code>Expected</code>:</p>
+<p>The interface mirrors QuickFIX/J's <code>quickfix.MessageStore</code>
+so the semantics are familiar, but it works on off-heap bytes and status
+codes instead of <code>String</code>s and exceptions:</p>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>store <span class="op">{</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> MessageStore <span class="op">{</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span><span class="op">:</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="op">~</span>MessageStore<span class="op">()</span> <span class="op">=</span> <span class="cf">default</span><span class="op">;</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Outbound messages</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> Expected<span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span> append<span class="op">(</span>SeqNum seq<span class="op">,</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> <span class="bu">std::</span>byte<span class="op">&gt;</span> msg<span class="op">,</span> Timestamp sent<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> Expected<span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span> for_range<span class="op">(</span>SeqNum begin<span class="op">,</span> SeqNum end<span class="op">,</span> StoredMessageVisitor<span class="op">&amp;</span> v<span class="op">)</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Sequence numbers</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> SeqNum next_sender_seq<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> SeqNum next_target_seq<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span>   set_next_sender_seq<span class="op">(</span>SeqNum<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> <span class="dt">void</span>   set_next_target_seq<span class="op">(</span>SeqNum<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Lifecycle</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> Timestamp      creation_time<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> Expected<span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span> reset<span class="op">(</span>Timestamp now<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span>   <span class="co">// new session period</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> Expected<span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span> refresh<span class="op">()</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span>              <span class="co">// RefreshOnLogon</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="kw">virtual</span> Expected<span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span> sync<span class="op">()</span> <span class="kw">noexcept</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span>                 <span class="co">// durability point</span></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>The interface is virtual. It is called once per message, and
-benchmarks show devirtualised calls are not measurable at this
-granularity. Sessions can also be instantiated with a concrete store
-type (template parameter), which removes the indirection for the default
-journal.</p>
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.store</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> MessageStore <span class="op">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Outbound messages</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">append</span><span class="op">(</span><span class="dt">long</span> seq<span class="op">,</span> Bytes src<span class="op">,</span> <span class="dt">int</span> offset<span class="op">,</span> <span class="dt">int</span> length<span class="op">,</span> <span class="dt">long</span> sentNanos<span class="op">);</span>   <span class="co">// Status</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">forRange</span><span class="op">(</span><span class="dt">long</span> beginSeq<span class="op">,</span> <span class="dt">long</span> endSeq<span class="op">,</span> StoredMessageVisitor visitor<span class="op">);</span>    <span class="co">// visitor gets (seq, bytes, offset, length)</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Sequence numbers</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> <span class="fu">nextSenderSeq</span><span class="op">();</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> <span class="fu">nextTargetSeq</span><span class="op">();</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">setNextSenderSeq</span><span class="op">(</span><span class="dt">long</span> seq<span class="op">);</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">void</span> <span class="fu">setNextTargetSeq</span><span class="op">(</span><span class="dt">long</span> seq<span class="op">);</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Lifecycle</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> <span class="fu">creationTimeNanos</span><span class="op">();</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">reset</span><span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">);</span>          <span class="co">// new session period</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">refresh</span><span class="op">();</span>                     <span class="co">// RefreshOnLogon</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">sync</span><span class="op">();</span>                        <span class="co">// durability point</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Sessions hold the store through its concrete <code>final</code> class
+wherever possible (the default <code>JournalStore</code>). The call site
+is then monomorphic, and C2 inlines it.</p>
 <h2 id="journal-format-default-store">Journal format (default
 store)</h2>
 <p>Each session has a directory:
 <code>&lt;FileStorePath&gt;/&lt;SessionID&gt;/</code>.</p>
-<pre><code>state.tfxs           4 KiB state page (mmap), updated in place
-journal-000001.tfxj  segment files, fixed size (default 64 MiB), mmap&#39;d append-only
+<pre><code>state.tfxs           4 KiB state page (mapped), updated in place
+journal-000001.tfxj  segment files, fixed size (default 64 MiB), mapped append-only
 journal-000002.tfxj
-index.tfxi           dense seq → (segment, offset) array, mmap&#39;d
+index.tfxi           dense seq → (segment, offset) array, mapped
 archive/2026-12-01/  previous session periods (after reset)</code></pre>
 <h3 id="state-page">State page</h3>
 <pre><code>offset  size  field
@@ -166,9 +165,11 @@ archive/2026-12-01/  previous session periods (after reset)</code></pre>
 32      8     last_checkpoint (segment, offset)
 40      4     crc32c of bytes 0..39 (refreshed on every checkpoint)
 ...           reserved</code></pre>
-<p>Sequence numbers are updated in place with aligned 8-byte stores,
+<p>Sequence numbers are updated in place with aligned 8-byte
+<code>setRelease</code> stores through a <code>VarHandle</code> (or
+<code>ValueLayout.JAVA_LONG</code> on a <code>MemorySegment</code>),
 which are atomic on supported platforms. After a process crash, the page
-cache still holds the last written values, so no <code>msync</code> is
+cache still holds the last written values, so no <code>force()</code> is
 needed for <strong>process-crash durability</strong>.</p>
 <h3 id="journal-records">Journal records</h3>
 <pre><code>+----------+--------+-------+-----------+-------------+---------+--------------+---------+
@@ -210,18 +211,20 @@ replay)</td>
 </tbody>
 </table>
 <ul>
-<li>CRC32C is hardware-accelerated (SSE4.2 <code>crc32</code> / ARMv8
-CRC), costing about 0.1 ns/byte. It detects torn writes at the tail
-after a power loss.</li>
+<li>CRC32C uses <code>java.util.zip.CRC32C</code>, a JIT intrinsic
+backed by the CPU's CRC instructions (SSE4.2 on x86, CRC32 on ARMv8).
+<code>update(ByteBuffer)</code> on a direct buffer is allocation-free.
+It detects torn writes at the tail after a power loss.</li>
 <li>The <strong>index</strong> is a dense array indexed by
 <code>seq - base_seq</code> (outbound sequence numbers are contiguous),
 so locating a message for resend is a single load.</li>
-<li>Append cost on the hot path: one <code>memcpy</code> of the message
-into the mapped segment, plus header fields and the CRC. <strong>No
-syscall.</strong> Segment roll-over (<code>ftruncate</code> +
-<code>mmap</code> of the next segment) is done <strong>ahead of
-time</strong> by the service thread, so the shard always has a
-pre-mapped next segment.</li>
+<li>Append cost on the hot path: one bulk copy of the message into the
+mapped segment, plus header fields and the CRC. <strong>No
+syscall.</strong> Segment roll-over (extending the next file and mapping
+it with <code>FileChannel.map</code>, or
+<code>FileChannel.map(…, Arena)</code> on Java 22+) is done
+<strong>ahead of time</strong> by the service thread, so the shard
+always has a pre-mapped next segment.</li>
 </ul>
 <h3 id="durability-modes-fr-sto-03">Durability modes (FR-STO-03)</h3>
 <table>
@@ -242,15 +245,16 @@ pre-mapped next segment.</li>
 </tr>
 <tr class="even">
 <td><code>async</code> (<strong>default</strong>)</td>
-<td>memcpy + CRC (~30–60 ns for 200 B)</td>
+<td>buffer copy + CRC (~40–80 ns for 200 B)</td>
 <td>✓</td>
-<td>Up to the last <code>msync</code>: the service thread flushes every
-<code>TFX.SyncIntervalMs</code> (default 10 ms)</td>
+<td>Up to the last <code>force()</code>: the service thread calls
+<code>MappedByteBuffer.force()</code> /
+<code>MemorySegment.force()</code> every <code>TFX.SyncIntervalMs</code>
+(default 10 ms)</td>
 </tr>
 <tr class="odd">
 <td><code>sync</code></td>
-<td>+ <code>msync</code>/<code>fdatasync</code> per message (tens of µs
-on NVMe)</td>
+<td>+ <code>force()</code> per message (tens of µs on NVMe)</td>
 <td>✓</td>
 <td>✓ before the message is sent</td>
 </tr>
@@ -263,7 +267,7 @@ batch</td>
 </tr>
 </tbody>
 </table>
-<p><code>PersistMessages=N</code> (QuickFIX key) disables message
+<p><code>PersistMessages=N</code> (QuickFIX/J key) disables message
 storage but keeps sequence numbers. All resends then become gap
 fills.</p>
 <h2 id="recovery">Recovery</h2>
@@ -328,12 +332,27 @@ adapter (SQLite) post-1.0 demonstrates the interface (FR-STO-06)</td>
 <code>TFX.ArchiveRetentionDays</code> controls clean-up, which the
 service thread performs.</li>
 <li><code>tfxlog journal &lt;dir&gt;</code> decodes a journal into
-QuickFIX-style text logs
+QuickFIX/J-style text logs
 (<code>YYYYMMDD-HH:MM:SS.uuuuuu : 8=FIX.4.4|9=…</code>), JSON, or a
 pretty field-name view (FR-STO-05).</li>
 <li><code>tfxlog verify &lt;dir&gt;</code> checks CRCs, index
 consistency and sequence continuity. It is used by the soak tests and by
 operators after incidents.</li>
+</ul>
+<h2 id="java-specific-notes">Java-specific notes</h2>
+<ul>
+<li>A single mapping is limited to 2 GiB on Java 21
+(<code>MappedByteBuffer</code>), which is why segments are fixed-size
+files (default 64 MiB). On Java 22+ the FFM API removes the limit, but
+segments are kept for rotation and archiving.</li>
+<li>Mappings are released deterministically when a segment is retired:
+on Java 22+ by closing its <code>Arena</code>; on Java 21 the old
+segment is kept mapped until the session period ends, because
+<code>MappedByteBuffer</code> cannot be unmapped without internal APIs.
+Bounded by <code>TFX.JournalSegmentsMappedMax</code>.</li>
+<li>Journal files are opened with <code>StandardOpenOption.SPARSE</code>
+disabled and pre-touched by the service thread, so first writes from the
+shard never take a page fault.</li>
 </ul>
 </article>
 

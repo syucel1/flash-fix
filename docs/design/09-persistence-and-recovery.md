@@ -1,6 +1,6 @@
 # Persistence and Recovery
 
-> **Status:** draft v1 (design commit 5)\
+> **Status:** draft v2 (Java rework, design commit 13)\
 > **Satisfies:** FR-STO-01..06, NFR-REL-01, NFR-DET-01..02
 
 ## Requirements recap
@@ -12,41 +12,38 @@
 
 ## Store interface
 
-The interface mirrors QuickFIX's `MessageStore` so the semantics are familiar, but it uses spans and `Expected`:
+The interface mirrors QuickFIX/J's `quickfix.MessageStore` so the semantics are familiar, but it works on off-heap bytes and status codes instead of `String`s and exceptions:
 
-```cpp
-namespace tfx::store {
-class MessageStore {
-public:
-    virtual ~MessageStore() = default;
+```java
+// io.turingfix.store
+public interface MessageStore {
     // Outbound messages
-    virtual Expected<void> append(SeqNum seq, std::span<const std::byte> msg, Timestamp sent) noexcept = 0;
-    virtual Expected<void> for_range(SeqNum begin, SeqNum end, StoredMessageVisitor& v) const noexcept = 0;
+    int  append(long seq, Bytes src, int offset, int length, long sentNanos);   // Status
+    int  forRange(long beginSeq, long endSeq, StoredMessageVisitor visitor);    // visitor gets (seq, bytes, offset, length)
     // Sequence numbers
-    virtual SeqNum next_sender_seq() const noexcept = 0;
-    virtual SeqNum next_target_seq() const noexcept = 0;
-    virtual void   set_next_sender_seq(SeqNum) noexcept = 0;
-    virtual void   set_next_target_seq(SeqNum) noexcept = 0;
+    long nextSenderSeq();
+    long nextTargetSeq();
+    void setNextSenderSeq(long seq);
+    void setNextTargetSeq(long seq);
     // Lifecycle
-    virtual Timestamp      creation_time() const noexcept = 0;
-    virtual Expected<void> reset(Timestamp now) noexcept = 0;   // new session period
-    virtual Expected<void> refresh() noexcept = 0;              // RefreshOnLogon
-    virtual Expected<void> sync() noexcept = 0;                 // durability point
-};
+    long creationTimeNanos();
+    int  reset(long nowNanos);          // new session period
+    int  refresh();                     // RefreshOnLogon
+    int  sync();                        // durability point
 }
 ```
 
-The interface is virtual. It is called once per message, and benchmarks show devirtualised calls are not measurable at this granularity. Sessions can also be instantiated with a concrete store type (template parameter), which removes the indirection for the default journal.
+Sessions hold the store through its concrete `final` class wherever possible (the default `JournalStore`). The call site is then monomorphic, and C2 inlines it.
 
 ## Journal format (default store)
 
 Each session has a directory: `<FileStorePath>/<SessionID>/`.
 
 ```
-state.tfxs           4 KiB state page (mmap), updated in place
-journal-000001.tfxj  segment files, fixed size (default 64 MiB), mmap'd append-only
+state.tfxs           4 KiB state page (mapped), updated in place
+journal-000001.tfxj  segment files, fixed size (default 64 MiB), mapped append-only
 journal-000002.tfxj
-index.tfxi           dense seq → (segment, offset) array, mmap'd
+index.tfxi           dense seq → (segment, offset) array, mapped
 archive/2026-12-01/  previous session periods (after reset)
 ```
 
@@ -63,7 +60,7 @@ offset  size  field
 ...           reserved
 ```
 
-Sequence numbers are updated in place with aligned 8-byte stores, which are atomic on supported platforms. After a process crash, the page cache still holds the last written values, so no `msync` is needed for **process-crash durability**.
+Sequence numbers are updated in place with aligned 8-byte `setRelease` stores through a `VarHandle` (or `ValueLayout.JAVA_LONG` on a `MemorySegment`), which are atomic on supported platforms. After a process crash, the page cache still holds the last written values, so no `force()` is needed for **process-crash durability**.
 
 ### Journal records
 
@@ -82,20 +79,20 @@ Sequence numbers are updated in place with aligned 8-byte stores, which are atom
 | `CHECKPOINT` | Copy of the state-page fields; lets recovery start here |
 | `EVENT` | Logon, logout, disconnect, schedule transitions (for audit and replay) |
 
-- CRC32C is hardware-accelerated (SSE4.2 `crc32` / ARMv8 CRC), costing about 0.1 ns/byte. It detects torn writes at the tail after a power loss.
+- CRC32C uses `java.util.zip.CRC32C`, a JIT intrinsic backed by the CPU's CRC instructions (SSE4.2 on x86, CRC32 on ARMv8). `update(ByteBuffer)` on a direct buffer is allocation-free. It detects torn writes at the tail after a power loss.
 - The **index** is a dense array indexed by `seq - base_seq` (outbound sequence numbers are contiguous), so locating a message for resend is a single load.
-- Append cost on the hot path: one `memcpy` of the message into the mapped segment, plus header fields and the CRC. **No syscall.** Segment roll-over (`ftruncate` + `mmap` of the next segment) is done **ahead of time** by the service thread, so the shard always has a pre-mapped next segment.
+- Append cost on the hot path: one bulk copy of the message into the mapped segment, plus header fields and the CRC. **No syscall.** Segment roll-over (extending the next file and mapping it with `FileChannel.map`, or `FileChannel.map(…, Arena)` on Java 22+) is done **ahead of time** by the service thread, so the shard always has a pre-mapped next segment.
 
 ### Durability modes (FR-STO-03)
 
 | `TFX.PersistMode` | Hot-path cost | Survives process crash | Survives OS crash / power loss |
 |---|---|---|---|
 | `none` (MemoryStore) | ~0 | ✗ | ✗ |
-| `async` (**default**) | memcpy + CRC (~30–60 ns for 200 B) | ✓ | Up to the last `msync`: the service thread flushes every `TFX.SyncIntervalMs` (default 10 ms) |
-| `sync` | + `msync`/`fdatasync` per message (tens of µs on NVMe) | ✓ | ✓ before the message is sent |
+| `async` (**default**) | buffer copy + CRC (~40–80 ns for 200 B) | ✓ | Up to the last `force()`: the service thread calls `MappedByteBuffer.force()` / `MemorySegment.force()` every `TFX.SyncIntervalMs` (default 10 ms) |
+| `sync` | + `force()` per message (tens of µs on NVMe) | ✓ | ✓ before the message is sent |
 | `group` | as `sync`, but one flush per loop iteration covers a batch | ✓ | ✓ before the batch is sent |
 
-`PersistMessages=N` (QuickFIX key) disables message storage but keeps sequence numbers. All resends then become gap fills.
+`PersistMessages=N` (QuickFIX/J key) disables message storage but keeps sequence numbers. All resends then become gap fills.
 
 ## Recovery
 
@@ -130,5 +127,11 @@ flowchart TD
 ## Archiving and tooling
 
 - On a new session period (schedule reset or `ResetOnLogon`), the current journal set moves to `archive/<date>/` and a fresh set is created. `TFX.ArchiveRetentionDays` controls clean-up, which the service thread performs.
-- `tfxlog journal <dir>` decodes a journal into QuickFIX-style text logs (`YYYYMMDD-HH:MM:SS.uuuuuu : 8=FIX.4.4|9=…`), JSON, or a pretty field-name view (FR-STO-05).
+- `tfxlog journal <dir>` decodes a journal into QuickFIX/J-style text logs (`YYYYMMDD-HH:MM:SS.uuuuuu : 8=FIX.4.4|9=…`), JSON, or a pretty field-name view (FR-STO-05).
 - `tfxlog verify <dir>` checks CRCs, index consistency and sequence continuity. It is used by the soak tests and by operators after incidents.
+
+## Java-specific notes
+
+- A single mapping is limited to 2 GiB on Java 21 (`MappedByteBuffer`), which is why segments are fixed-size files (default 64 MiB). On Java 22+ the FFM API removes the limit, but segments are kept for rotation and archiving.
+- Mappings are released deterministically when a segment is retired: on Java 22+ by closing its `Arena`; on Java 21 the old segment is kept mapped until the session period ends, because `MappedByteBuffer` cannot be unmapped without internal APIs. Bounded by `TFX.JournalSegmentsMappedMax`.
+- Journal files are opened with `StandardOpenOption.SPARSE` disabled and pre-touched by the service thread, so first writes from the shard never take a page fault.

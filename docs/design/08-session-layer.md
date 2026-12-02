@@ -1,31 +1,39 @@
 # Session Layer
 
-> **Status:** draft v1 (design commit 5)\
+> **Status:** draft v2 (Java rework, design commit 13)\
 > **Satisfies:** FR-SES-01..12, G1, G5
 
 The session layer (`tfx_session`) implements the FIX session protocol for BeginStrings FIX.4.0–FIX.4.4 and FIXT.1.1: logon, heartbeats, sequence numbers, gap detection, resends and logout. Correctness here matters more than anywhere else, because a session-layer bug loses or duplicates orders. The design optimises for **verifiability**.
 
 ## Design principle: a sans-I/O state machine
 
-`FixSession` performs no I/O, reads no clocks and allocates nothing. It consumes **events** and produces **actions**:
+`FixSession` performs no I/O, reads no clocks and allocates nothing (no objects per event, so no garbage). It consumes **events** and produces **actions**:
 
-```cpp
-namespace tfx::session {
-enum class ActionKind : uint8_t {
-    SendAdmin, SendApp, Resend, DeliverApp, DeliverAdmin, Disconnect,
-    ArmTimer, CancelTimer, PersistSeq, ResetStore, Notify /* onLogon, onLogout, … */
-};
+```java
+// io.turingfix.session — one instance per session, owned by a shard; no allocation per call
+public final class FixSession {
+    public void onConnected   (long nowNanos, ActionSink out);
+    public void onDisconnected(long nowNanos, int disconnectReason, ActionSink out);
+    public void onMessage     (MessageView m, long nowNanos, ActionSink out);
+    public void onTimer       (int timerId, long nowNanos, ActionSink out);
+    public long send          (MessageWriter body, long nowNanos, ActionSink out); // ≥ 0: MsgSeqNum; < 0: Status
+    public void admin         (AdminCommand c, long nowNanos, ActionSink out);
+    public SessionState state();
+}
 
-class FixSession {
-public:
-    void on_connected   (Timestamp now, ActionSink& out) noexcept;
-    void on_disconnected(Timestamp now, DisconnectReason, ActionSink& out) noexcept;
-    void on_message     (const tv::MessageView& m, Timestamp now, ActionSink& out) noexcept;
-    void on_timer       (TimerId id, Timestamp now, ActionSink& out) noexcept;
-    Expected<SeqNum> send(OutboundMessage& m, Timestamp now, ActionSink& out) noexcept;
-    void admin          (const AdminCommand& c, Timestamp now, ActionSink& out) noexcept;
-    const SessionState& state() const noexcept;
-};
+// Actions are written into a reusable, array-backed sink — not allocated as objects.
+public interface ActionSink {
+    void sendAdmin(int msgTypeCode, MessageWriter w);
+    void sendApp(long seqNum, int offset, int length);
+    void resend(long fromSeq, long toSeq);
+    void deliverApp(MessageView m);
+    void deliverAdmin(MessageView m);
+    void disconnect(int reason);
+    void armTimer(int timerId, long deadlineNanos);
+    void cancelTimer(int timerId);
+    void persistSequence(long nextSender, long nextTarget);
+    void resetStore();
+    void notify(int event);                          // onLogon, onLogout, …
 }
 ```
 
@@ -96,9 +104,9 @@ Each session keeps `next_sender_seq` (outbound) and `next_target_seq` (expected 
 | Message rejected at session level (Reject sent) | Still consumes its sequence number (`expected += 1`) |
 | Garbled message (bad checksum or length) | Dropped by the framer; `expected` unchanged |
 
-**Hold queue.** Messages received above a gap are copied into a bounded per-session hold queue (default 1,024 messages / 4 MiB, from the shard's slab pool). When the gap closes they are replayed in order without a second resend round-trip, matching QuickFIX behaviour. If the hold queue overflows, held messages are discarded; the counterparty resends them anyway, because the ResendRequest asked for everything up to infinity.
+**Hold queue.** Messages received above a gap are copied into a bounded per-session hold queue (default 1,024 messages / 4 MiB, copied into a preallocated off-heap region owned by the session). When the gap closes they are replayed in order without a second resend round-trip, matching QuickFIX/J behaviour. If the hold queue overflows, held messages are discarded; the counterparty resends them anyway, because the ResendRequest asked for everything up to infinity.
 
-**Chunked resends.** `ResendRequestChunkSize=N` (QuickFIX key) requests large gaps in chunks of N. `SendRedundantResendRequests=N` suppresses a new ResendRequest while one is outstanding for an overlapping range.
+**Chunked resends.** `ResendRequestChunkSize=N` (QuickFIX/J key) requests large gaps in chunks of N. `SendRedundantResendRequests=N` suppresses a new ResendRequest while one is outstanding for an overlapping range.
 
 ### Outbound resend handling (answering a ResendRequest)
 
@@ -146,7 +154,7 @@ Timers live on the shard's timing wheel. The state machine requests `ArmTimer`/`
 
 ## Latency check
 
-With `CheckLatency=Y`, the SendingTime(52) of each inbound message must be within `MaxLatency` seconds (default 120) of the local wall clock. Violation sends Reject reason 10 followed by Logout (QuickFIX semantics). The check uses the cached loop timestamp, so it costs nothing extra.
+With `CheckLatency=Y`, the SendingTime(52) of each inbound message must be within `MaxLatency` seconds (default 120) of the local wall clock. Violation sends Reject reason 10 followed by Logout (QuickFIX/J semantics). The check uses the cached loop timestamp, so it costs nothing extra.
 
 ## Schedules (FR-SES-06)
 
@@ -154,7 +162,7 @@ A session is **in session** only inside its configured window:
 
 - Daily window: `StartTime`, `EndTime` (`HH:MM:SS`), in `TimeZone` (IANA name; default UTC). Windows spanning midnight are supported.
 - Weekly window: `StartDay`, `EndDay`. `NonStopSession=Y` disables windows entirely.
-- `LogonTime`/`LogoutTime` restrict when logon is attempted inside the session window (QuickFIX).
+- `LogonTime`/`LogoutTime` restrict when logon is attempted inside the session window (QuickFIX/J).
 - **Leaving** the window: send Logout and disconnect. **Entering a new window** (a new session period) resets sequence numbers and archives the journal, unless `NonStopSession=Y`.
 - Schedule evaluation is pure, given `(config, now)`. It is computed with a precompiled time-zone transition table (no `localtime` calls on shards) and tested across DST transitions with a simulated clock.
 

@@ -105,8 +105,9 @@ itself</a></li>
 <li><a href="#generated-artefacts"
 id="toc-generated-artefacts">Generated artefacts</a>
 <ul>
-<li><a href="#generated-view-example"
-id="toc-generated-view-example">Generated view example</a></li>
+<li><a href="#generated-flyweight-example"
+id="toc-generated-flyweight-example">Generated flyweight
+example</a></li>
 <li><a href="#generator-design" id="toc-generator-design">Generator
 design</a></li>
 </ul></li>
@@ -122,15 +123,16 @@ dialects</a></li>
 <h1 id="dictionaries-and-code-generation">Dictionaries and Code
 Generation</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 4)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+13)<br />
 <strong>Satisfies:</strong> FR-DIC-01..07, FR-API-05, ADR-0003</p>
 </blockquote>
 <p>Everything TuringFix knows about FIX messages comes from
 machine-readable metadata. This page describes how that metadata is
 loaded, normalised into one <strong>Internal Representation
-(IR)</strong>, and turned into both generated C++ code and runtime
+(IR)</strong>, and turned into both generated Java code and runtime
 dictionaries.</p>
-<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-e28a2932751e0671-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-e28a2932751e0671-light.svg" width="1025" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-2e80d4e046d15821-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-2e80d4e046d15821-dark.svg" width="1025" alt="diagram"></a></figure>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-5e20f9a3db9a1775-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-5e20f9a3db9a1775-light.svg" width="1025" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-4baabd40482576f4-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-4baabd40482576f4-dark.svg" width="1025" alt="diagram"></a></figure>
 
 <h2 id="inputs">Inputs</h2>
 <h3 id="quickfix-xml-dictionaries-fr-dic-01">QuickFIX XML dictionaries
@@ -230,20 +232,20 @@ class="sourceCode xml"><code class="sourceCode xml"><span id="cb1-1"><a href="#c
 <p>The IR is a compact, immutable, indexed model, built once at start-up
 or at code-generation time.</p>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>dict <span class="op">{</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Field     <span class="op">{</span> <span class="dt">uint32_t</span> tag<span class="op">;</span> NameId name<span class="op">;</span> DataType type<span class="op">;</span> CodeSetId codes<span class="op">;</span> <span class="dt">uint16_t</span> max_len<span class="op">;</span> FieldFlags flags<span class="op">;</span> <span class="op">};</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> CodeSet   <span class="op">{</span> NameId name<span class="op">;</span> DataType type<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Code<span class="op">&gt;</span> codes<span class="op">;</span> <span class="op">};</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Member    <span class="op">{</span> MemberKind kind<span class="op">;</span> <span class="dt">uint32_t</span> ref<span class="op">;</span> Presence presence<span class="op">;</span> <span class="op">};</span>   <span class="co">// field | component | group</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Group     <span class="op">{</span> <span class="dt">uint32_t</span> num_in_group_tag<span class="op">;</span> <span class="dt">uint32_t</span> delimiter_tag<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Member<span class="op">&gt;</span> members<span class="op">;</span> <span class="op">};</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Component <span class="op">{</span> NameId name<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Member<span class="op">&gt;</span> members<span class="op">;</span> <span class="op">};</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Message   <span class="op">{</span> MsgType type<span class="op">;</span> NameId name<span class="op">;</span> Category cat<span class="op">;</span> <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Member<span class="op">&gt;</span> members<span class="op">;</span> ScenarioId scenario<span class="op">;</span> <span class="op">};</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Dictionary <span class="op">{</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    VersionInfo version<span class="op">;</span>          <span class="co">// BeginString, ApplVerID, EP, provenance</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Field<span class="op">&gt;</span> fields<span class="op">;</span>        <span class="co">// sorted by tag</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">std::</span>span<span class="op">&lt;</span><span class="at">const</span> Message<span class="op">&gt;</span> messages<span class="op">;</span>    <span class="co">// sorted by MsgType</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">// derived indices, see below</span></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.dict — immutable after loading; held in flat primitive arrays for cache locality</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> <span class="bu">Dictionary</span> <span class="op">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> VersionInfo version<span class="op">;</span>        <span class="co">// BeginString, ApplVerID, EP, provenance</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> <span class="dt">int</span><span class="op">[]</span>  fieldTags<span class="op">;</span>           <span class="co">// sorted</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> <span class="dt">byte</span><span class="op">[]</span> fieldTypes<span class="op">;</span>          <span class="co">// DataType ordinal per field</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> <span class="dt">int</span><span class="op">[]</span>  fieldCodeSet<span class="op">;</span>        <span class="co">// index into codeSets, or -1</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> <span class="dt">int</span><span class="op">[]</span>  fieldMaxLength<span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> CodeSet<span class="op">[]</span> codeSets<span class="op">;</span>         <span class="co">// values as pre-encoded ASCII bytes</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> MessageDef<span class="op">[]</span> messages<span class="op">;</span>      <span class="co">// sorted by MsgType</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">// derived indices, see below</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">record</span> <span class="fu">MessageDef</span><span class="op">(</span><span class="dt">byte</span><span class="op">[]</span> msgType<span class="op">,</span> <span class="bu">String</span> name<span class="op">,</span> Category category<span class="op">,</span> <span class="bu">Member</span><span class="op">[]</span> members<span class="op">,</span> <span class="dt">int</span> scenario<span class="op">)</span> <span class="op">{}</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">record</span> <span class="bu">Member</span><span class="op">(</span>MemberKind kind<span class="op">,</span> <span class="dt">int</span> ref<span class="op">,</span> Presence presence<span class="op">)</span> <span class="op">{}</span>   <span class="co">// field | component | group</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">record</span> <span class="fu">GroupDef</span><span class="op">(</span><span class="dt">int</span> numInGroupTag<span class="op">,</span> <span class="dt">int</span> delimiterTag<span class="op">,</span> <span class="bu">Member</span><span class="op">[]</span> members<span class="op">)</span> <span class="op">{}</span></span></code></pre></div>
 <h3 id="derived-indices-computed-once">Derived indices (computed
 once)</h3>
 <table>
@@ -286,7 +288,7 @@ fields</td>
 </table>
 <p>Header and trailer are modelled as components shared by every
 message. Components are <strong>flattened</strong> into messages for
-runtime checks (QuickFIX does the same), but kept nested in generated
+runtime checks (QuickFIX/J does the same), but kept nested in generated
 APIs for readability.</p>
 <h3 id="validation-of-the-ir-itself">Validation of the IR itself</h3>
 <p>Loaders reject inconsistent dictionaries with a precise error and
@@ -296,8 +298,9 @@ names; enum values that do not match the field type; and conflicting
 overlays. These checks run in <code>tfxgen</code> at build time, so a
 bad dialect fails the build rather than production.</p>
 <h2 id="generated-artefacts">Generated artefacts</h2>
-<p><code>tfxgen</code> emits one header-only library per dictionary
-(<code>tfx_gen_fix44</code>, …) into the build tree.</p>
+<p>The code generator emits one Java module per dictionary (for example
+<code>turingfix-fix44</code>, package <code>io.turingfix.fix44</code>)
+into the build tree.</p>
 <table>
 <thead>
 <tr class="header">
@@ -309,55 +312,52 @@ bad dialect fails the build rather than production.</p>
 <tbody>
 <tr class="odd">
 <td>Field tags</td>
-<td><code>fix44::tag::ClOrdID = 11</code></td>
-<td>Constants</td>
+<td><code>Tags.CL_ORD_ID = 11</code></td>
+<td><code>static final int</code> constants</td>
 </tr>
 <tr class="even">
-<td>Field traits</td>
-<td><code>FieldTraits&lt;fix44::tag::Price&gt;</code> →
-<code>Decimal</code></td>
-<td>Compile-time type mapping</td>
+<td>Enums</td>
+<td><code>Side.BUY</code> (<code>byte</code> code <code>'1'</code>) with
+<code>Side.decode(byte)</code></td>
+<td>Type-safe values without allocation (constants, never created per
+message)</td>
 </tr>
 <tr class="odd">
-<td>Enums</td>
-<td><code>enum class fix44::Side : char { Buy='1', Sell='2', … }</code>
-with <code>to_string</code>/<code>parse</code></td>
-<td>Type-safe values</td>
-</tr>
-<tr class="even">
-<td>Message views</td>
-<td><code>fix44::NewOrderSingleView v{msg}; v.cl_ord_id(); v.price();</code></td>
+<td>Message flyweights</td>
+<td><code>NewOrderSingleDecoder d = …; d.clOrdId(); d.price(decimal);</code></td>
 <td>Zero-copy typed read access</td>
 </tr>
-<tr class="odd">
-<td>Group views</td>
-<td><code>for (auto party : v.parties()) party.party_id();</code></td>
-<td>Iteration without allocation</td>
-</tr>
 <tr class="even">
+<td>Group flyweights</td>
+<td><code>PartiesDecoder p = d.parties(); while (p.next()) { p.partyId(); }</code></td>
+<td>Iteration without allocation (the group decoder is a reused
+flyweight)</td>
+</tr>
+<tr class="odd">
 <td>Builders</td>
-<td><code>fix44::NewOrderSingleBuilder b{writer}; b.cl_ord_id(id).side(Side::Buy)…</code></td>
+<td><code>NewOrderSingleEncoder e = …; e.clOrdId(id).side(Side.BUY)…</code></td>
 <td>Typed construction into a <code>MessageWriter</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Templates</td>
-<td><code>fix44::NewOrderSingleTemplate</code> with pre-rendered
-constant fields</td>
+<td><code>NewOrderSingleTemplate</code> with pre-rendered constant
+fields</td>
 <td>Fastest send path (see <a
 href="07-tagvalue-codec.html#templates">Tagvalue Codec</a>)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Dispatcher</td>
-<td><code>fix44::Dispatcher&lt;Handler&gt;</code> →
-<code>handler.on(NewOrderSingleView)</code></td>
+<td><code>Fix44Dispatcher.dispatch(view, handler)</code> →
+<code>handler.onNewOrderSingle(decoder)</code></td>
 <td>Generated "message cracker" (FR-API-05)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Static validator tables</td>
-<td><code>constexpr</code> bitmaps per message</td>
+<td><code>long[]</code> bitmaps per message in <code>static final</code>
+arrays</td>
 <td>Validation without a runtime dictionary</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>SBE schema</td>
 <td><code>fix44.sbe.xml</code></td>
 <td>Binary stack (see <a href="10-binary-stack-sbe-sofh-fixp.html">Binary
@@ -365,37 +365,53 @@ Stack</a>)</td>
 </tr>
 </tbody>
 </table>
-<h3 id="generated-view-example">Generated view example</h3>
+<h3 id="generated-flyweight-example">Generated flyweight example</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Generated (abridged): include/turingfix/gen/fix44/new_order_single.hpp</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> tfx<span class="op">::</span>fix44 <span class="op">{</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> NewOrderSingleView <span class="op">{</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span><span class="op">:</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">explicit</span> NewOrderSingleView<span class="op">(</span><span class="at">const</span> tv<span class="op">::</span>MessageView<span class="op">&amp;</span> m<span class="op">)</span> <span class="kw">noexcept</span> <span class="op">:</span> <span class="va">m_</span><span class="op">(</span>m<span class="op">)</span> <span class="op">{}</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> <span class="bu">std::</span>string_view  cl_ord_id<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> <span class="va">m_</span><span class="op">.</span>get_string<span class="op">(</span>tag<span class="op">::</span>ClOrdID<span class="op">);</span> <span class="op">}</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> Side              side<span class="op">()</span>      <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> Side<span class="op">{</span><span class="va">m_</span><span class="op">.</span>get_char<span class="op">(</span>tag<span class="op">::</span>Side<span class="op">)};</span> <span class="op">}</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> <span class="bu">std::</span>optional<span class="op">&lt;</span>Decimal<span class="op">&gt;</span> price<span class="op">()</span> <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> <span class="va">m_</span><span class="op">.</span>find_decimal<span class="op">(</span>tag<span class="op">::</span>Price<span class="op">);</span> <span class="op">}</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">[[</span><span class="at">nodiscard</span><span class="op">]]</span> PartiesGroupView  parties<span class="op">()</span>   <span class="at">const</span> <span class="kw">noexcept</span> <span class="op">{</span> <span class="cf">return</span> PartiesGroupView<span class="op">{</span><span class="va">m_</span><span class="op">,</span> <span class="dv">453</span><span class="op">};</span> <span class="op">}</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">// … one accessor per field; required fields return values, optional fields return std::optional</span></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="kw">private</span><span class="op">:</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">const</span> tv<span class="op">::</span>MessageView<span class="op">&amp;</span> <span class="va">m_</span><span class="op">;</span></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="op">};</span></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>Required fields return plain values because validation has already
-guaranteed their presence. Optional fields return
-<code>std::optional</code>, which costs no allocation.</p>
+class="sourceCode java"><code class="sourceCode java"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Generated (abridged): io/turingfix/fix44/NewOrderSingleDecoder.java</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> NewOrderSingleDecoder <span class="op">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> MessageView m<span class="op">;</span>                                   <span class="co">// re-pointed per message, never reallocated</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">final</span> PartiesDecoder parties <span class="op">=</span> <span class="kw">new</span> <span class="fu">PartiesDecoder</span><span class="op">();</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> NewOrderSingleDecoder <span class="fu">wrap</span><span class="op">(</span>MessageView view<span class="op">)</span> <span class="op">{</span> <span class="kw">this</span><span class="op">.</span><span class="fu">m</span> <span class="op">=</span> view<span class="op">;</span> <span class="cf">return</span> <span class="kw">this</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="bu">CharSequence</span> <span class="fu">clOrdId</span><span class="op">()</span>          <span class="op">{</span> <span class="cf">return</span> m<span class="op">.</span><span class="fu">ascii</span><span class="op">(</span>Tags<span class="op">.</span><span class="fu">CL_ORD_ID</span><span class="op">);</span> <span class="op">}</span>   <span class="co">// reused AsciiView</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> Side <span class="fu">side</span><span class="op">()</span>                     <span class="op">{</span> <span class="cf">return</span> Side<span class="op">.</span><span class="fu">decode</span><span class="op">(</span>m<span class="op">.</span><span class="fu">byteValue</span><span class="op">(</span>Tags<span class="op">.</span><span class="fu">SIDE</span><span class="op">));</span> <span class="op">}</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">boolean</span> <span class="fu">hasPrice</span><span class="op">()</span>              <span class="op">{</span> <span class="cf">return</span> m<span class="op">.</span><span class="fu">has</span><span class="op">(</span>Tags<span class="op">.</span><span class="fu">PRICE</span><span class="op">);</span> <span class="op">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> Decimal <span class="fu">price</span><span class="op">(</span>Decimal out<span class="op">)</span>      <span class="op">{</span> <span class="cf">return</span> m<span class="op">.</span><span class="fu">decimal</span><span class="op">(</span>Tags<span class="op">.</span><span class="fu">PRICE</span><span class="op">,</span> out<span class="op">);</span> <span class="op">}</span> <span class="co">// caller-owned holder</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">long</span> <span class="fu">orderQtyMantissa</span><span class="op">()</span>         <span class="op">{</span> <span class="cf">return</span> m<span class="op">.</span><span class="fu">decimalMantissa</span><span class="op">(</span>Tags<span class="op">.</span><span class="fu">ORDER_QTY</span><span class="op">);</span> <span class="op">}</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> PartiesDecoder <span class="fu">parties</span><span class="op">()</span>        <span class="op">{</span> <span class="cf">return</span> parties<span class="op">.</span><span class="fu">wrap</span><span class="op">(</span>m<span class="op">,</span> Tags<span class="op">.</span><span class="fu">NO_PARTY_IDS</span><span class="op">);</span> <span class="op">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="co">// … one accessor per field. Optional fields have hasX(); no Optional&lt;T&gt;, no boxing.</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Required fields need no <code>hasX()</code> check, because validation
+has already guaranteed their presence. Text accessors return a
+<strong>reused</strong> <code>AsciiView</code>. It is valid until the
+next call on the same decoder or the end of the callback, whichever
+comes first; <code>clOrdIdAsString()</code> exists for code that needs a
+<code>String</code> and accepts the allocation.</p>
 <h3 id="generator-design">Generator design</h3>
 <ul>
-<li>Implemented in C++ in <code>tools/tfxgen</code>, reusing the IR
-loaders. One code path means generation and runtime can never
+<li>Implemented in Java in <code>turingfix-codegen</code>, reusing the
+IR loaders. One code path means generation and runtime can never
 disagree.</li>
-<li>Templates for output are plain C++ string builders (no template
-engine dependency).</li>
-<li>Output is <strong>deterministic</strong> (sorted, stable formatting)
-so generated code diffs are reviewable and builds are reproducible.</li>
-<li>CMake integration:
-<code>tfx_generate(TARGET my_dialect DICTIONARY spec/FIX44.xml OVERLAYS spec/dialects/acme.overlay.xml NAMESPACE acme)</code>.</li>
-<li>Build-time cost control: the <code>TFX_FIX_VERSIONS</code> option
+<li>Output is written with a small in-house Java source writer (no
+template-engine dependency).</li>
+<li>Output is <strong>deterministic</strong> (sorted, stable
+formatting), so generated code diffs are reviewable and builds are
+reproducible.</li>
+<li><strong>Gradle plugin:</strong></li>
+</ul>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode kotlin"><code class="sourceCode kotlin"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>plugins <span class="op">{</span> id<span class="op">(</span><span class="st">&quot;io.turingfix.codegen&quot;</span><span class="op">)</span> <span class="op">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>turingfix <span class="op">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    dictionary<span class="op">(</span><span class="st">&quot;acme&quot;</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        source<span class="op">.</span><span class="kw">set</span><span class="op">(</span>file<span class="op">(</span><span class="st">&quot;spec/quickfix/FIX44.xml&quot;</span><span class="op">))</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        overlays<span class="op">.</span>from<span class="op">(</span><span class="st">&quot;spec/dialects/acme.overlay.xml&quot;</span><span class="op">)</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        packageName<span class="op">.</span><span class="kw">set</span><span class="op">(</span><span class="st">&quot;com.acme.fix&quot;</span><span class="op">)</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        sbeSchema<span class="op">.</span><span class="kw">set</span><span class="op">(</span><span class="kw">true</span><span class="op">)</span>          <span class="co">// also derive an SBE schema + flyweights</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<ul>
+<li>Build-time cost control: the <code>tfx.fixVersions</code> property
 restricts which standard dictionaries are generated.</li>
 </ul>
 <h2 id="runtime-dictionaries-fr-dic-07">Runtime dictionaries
@@ -407,7 +423,7 @@ memory-mappable, position-independent image of the IR plus indices. It
 loads in microseconds and is checked by version and hash. Validation
 runs from the same table layout the generated code uses, so generated
 and runtime validation are <strong>behaviourally identical</strong>. A
-property test compares them on random messages.</p>
+jqwik property test compares them on random messages.</p>
 <h2 id="custom-dialects">Custom dialects</h2>
 <table>
 <thead>
@@ -441,7 +457,7 @@ property test compares them on random messages.</p>
 <tr class="even">
 <td>Tolerate unknown fields at runtime</td>
 <td>Session settings <code>AllowUnknownMsgFields</code>,
-<code>ValidateUserDefinedFields</code> (QuickFIX semantics)</td>
+<code>ValidateUserDefinedFields</code> (QuickFIX/J semantics)</td>
 </tr>
 </tbody>
 </table>
