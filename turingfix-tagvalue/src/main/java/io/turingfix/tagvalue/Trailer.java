@@ -2,10 +2,12 @@ package io.turingfix.tagvalue;
 
 import static io.turingfix.tagvalue.Tags.SOH;
 
+import io.turingfix.core.HotPath;
 import io.turingfix.core.buffer.Bytes;
 import io.turingfix.core.number.AsciiLongs;
 
 /** The {@code 10=nnn<SOH>} trailer: always exactly seven bytes. */
+@HotPath
 final class Trailer {
 
   static final int LENGTH = 7;

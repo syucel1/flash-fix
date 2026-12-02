@@ -3,6 +3,7 @@ package io.turingfix.tagvalue;
 import static io.turingfix.tagvalue.Tags.EQUALS;
 import static io.turingfix.tagvalue.Tags.SOH;
 
+import io.turingfix.core.HotPath;
 import io.turingfix.core.Status;
 import io.turingfix.core.buffer.Bytes;
 
@@ -10,6 +11,7 @@ import io.turingfix.core.buffer.Bytes;
  * Pieces both tokenizers share, so they can't drift apart on the error cases. Package-private on
  * purpose.
  */
+@HotPath
 final class TokenizerSupport {
 
   /** Tags are positive ints; nine digits keeps them clear of overflow. */
