@@ -117,7 +117,8 @@ connections</a></li>
 <h1 id="connections-initiator-and-acceptor">Connections: Initiator and
 Acceptor</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 10)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+12)<br />
 <strong>Satisfies:</strong> FR-SES-02, FR-SES-08, FR-SES-11, FR-TRN-01,
 FR-TRN-03, NFR-DET-02</p>
 </blockquote>
@@ -154,15 +155,15 @@ never blocks.</p>
 <td>Only after reading the Logon (CompIDs)</td>
 </tr>
 <tr class="even">
-<td>Where the socket is born</td>
+<td>Where the channel is born</td>
 <td>Service thread (<code>Connector</code>)</td>
 <td>Service thread (<code>Listener</code>)</td>
 </tr>
 <tr class="odd">
 <td>Hand-over to shard carries</td>
-<td>Socket (+ TLS state)</td>
-<td>Socket (+ TLS state) + <strong>already-read Logon
-bytes</strong></td>
+<td><code>SocketChannel</code> (+ <code>SSLEngine</code>)</td>
+<td><code>SocketChannel</code> (+ <code>SSLEngine</code>) +
+<strong>already-read Logon bytes</strong></td>
 </tr>
 <tr class="even">
 <td>Failure handling</td>
@@ -170,7 +171,7 @@ bytes</strong></td>
 <td>Close silently, rate limits, allowlists</td>
 </tr>
 <tr class="odd">
-<td>QuickFIX equivalent</td>
+<td>QuickFIX/J equivalent</td>
 <td><code>SocketInitiator</code></td>
 <td><code>SocketAcceptor</code></td>
 </tr>
@@ -178,14 +179,14 @@ bytes</strong></td>
 </table>
 <h2 id="initiator-connector">Initiator (connector)</h2>
 <h3 id="components">Components</h3>
-<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-68793fb227ab403b-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-68793fb227ab403b-light.svg" width="1869" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-799a21a820ae5bd2-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-799a21a820ae5bd2-dark.svg" width="1869" alt="diagram"></a></figure>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-b191a2717cd10019-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b191a2717cd10019-light.svg" width="1844" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-1a9c6e2092a00e6a-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-1a9c6e2092a00e6a-dark.svg" width="1844" alt="diagram"></a></figure>
 
 <h3 id="connection-state-chart">Connection state chart</h3>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-31352a12601b5a70-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-31352a12601b5a70-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-08ca028431fe06d5-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-08ca028431fe06d5-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-15148f46d81a30f5-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-15148f46d81a30f5-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-d8db3718098037b3-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-d8db3718098037b3-dark.svg" alt="diagram"></a></figure>
 
 <h3 id="sequence-connect-tls-and-logon">Sequence: connect, TLS and
 logon</h3>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-29e4630bd8ba18f2-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-29e4630bd8ba18f2-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-17277d9fc030966d-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-17277d9fc030966d-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-3d76424a4c188bdf-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-3d76424a4c188bdf-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-393d69420e556018-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-393d69420e556018-dark.svg" alt="diagram"></a></figure>
 
 <h3 id="sequence-failover-and-reconnect-back-off">Sequence: failover and
 reconnect back-off</h3>
@@ -209,14 +210,14 @@ slow-loris style connections.</li>
 </ul>
 <h3 id="sequence-accept-identify-and-hand-over">Sequence: accept,
 identify and hand over</h3>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-4a419129de034e82-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-4a419129de034e82-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-a9c7f28097a5b5f6-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-a9c7f28097a5b5f6-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-768ccf12cf17aa21-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-768ccf12cf17aa21-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-942f5ca01c735209-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-942f5ca01c735209-dark.svg" alt="diagram"></a></figure>
 
 <h3 id="sequence-rejection-paths">Sequence: rejection paths</h3>
 <figure class="diagram"><a class="only-light" href="diagrams/mmd-3408e9ff12613d68-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-3408e9ff12613d68-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-72d544cab271d8ce-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-72d544cab271d8ce-dark.svg" alt="diagram"></a></figure>
 
 <h3 id="sequence-dynamic-session-creation">Sequence: dynamic session
 creation</h3>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-e8a07d9f865c2647-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-e8a07d9f865c2647-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-60a29a369562acfa-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-60a29a369562acfa-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-a8eed71525b19b68-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-a8eed71525b19b68-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-d512bbe56f88bb9a-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-d512bbe56f88bb9a-dark.svg" alt="diagram"></a></figure>
 
 <h2 id="fixp-connections">FIXP connections</h2>
 <p>FIXP (binary stack) uses the same connector and listener. The

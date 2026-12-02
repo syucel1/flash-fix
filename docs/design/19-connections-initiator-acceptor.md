@@ -1,6 +1,6 @@
 # Connections: Initiator and Acceptor
 
-> **Status:** draft v1 (design commit 10)\
+> **Status:** draft v2 (Java rework, design commit 12)\
 > **Satisfies:** FR-SES-02, FR-SES-08, FR-SES-11, FR-TRN-01, FR-TRN-03, NFR-DET-02
 
 Every FIX session starts with a TCP connection. An **initiator** (connector) dials out, usually from the buy side. An **acceptor** listens, usually at a broker or venue. Both follow one rule: **slow or blocking work (DNS, connect, TLS handshake, accept, identifying the counterparty) happens on the service thread**. A shard receives a ready-to-use socket and never blocks.
@@ -12,10 +12,10 @@ Every FIX session starts with a TCP connection. An **initiator** (connector) dia
 | Who opens TCP | TuringFix | Counterparty |
 | Who sends the first Logon | TuringFix | Counterparty; TuringFix replies |
 | Session known before connect? | Yes (from configuration) | Only after reading the Logon (CompIDs) |
-| Where the socket is born | Service thread (`Connector`) | Service thread (`Listener`) |
-| Hand-over to shard carries | Socket (+ TLS state) | Socket (+ TLS state) + **already-read Logon bytes** |
+| Where the channel is born | Service thread (`Connector`) | Service thread (`Listener`) |
+| Hand-over to shard carries | `SocketChannel` (+ `SSLEngine`) | `SocketChannel` (+ `SSLEngine`) + **already-read Logon bytes** |
 | Failure handling | Failover list, reconnect back-off | Close silently, rate limits, allowlists |
-| QuickFIX equivalent | `SocketInitiator` | `SocketAcceptor` |
+| QuickFIX/J equivalent | `SocketInitiator` | `SocketAcceptor` |
 
 ## Initiator (connector)
 
@@ -33,8 +33,8 @@ flowchart LR
       Q["Connect queue"]
       DNS["Resolver<br/>(cached, async)"]
       FO["Failover iterator<br/>host[0], host[1], …"]
-      CN["Non-blocking connect<br/>+ socket options"]
-      TLS["TLS handshake<br/>(OpenSSL) → kTLS keys"]
+      CN["Non-blocking SocketChannel.connect<br/>+ socket options"]
+      TLS["TLS handshake<br/>(SSLEngine)"]
       HO["Hand-over"]
     end
     SCH --> FSM
@@ -44,7 +44,7 @@ flowchart LR
     CN -->|"refused / timeout"| FO
     FO -->|"list exhausted"| BK["Report failure"]
     BK -.->|"control ring: failed(S)"| FSM
-    HO -.->|"control ring: socket(S, fd, tls)"| RX
+    HO -.->|"control ring: channel(S, SSLEngine?)"| RX
     RX -->|"on_connected"| FSM
 ```
 
@@ -58,13 +58,13 @@ stateDiagram-v2
     Resolving --> Connecting: address for host[i]
     Connecting --> TlsHandshake: TCP up and TLS enabled
     Connecting --> HandedOver: TCP up and plain TCP
-    TlsHandshake --> HandedOver: handshake OK (kTLS keys installed)
+    TlsHandshake --> HandedOver: handshake OK (SSLEngine ready)
     Connecting --> NextHost: refused / timeout
     TlsHandshake --> NextHost: certificate or handshake error
     NextHost --> Resolving: more hosts
     NextHost --> Backoff: all hosts tried
     Backoff --> Requested: ReconnectInterval × backoff (with jitter)
-    HandedOver --> LogonSent: shard adopts socket and sends Logon
+    HandedOver --> LogonSent: shard adopts channel and sends Logon
     LogonSent --> Active: Logon acknowledged
     LogonSent --> Backoff: LogonTimeout / Logout / bad Logon
     Active --> Backoff: disconnect, if still in schedule
@@ -90,9 +90,9 @@ sequenceDiagram
     opt FIXS / TLS enabled
         SV->>CP: TLS ClientHello
         CP-->>SV: ServerHello, certificate
-        SV->>SV: verify chain + hostname, install kTLS keys
+        SV->>SV: verify chain + hostname (SSLEngine handshake done)
     end
-    SV->>SH: hand-over (socket, TLS state) via control ring
+    SV->>SH: hand-over (SocketChannel, SSLEngine) via control ring
     SH->>APP: to_admin(Logon) — add Username / Password
     APP-->>SH: Proceed
     SH->>CP: Logon (34=next, 108=HeartBtInt, 141?, 789?)
@@ -179,13 +179,13 @@ sequenceDiagram
     L->>L: gates: pending limit, per-IP rate, IP allowlist
     opt FIXS / TLS
         CP->>L: TLS handshake (optional client certificate)
-        L->>L: install kTLS keys
+        L->>L: SSLEngine handshake complete
     end
     CP->>L: Logon (49=CP, 56=US, 34=n, 108=30)
     L->>L: frame first message (peek buffer)
     L->>M: lookup (BeginString, 56→Sender, 49→Target, sub/location IDs)
     M-->>L: session S on shard 1
-    L->>SH: hand-over (socket, TLS state, Logon bytes)
+    L->>SH: hand-over (SocketChannel, SSLEngine, Logon bytes)
     SH->>SH: on_connected, then on_message(Logon) from pre-read bytes
     SH->>APP: from_admin(Logon) — check credentials
     APP-->>SH: Proceed
@@ -241,7 +241,7 @@ sequenceDiagram
     M->>R: create session from template (budgeted memory)
     R->>R: open journal dir, map state page
     R-->>M: session S' on shard 0
-    M->>SH: hand-over (socket, Logon bytes)
+    M->>SH: hand-over (SocketChannel, Logon bytes)
     SH->>CP: Logon reply
 ```
 

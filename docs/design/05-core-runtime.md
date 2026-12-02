@@ -1,100 +1,117 @@
 # Core Runtime
 
-> **Status:** draft v1 (design commit 3)\
-> **Satisfies:** NFR-DET-01..03, NFR-LAT-01..03, NFR-THR-01..02, NFR-POR-03
+> **Status:** draft v2 (Java rework, design commit 12)\
+> **Satisfies:** NFR-DET-01..05, NFR-LAT-01..03, NFR-THR-01..02, NFR-POR-01..03, ADR-0008, ADR-0009
 
-The core runtime (`tfx_core`) and the shard loop (in `tfx_engine`) are the foundation every other layer stands on. Their job is to make the fast path the default path.
+The core runtime (`turingfix-core`) and the shard loop (in `turingfix-engine`) are the foundation every other layer stands on. Their job is to make the fast path the default path, and to make the zero-GC path the only path.
 
-## Memory model
+## Zero-GC memory model
+
+### Where data lives
+
+| Data | Location | Why |
+|---|---|---|
+| Receive and send buffers, journal segments, log rings, cross-thread rings | **Off-heap** (`Bytes` over a direct `ByteBuffer` on Java 21, or a `MemorySegment` on 22+) | Large, long-lived, zero-copy I/O with NIO, mappable to files, invisible to the GC |
+| Message flyweights, session state, field index arrays, pools | **On-heap, allocated once** at session creation or warm-up | Small, cache-friendly; never freed in steady state, so they tenure once and are never collected |
+| Per-message objects | **None** | Messages are read and written in place through flyweights |
 
 ### Rules
 
-1. **No heap allocation after warm-up on shard threads.** All per-session and per-connection memory is reserved when the session is created, sized from configuration.
-2. **Allocation is visible.** In debug and test builds a global allocation hook counts allocations per thread. Hot-path tests assert the count stays at zero (`TFX_ASSERT_NO_ALLOC` scope guard).
-3. **Ownership is explicit.** Pools and arenas belong to a shard; objects never migrate across shards except through a ring, as bytes.
+1. **No allocation after warm-up on shard threads** ([ADR-0008](adr/0008-zero-gc-programming-model.md)). All per-session and per-connection memory is reserved when the session is created, sized from configuration.
+2. **Allocation is visible.** Tests wrap hot paths in `AllocationGuard.assertNoAllocation(() -> …)`, which compares `ThreadMXBean.getThreadAllocatedBytes()` before and after. Integration and soak tests also run under the **Epsilon GC** with a small heap.
+3. **Ownership is explicit.** Pools belong to a shard. Objects never migrate across shards; only bytes move between threads, through rings.
 
 ### Building blocks
 
 | Component | Purpose | Notes |
 |---|---|---|
-| `Arena` | Bump allocator for start-up and per-session structures | Reset only at session destruction; never on the hot path |
-| `FixedPool<T>` | Free-list pool of fixed-size objects (timers, pending sends) | Intrusive free list, cache-line aligned slots, no locking (single owner) |
-| `SlabPool` | Pool of byte slabs in a few size classes (256 B, 1 KiB, 4 KiB, 64 KiB) | For outbound encode buffers and large-message spill |
-| `InlineVector<T, N>` | Small vector with inline capacity and a hard maximum | Used for field indices; overflow is an error, not a reallocation |
-| `HugePageRegion` | Optional 2 MiB / 1 GiB page backing for rings and journals | Linux `MAP_HUGETLB`, falls back to normal pages |
+| `Bytes` | Off-heap byte region with primitive accessors (`getByte`, `getIntLE`, `getLongLE`, `putLongBE`, bulk copy, ASCII helpers) | Java 21: `ByteBuffer` + `byteBufferViewVarHandle`. Java 22+: `MemorySegment` + `ValueLayout`. Selected from a multi-release JAR ([ADR-0009](adr/0009-off-heap-memory-and-dependencies.md)) |
+| `AsciiView` | Reusable `CharSequence` over a slice of `Bytes` | `equals`, `hashCode`, `compareTo` without allocation; `toString()` exists but is named and banned in `@HotPath` code |
+| `MutableAsciiBuffer` | Caller-owned buffer for keeping text beyond a callback | Fixed capacity, set from configuration |
+| `ObjectPool<T>` | Bounded pool of pre-constructed objects (pending sends, timers, held messages) | Array-backed free list, single owner, no locking |
+| Primitive collections | `Int2ObjectHashMap`, `Long2LongHashMap`, `IntArrayList`, `LongHashSet` | Open addressing, no boxing; algorithms after Agrona's, implemented in-house |
+| `Decimal` | Mutable fixed-point value: `long mantissa`, `int scale` | Exact parse and format; no `BigDecimal` and no `double` on the wire path |
 
-Pool exhaustion is never undefined behaviour (NFR-DET-03). Inbound exhaustion closes the connection with a logged reason; outbound exhaustion returns `Error::Backpressure` to the sender.
+Pool exhaustion is never silent (NFR-DET-03). Inbound exhaustion closes the connection with a logged reason; outbound exhaustion returns `Status.BACKPRESSURE` to the sender.
 
 ## Buffers
 
 ### Receive buffer
 
-Each connection owns a **receive ring** sized from `TFX.RecvBufferSize` (default 256 KiB). It must be at least twice the maximum message size.
+Each connection owns an off-heap **receive buffer** sized from `TFX.RecvBufferSize` (default 256 KiB). It must be at least twice the maximum message size.
 
-On Linux the ring is a **virtual-memory mirrored ring**: the same physical pages are mapped twice, back to back. A message that wraps around the end of the ring is therefore always contiguous in virtual memory. This lets the parser and the application see one contiguous `std::span<const std::byte>` with **no copy and no compaction**. On platforms without this trick (Windows), the ring falls back to a linear buffer with occasional compaction, which is a `memmove` of only the partial tail message.
+The JVM offers no portable way to map the same physical pages twice (the "mirrored ring" trick), so TuringFix uses a **linear buffer with lazy compaction**:
 
 ```mermaid
 flowchart LR
-    subgraph VM["Virtual addresses"]
-      A["[0 … N)"] --- B["[N … 2N) (alias of [0 … N))"]
-    end
-    P["Physical pages (N bytes)"]
-    A -.maps.-> P
-    B -.maps.-> P
+    A["[consumed …"] --> B["… complete messages …"] --> C["… partial tail ]"] --> D["free space"]
+    C -. "when free space < MaxMessageSize:<br/>copy only the partial tail to offset 0" .-> A
 ```
 
-Lifetime rule: a `MessageView` handed to the application is valid **until the callback returns**. Applications that need the message later call `view.copy_to(buffer)` or `view.detach(pool)`.
+- `channel.read(buffer)` appends bytes after the current write position.
+- The framer emits complete messages as offset/length pairs into the same buffer, so the parser and the application read the bytes **where they arrived**.
+- When free space falls below `MaxMessageSize`, the **partial tail** (at most one incomplete message) is moved to offset 0. On a busy connection this is a copy of a few hundred bytes now and then, far cheaper than copying every message.
+
+Lifetime rule: a `MessageView` handed to the application is valid **until the callback returns**. Applications that need the message later call `view.copyTo(MutableBytes)`, or `view.detach(pool)`, which returns a pooled holder.
 
 ### Send buffer
 
-Outbound messages are encoded directly into the connection's **send ring** (also mirrored where possible). The same bytes are then:
+Outbound messages are encoded directly into the connection's off-heap **send buffer**. The same bytes are then:
 
-1. appended to the journal with `memcpy` into an mmap region (no syscall), and
-2. written to the socket. If the kernel accepts only part, the remainder stays in the send ring and the connection is armed for writability.
+1. appended to the journal by a bulk copy into a mapped segment (no syscall), and
+2. written with `channel.write(buffer)`. If the kernel accepts only part, the remainder stays in the send buffer and the connection is armed for writability.
 
-Encoding straight into the send ring removes the classic encode → copy-to-socket-buffer step.
+Encoding straight into the send buffer removes the classic encode → copy-to-socket-buffer step. Because the buffer is direct (off-heap), the JDK does not copy it into a temporary native buffer on `write`, as it would for a heap `ByteBuffer`.
 
 ## Clocks and timestamps
 
 | Clock | Source | Use |
 |---|---|---|
-| `MonoClock` | `rdtscp`-calibrated TSC (x86-64, invariant TSC required), `CNTVCT_EL0` (aarch64), `QueryPerformanceCounter` (Windows), with a `steady_clock` fallback | Latency measurement, timers, heartbeats |
-| `WallClock` | `clock_gettime(CLOCK_REALTIME)` / `GetSystemTimePreciseAsFileTime` | SendingTime(52), TransactTime(60), schedules |
+| `NanoClock` | `System.nanoTime()` (an intrinsic; vDSO-backed on Linux) | Latency measurement, timers, heartbeats |
+| `EpochNanoClock` | `System.currentTimeMillis()` calibrated against `nanoTime()` at start-up and periodically by the service thread; nanosecond resolution via `Instant`-free arithmetic | SendingTime(52), TransactTime(60), schedules |
 | `CachedClock` | Snapshot of both clocks taken once per loop iteration | Default for session logic: one clock read per batch, not per message |
+| `ManualClock` | Test clock | Unit, conformance and schedule tests |
 
-- **TSC calibration** runs at start-up (against `CLOCK_MONOTONIC_RAW` over ~100 ms) and is re-checked by the service thread. Drift beyond 1 ppm triggers recalibration and a warning metric.
-- **Timestamp formatting** (`YYYYMMDD-HH:MM:SS.sss[sss[sss]]`) is the most expensive per-message field. TuringFix caches the date and second prefix and rewrites only the sub-second digits, falling back to a full format when the second changes. Target cost: < 10 ns per stamp.
-- Session state machines receive time as an argument (`Timestamp now`) and never read clocks themselves ([Architecture Overview](04-architecture-overview.md#dependency-rules) rule 3).
+- **Calibration drift** is checked every second by the service thread. Drift beyond 50 µs triggers recalibration and a metric (`tfx_clock_drift_ns`).
+- **Timestamp formatting** (`YYYYMMDD-HH:MM:SS.sss[sss[sss]]`) is the most expensive per-message field. TuringFix caches the date and second prefix as pre-rendered ASCII bytes, and rewrites only the sub-second digits, falling back to a full format when the second changes. No `java.time` objects are created. Target cost: < 15 ns per stamp.
+- Session state machines receive time as an argument (`long nowNanos`) and never read clocks themselves ([Architecture Overview](04-architecture-overview.md#dependency-rules) rule 3).
 
 ## Queues
 
-All inter-thread queues are **bounded**, **lock-free** and **cache-line padded** to avoid false sharing.
+All inter-thread queues are **bounded**, **lock-free** and **padded** against false sharing (field padding by class hierarchy, as in Agrona and the LMAX Disruptor, since `@Contended` needs a JVM flag).
 
 | Queue | Producers → consumers | Use |
 |---|---|---|
-| `SpscRing<T>` | 1 → 1 | Shard → service thread events (log records, metrics deltas) |
-| `MpscRing` (bytes) | N → 1 | Application threads → shard send hand-off |
-| `SpscByteRing` | 1 → 1 | Variable-length records (log payloads) with length-prefixed slots |
+| `SpscRing` (records over `Bytes`) | 1 → 1 | Shard → service thread events (log records, metrics, journal notifications) |
+| `MpscRing` (records over `Bytes`) | N → 1 | Application threads → shard send hand-off |
+| `ControlRing` | 1 → 1 per direction | Service thread ↔ shard commands (socket hand-over, admin commands) |
 
 Design notes:
-- Head and tail indices sit on separate cache lines. Producers cache the consumer index (and vice versa) to minimise cross-core traffic, as in the LMAX Disruptor and Aeron designs.
-- The MPSC ring uses a claim (fetch-add on a 64-bit position) followed by commit (publish a length word), so producers never block each other once a slot is claimed.
-- A full queue returns `Error::Backpressure`; it never blocks the shard thread.
+- Records are length-prefixed byte slots in an off-heap ring, so moving data between threads never allocates.
+- Head and tail positions sit in separately padded fields. Producers cache the consumer position (and vice versa) to minimise cross-core traffic.
+- Ordering uses `VarHandle` acquire/release (`getAcquire`, `setRelease`) and `getAndAdd` for MPSC claims. No `synchronized`, no `java.util.concurrent` locks.
+- A full queue returns `Status.BACKPRESSURE`. It never blocks the shard thread.
+- Socket hand-over passes a reference to a pre-allocated `ConnectionHandoff` holder. Holders are recycled through a pool owned by the service thread, so the steady state stays allocation-free.
 
 ## Reactor and threading
 
 ### Shard loop
 
-```cpp
-// Simplified shard loop (tfx_engine/src/shard.cpp)
-while (running_) {
-    const auto now = clock_.snapshot();          // one clock read per iteration
-    int work = 0;
-    work += io_.poll(now, inbound_handler_);      // recv → frame → decode → session → app
-    work += send_ring_.drain(now, send_handler_); // cross-thread sends
-    work += timers_.expire(now);                  // heartbeats, test requests, logon timeouts
-    work += flush_pending_writes(now);            // partial writes, coalesced sends
-    idle_.idle(work);                             // busy-spin, yield, back-off or block
+```java
+// Simplified shard loop (turingfix-engine, io.turingfix.engine.internal.Shard)
+@HotPath
+public void run() {
+    while (running) {
+        clock.update();                                   // one clock read per iteration
+        final long now = clock.nanos();
+        int work = 0;
+        work += poller.poll(now);                         // read → frame → decode → session → app
+        work += sendRing.drain(sendHandler, now);         // cross-thread sends
+        work += controlRing.drain(controlHandler, now);   // hand-overs, admin commands
+        work += timers.expire(now);                       // heartbeats, test requests, timeouts
+        work += flushPendingWrites(now);                  // partial writes, coalesced sends
+        idle.idle(work);                                  // busy-spin, yield, back-off or park
+    }
 }
 ```
 
@@ -102,34 +119,45 @@ while (running_) {
 
 | Strategy | Behaviour | When to use |
 |---|---|---|
-| `BusySpin` | Never sleeps; `pause` instruction between polls | Isolated cores, lowest latency |
-| `Yield` | `sched_yield()` when idle | Shared cores, low latency |
-| `Backoff` | Spin → yield → park with exponential growth up to a cap | Default for mixed workloads |
-| `Blocking` | `epoll_wait` / `WaitForMultipleObjects` with timeout to the next timer | Many idle sessions, development |
+| `BusySpinIdle` | Never sleeps; `Thread.onSpinWait()` between polls | Isolated cores, lowest latency |
+| `YieldIdle` | `Thread.yield()` when idle | Shared cores, low latency |
+| `BackoffIdle` | Spin → yield → `LockSupport.parkNanos` with exponential growth up to a cap | Default for mixed workloads |
+| `BlockingIdle` | `Selector.select(timeout)` up to the next timer | Many idle sessions, development |
 
 ### Timers
 
-A **hierarchical timing wheel** (256 slots × 4 levels at 1 ms resolution) handles heartbeat, test-request, logon and logout timeouts, plus reconnect timers. Timers are intrusive nodes in a `FixedPool`, so arming and cancelling are O(1) and allocation-free. Sub-millisecond precision is not needed for session timers.
+A **hierarchical timing wheel** (256 slots × 4 levels at 1 ms resolution) handles heartbeat, test-request, logon, logout and reconnect timers. Timers are pooled objects with intrusive links, so arming and cancelling are O(1) and allocation-free.
 
-### CPU placement
+### CPU placement and JVM settings
 
-- Shards can be pinned (`TFX.ShardCpuAffinity=2,3`) and should run on isolated cores (`isolcpus`, `nohz_full`) for best tails.
-- Memory for a shard's sessions is allocated **on the shard thread after pinning**, so first-touch NUMA placement puts it on the local node.
-- The service thread is pinned to a housekeeping core by default and never shares a core with a shard.
+- Shards should run on isolated cores (`isolcpus`, `nohz_full`). Pinning is done with OS tools (`taskset`, cgroups cpusets) or by an optional affinity hook (`TFX.AffinityProvider`), for example backed by the OpenHFT Affinity library supplied by the user. The core adds no native dependency.
+- Pools and buffers for a shard's sessions are allocated **on the shard thread** during start-up, so first-touch NUMA placement puts them on the local node.
+- Recommended JVM flags (documented and checked at start-up with warnings):
+
+| Flag | Purpose |
+|---|---|
+| `-XX:+AlwaysPreTouch`, fixed `-Xms` = `-Xmx` | No heap growth or page faults at runtime |
+| `-XX:+UseZGC` (or `-XX:+UseParallelGC`) | Any collector works, since none should run; ZGC keeps any accidental collection short |
+| `-XX:+UnlockDiagnosticVMOptions -XX:GuaranteedSafepointInterval=0` | Avoid periodic safepoints when nothing needs one |
+| `-Xlog:safepoint*,gc*:file=…` | Evidence: zero GCs and short safepoints in production |
+| `-XX:+UseEpsilonGC` | Tests only: prove zero allocation |
+
+### Warm-up (NFR-DET-05)
+
+`Engine.warmUp(WarmUpOptions)` runs before sessions go live. It drives every hot path with synthetic messages through in-memory loopback sessions: tagvalue and SBE decode and encode for every generated message type in use, every session FSM path, journal append and replay, logging, and timers. It continues until the JIT reports the hot methods C2-compiled (checked through JFR compilation events, or a configured iteration count), and until pools reach their steady size. Warm-up traffic never touches real journals or sockets.
 
 ### Session → shard assignment
 
-Sessions are assigned at start-up by configuration (`TFX.Shard=<n>`) or round-robin. Acceptor connections are accepted by a listener on the service thread, matched to a session by Logon contents, and the socket is then **handed over to the owning shard** through a control ring. After hand-over, the shard performs all reads and writes on the socket.
+Sessions are assigned at start-up by configuration (`TFX.Shard=<n>`) or round-robin. Acceptor connections are accepted by a listener on the service thread, matched to a session by Logon contents, and the channel is then **handed over to the owning shard** through a control ring. After hand-over, the shard performs all reads and writes on the channel.
 
 ## Error handling
 
-Details are in [ADR-0004](adr/0004-error-handling.md). In summary:
+Details are in [ADR-0008](adr/0008-zero-gc-programming-model.md). In summary:
 
-- Hot-path functions return `tfx::Expected<T, tfx::Error>` (a small C++20 `std::expected`-like type, replaced by `std::expected` once C++23 is the baseline). `Error` is a 32-bit code plus an optional static context string, with no allocation.
-- Exceptions are allowed only during configuration, start-up and in tools. The library is compiled so that an exception thrown on a shard thread terminates with a diagnostic rather than unwinding through the event loop.
-- Protocol errors (bad checksum, missing required field, sequence too low) are **values**, not exceptions. They feed into the session state machine, which decides on Reject, Logout or disconnect as the specification requires.
-- Invariant violations (`TFX_ASSERT`) abort in debug builds and log plus count in release builds, unless they are flagged as fatal.
+- Hot-path methods return an `int` or `long` **status** (≥ 0 success or a value; < 0 an error code from `io.turingfix.core.Status`). Detail, such as the offending tag, goes into a per-thread reusable `ErrorInfo` flyweight.
+- Exceptions are used only for programming errors, start-up and configuration failures, and tools. A shard thread catches anything that escapes a callback at the loop boundary: the affected session is disconnected, the event is logged, and the shard continues (or the process halts, if `TFX.OnCallbackException=halt`).
+- Protocol errors (bad checksum, missing required field, sequence too low) are **values**. The session state machine decides on Reject, Logout or disconnect, as the specification requires.
 
 ## Fixed-point decimal
 
-Prices and quantities are `tfx::Decimal`: a 64-bit signed mantissa plus a base-10 exponent (−18 … +18). Parsing and formatting are exact and branch-light. Conversion to `double` is explicit and never happens inside the engine. Values that do not fit 64 bits (rare, e.g. some notional amounts) use `Decimal128` with the same interface.
+Prices and quantities are `Decimal`: a mutable flyweight holding a 64-bit signed mantissa and a base-10 scale (0 … 18). Parsing and formatting are exact and branch-light, and work directly on ASCII bytes. Conversion to `double` is explicit (`toDouble()`) and never happens inside the engine. Values beyond 18 significant digits are rejected with reason 6 (incorrect data format), unless the field is configured as `LargeDecimal`, which uses two longs.

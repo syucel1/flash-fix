@@ -1,6 +1,6 @@
 # Sequence Diagram Catalogue
 
-> **Status:** draft v1 (design commit 10)\
+> **Status:** draft v2 (Java rework, design commit 12)\
 > **Satisfies:** illustrates FR-SES-03..07, FR-STO-01..04, FR-API-03, FR-OBS-04, FR-BIN-03
 
 This page collects the important runtime interactions in one place. Each diagram names the TuringFix components involved, so it can be read alongside the [Architecture Overview](04-architecture-overview.md#component-interactions). Connection set-up (initiator and acceptor) is on [Connections: Initiator and Acceptor](19-connections-initiator-acceptor.md).
@@ -29,18 +29,18 @@ sequenceDiagram
     participant ENC as Encoder / template
     participant FSM as Session FSM
     participant J as Journal
-    participant RX as Reactor / socket
+    participant RX as Poller / channel
     participant CP as Counterparty
     participant DEC as Framer + decoder
     APP->>FSM: send(NewOrderSingle builder)
     FSM->>ENC: stamp 34 (seq), 52 (time), 49/56
     ENC->>ENC: render slots, BodyLength, CheckSum
-    ENC->>J: memcpy to mmap segment (no syscall)
-    ENC->>RX: send()
+    ENC->>J: copy into mapped journal segment (no syscall)
+    ENC->>RX: channel.write()
     RX->>CP: 35=D …
     CP-->>RX: 35=8 ExecutionReport (New)
     RX->>DEC: bytes in receive ring
-    DEC->>DEC: frame, SIMD tokenize, validate
+    DEC->>DEC: frame, SWAR tokenize, validate
     DEC->>FSM: MessageView (zero-copy)
     FSM->>FSM: seq == expected → advance
     FSM->>APP: from_app(ExecutionReport)
@@ -60,7 +60,7 @@ sequenceDiagram
     participant Q as MPSC send ring
     participant SH as Shard loop
     participant FSM as Session FSM
-    participant RX as Socket
+    participant RX as Channel
     T->>T: encode body into a claimed ring slot (no header yet)
     T->>Q: commit slot (publish length)
     T-->>T: returns SendTicket (non-blocking)
@@ -69,7 +69,7 @@ sequenceDiagram
     end
     Q->>FSM: body + session handle
     FSM->>FSM: assign MsgSeqNum, stamp header and trailer
-    FSM->>RX: journal + send()
+    FSM->>RX: journal + channel.write()
     opt on_sent subscribed
         FSM-->>T: on_sent(ticket, seq) via SPSC
     end
@@ -209,7 +209,7 @@ sequenceDiagram
     participant J as Journal + state page
     participant R as Restarted process
     participant CP as Counterparty
-    P->>J: append OUT 200, 201 (memcpy into page cache)
+    P->>J: append OUT 200, 201 (writes into mapped pages = page cache)
     P--xP: SIGKILL (page cache survives)
     R->>J: open state page, verify magic + CRC
     R->>J: scan from last checkpoint, verify record CRCs
@@ -232,8 +232,8 @@ sequenceDiagram
     participant SV as Service thread
     participant F as Log files
     participant PR as Prometheus / admin
-    SH->>LR: record {type, session, ts, bytes} (one memcpy)
-    SH->>SH: counters (plain stores), latency sample (rdtscp)
+    SH->>LR: record {type, session, ts, bytes} (one buffer copy)
+    SH->>SH: counters (plain stores), latency sample (nanoTime)
     alt ring full
         SH->>SH: drop record, ++tfx_log_dropped_total
     end
@@ -254,11 +254,11 @@ sequenceDiagram
     participant APP as Application
     participant FSM as Session FSM
     participant SR as Send ring
-    participant RX as Socket
+    participant RX as Channel
     participant CP as Slow counterparty
     APP->>FSM: send(msg)
     FSM->>SR: encode
-    SR->>RX: send() accepts only part (kernel buffer full)
+    SR->>RX: channel.write() accepts only part (kernel buffer full)
     RX-->>SR: tail kept, arm writable
     APP->>FSM: send(msg) …
     FSM->>SR: encode behind the tail

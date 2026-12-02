@@ -109,7 +109,8 @@ id="toc-cross-cutting-decisions">Cross-cutting decisions</a></li>
 <article class="content">
 <h1 id="architecture-overview">Architecture Overview</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 3)<br />
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+12)<br />
 <strong>Satisfies:</strong> NFR-DET-01..03, NFR-MNT-01, FR-BIN-05,
 G1–G4</p>
 </blockquote>
@@ -123,14 +124,17 @@ G1–G4</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Sub-microsecond, predictable latency (NFR-LAT, NFR-DET)</td>
-<td>Thread-per-core <em>shards</em>, run-to-completion, no locks or
-allocation on the hot path, pre-sized memory</td>
+<td>Low-microsecond, predictable latency with zero GC (NFR-LAT,
+NFR-DET)</td>
+<td>Thread-per-core <em>shards</em>, run-to-completion, flyweights over
+off-heap buffers, no locks or allocation on the hot path, pre-sized
+pools, explicit warm-up</td>
 </tr>
 <tr class="even">
-<td>QuickFIX completeness (G1)</td>
+<td>QuickFIX/J completeness (G1, G7)</td>
 <td>Full session-layer state machine, dictionary-driven validation,
-QuickFIX-compatible configuration and API vocabulary</td>
+QuickFIX/J-compatible settings and a <code>quickfix.*</code> migration
+shim</td>
 </tr>
 <tr class="odd">
 <td>Two wire stacks, one application (G4, FR-BIN-05)</td>
@@ -149,9 +153,10 @@ deterministically by tests</td>
 separate thread fed by lock-free queues</td>
 </tr>
 <tr class="even">
-<td>Portability (NFR-POR)</td>
-<td>Platform-specific I/O, clocks and SIMD hidden behind small
-interfaces with portable fallbacks</td>
+<td>Future-proof Java (NFR-POR)</td>
+<td>Standard JDK APIs only: VarHandles on Java 21, FFM on 22+
+(multi-release JAR); no <code>sun.misc.Unsafe</code>; the Vector API is
+optional</td>
 </tr>
 </tbody>
 </table>
@@ -165,125 +170,137 @@ observability serve several layers, so they sit to the side.</p>
 <div class="main">
 <div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated typed views &amp; builders</span></div></div>
 <div class="arrow">▼ callbacks · send() ▲</div>
-<div class="layer api"><div class="ln"><b>Engine API</b><code>include/turingfix/engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings / SettingsBuilder</span><span class="chip">Admin API</span><span class="chip">QuickFIX compat shim</span></div></div>
-<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>tfx_engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings / SettingsBuilder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
+<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>turingfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
 <div class="split">
-<div class="layer a"><div class="ln"><b>FIX session</b><code>tfx_session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
-<div class="layer b"><div class="ln"><b>FIXP session</b><code>tfx_fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
+<div class="layer a"><div class="ln"><b>FIX session</b><code>turingfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
+<div class="layer b"><div class="ln"><b>FIXP session</b><code>turingfix-fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
 </div>
 <div class="split">
-<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>tfx_tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SIMD tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
-<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>tfx_sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
+<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>turingfix-tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SWAR / Vector tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
+<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>turingfix-sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
 </div>
-<div class="layer trn"><div class="ln"><b>Transport</b><code>tfx_transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS · kTLS</span><span class="chip">epoll · busy-poll · io_uring</span><span class="chip">TCPDirect · Onload</span><span class="chip">WSAPoll (Windows)</span></div></div>
-<div class="layer core"><div class="ln"><b>Core runtime</b><code>tfx_core</code></div><div class="chips"><span class="chip">Mirrored rings</span><span class="chip">Pools &amp; arenas</span><span class="chip">SPSC / MPSC queues</span><span class="chip">TSC clocks</span><span class="chip">Decimal</span><span class="chip">Expected&lt;T&gt;</span><span class="chip">SIMD dispatch</span></div></div>
+<div class="layer trn"><div class="ln"><b>Transport</b><code>turingfix-transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS (SSLEngine)</span><span class="chip">Zero-GC NIO selector</span><span class="chip">Busy-poll</span><span class="chip">Onload (transparent)</span></div></div>
+<div class="layer core"><div class="ln"><b>Core runtime</b><code>turingfix-core</code></div><div class="chips"><span class="chip">Off-heap Bytes (VarHandle / FFM)</span><span class="chip">Object pools</span><span class="chip">SPSC / MPSC rings</span><span class="chip">Primitive collections</span><span class="chip">ASCII views</span><span class="chip">Decimal (long)</span><span class="chip">Clocks</span></div></div>
 </div>
 <div class="side">
 <div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">tfxgen</span></div></div>
-<div class="layer store"><div class="ln"><b>Store</b></div><div class="chips"><span class="chip">mmap journal</span><span class="chip">State page</span><span class="chip">Recovery</span><span class="chip">Memory / Null</span></div></div>
-<div class="layer obs"><div class="ln"><b>Observability</b></div><div class="chips"><span class="chip">Binary logs</span><span class="chip">Metrics</span><span class="chip">HdrHistogram</span><span class="chip">Admin</span></div></div>
+<div class="layer store"><div class="ln"><b>Store</b></div><div class="chips"><span class="chip">Mapped journal</span><span class="chip">State page</span><span class="chip">Recovery</span><span class="chip">Memory / Null</span></div></div>
+<div class="layer obs"><div class="ln"><b>Observability</b></div><div class="chips"><span class="chip">Binary logs</span><span class="chip">Metrics</span><span class="chip">Histograms</span><span class="chip">JFR · JMX</span><span class="chip">Admin</span></div></div>
 </div>
 </div>
 <div class="lane-legend"><span><i style="background:var(--lane-a)"></i>Classic lane: tagvalue + FIX session (ISO 3531)</span><span><i style="background:var(--lane-b)"></i>Binary lane: SBE + SOFH + FIXP</span><span><i style="background:var(--lane-x)"></i>Shared foundations</span></div>
 
 <h2 id="module-map">Module map</h2>
+<p>Each module is a Gradle subproject producing one JAR and one JPMS
+module. Packages under <code>…internal</code> are not exported.</p>
 <table>
 <thead>
 <tr class="header">
-<th>Module (CMake target)</th>
-<th>Namespace</th>
+<th>Gradle module</th>
+<th>JPMS module / root package</th>
 <th>Responsibility</th>
 <th>Depends on</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>tfx_core</code></td>
-<td><code>tfx::core</code></td>
-<td>Byte buffers, pools, SPSC/MPSC rings, clocks, <code>Decimal</code>,
-<code>Expected</code>, small containers, CPU/SIMD detection</td>
+<td><code>turingfix-core</code></td>
+<td><code>io.turingfix.core</code></td>
+<td>Off-heap <code>Bytes</code> (VarHandle / FFM), ASCII views, object
+pools, SPSC/MPSC rings, primitive collections, clocks,
+<code>Decimal</code>, status codes</td>
 <td>—</td>
 </tr>
 <tr class="even">
-<td><code>tfx_dict</code></td>
-<td><code>tfx::dict</code></td>
-<td>Dictionary IR, QuickFIX-XML and Orchestra loaders, runtime
+<td><code>turingfix-dict</code></td>
+<td><code>io.turingfix.dict</code></td>
+<td>Dictionary IR, QuickFIX-XML and Orchestra loaders (StAX), runtime
 dictionary</td>
 <td>core</td>
 </tr>
 <tr class="odd">
-<td><code>tfxgen</code> (tool)</td>
-<td>—</td>
-<td>Code generator: C++ fields, enums, views, builders, dispatchers; SBE
-schemas</td>
+<td><code>turingfix-codegen</code> (tool + Gradle plugin)</td>
+<td><code>io.turingfix.codegen</code></td>
+<td>Code generator: Java field constants, enums, flyweights, builders,
+dispatchers; SBE schemas</td>
 <td>dict</td>
 </tr>
 <tr class="even">
-<td><code>tfx_tagvalue</code></td>
-<td><code>tfx::tv</code></td>
-<td>Framer, SIMD tokenizer, <code>MessageView</code>, validator,
+<td><code>turingfix-tagvalue</code></td>
+<td><code>io.turingfix.tagvalue</code></td>
+<td>Framer, SWAR tokenizer, <code>MessageView</code>, validator,
 <code>MessageWriter</code>, templates</td>
 <td>core, dict</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_sbe</code></td>
-<td><code>tfx::sbe</code></td>
+<td><code>turingfix-sbe</code></td>
+<td><code>io.turingfix.sbe</code></td>
 <td>SBE runtime (header, groups, var-data), SOFH framer, schema
 loader</td>
 <td>core, dict</td>
 </tr>
 <tr class="even">
-<td><code>tfx_session</code></td>
-<td><code>tfx::session</code></td>
+<td><code>turingfix-session</code></td>
+<td><code>io.turingfix.session</code></td>
 <td>Classic FIX session state machine, schedule, sequence
 management</td>
 <td>core, tagvalue</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_fixp</code></td>
-<td><code>tfx::fixp</code></td>
+<td><code>turingfix-fixp</code></td>
+<td><code>io.turingfix.fixp</code></td>
 <td>FIXP state machine and session messages</td>
 <td>core, sbe</td>
 </tr>
 <tr class="even">
-<td><code>tfx_store</code></td>
-<td><code>tfx::store</code></td>
-<td><code>MessageStore</code> interface, memory store, mmap journal,
+<td><code>turingfix-store</code></td>
+<td><code>io.turingfix.store</code></td>
+<td><code>MessageStore</code> interface, memory store, mapped journal,
 recovery</td>
 <td>core</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_transport</code></td>
-<td><code>tfx::net</code></td>
-<td>Socket abstraction, reactor backends, TLS, connectors and
-listeners</td>
+<td><code>turingfix-transport</code></td>
+<td><code>io.turingfix.transport</code></td>
+<td>Non-blocking NIO channels, zero-GC poller, TLS
+(<code>SSLEngine</code>), connector and listener</td>
 <td>core</td>
 </tr>
 <tr class="even">
-<td><code>tfx_obs</code></td>
-<td><code>tfx::obs</code></td>
-<td>Async binary logger, metrics registry, HdrHistogram, exporters</td>
+<td><code>turingfix-obs</code></td>
+<td><code>io.turingfix.obs</code></td>
+<td>Async binary logger, counters, histograms, JFR events, JMX,
+Prometheus exporter</td>
 <td>core</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_engine</code></td>
-<td><code>tfx</code></td>
+<td><code>turingfix-engine</code></td>
+<td><code>io.turingfix.engine</code></td>
 <td>Shards, registry, initiator/acceptor, settings, application API,
-admin</td>
+admin, warm-up</td>
 <td>all of the above</td>
 </tr>
 <tr class="even">
-<td><code>tfx_compat</code></td>
-<td><code>tfx::compat</code></td>
-<td>QuickFIX source-level migration shim</td>
+<td><code>turingfix-compat-qfj</code></td>
+<td><code>io.turingfix.compat.qfj</code> (+ <code>quickfix.*</code>
+look-alikes)</td>
+<td>QuickFIX/J source-level migration shim</td>
 <td>engine</td>
+</tr>
+<tr class="odd">
+<td><code>turingfix-simd</code> (optional)</td>
+<td><code>io.turingfix.simd</code></td>
+<td>Vector API tokenizer (<code>jdk.incubator.vector</code>)</td>
+<td>tagvalue</td>
 </tr>
 </tbody>
 </table>
-<p>Generated code (<code>tfx_gen_fix44</code>,
-<code>tfx_gen_fix50sp2</code>, …) is produced at build time by
-<code>tfxgen</code> from the dictionaries in <code>spec/</code>.
-Applications link only the versions they use.</p>
+<p>Generated code (<code>turingfix-fix44</code>,
+<code>turingfix-fix50sp2</code>, …) is produced at build time by the
+<code>io.turingfix.codegen</code> Gradle plugin from the dictionaries in
+<code>spec/</code>. Applications depend only on the versions they
+use.</p>
 <h2 id="threading-model-summary">Threading model summary</h2>
 <p>Full details are in <a href="05-core-runtime.html">Core Runtime</a> and
 <a href="adr/0002-shard-per-core-threading.html">ADR-0002</a>.</p>
@@ -301,7 +318,7 @@ hand-off queue to their own thread (QuickFIX "threaded" behaviour, but
 explicit).</li>
 <li>Work that is not latency-critical runs on a <strong>service
 thread</strong>: connecting and accepting, TLS handshakes, log
-formatting, metrics export, journal <code>msync</code> and admin
+formatting, metrics export, journal <code>force()</code> and admin
 requests.</li>
 <li>Cross-thread communication uses only bounded lock-free rings (SPSC
 where possible, MPSC for application sends from arbitrary threads).</li>
@@ -310,7 +327,7 @@ where possible, MPSC for application sends from arbitrary threads).</li>
 <p>The diagram shows every runtime component, which thread owns it, and
 the rings that connect threads. Solid arrows are calls on the same
 thread; dashed arrows cross threads through a ring.</p>
-<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-9e50581d0e05be97-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-9e50581d0e05be97-light.svg" width="1727" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-d708b7e7c434185f-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-d708b7e7c434185f-dark.svg" width="1727" alt="diagram"></a></figure>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-dcfe170695e7d6aa-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-dcfe170695e7d6aa-light.svg" width="1723" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-1dd5085b4ebd4b2a-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-1dd5085b4ebd4b2a-dark.svg" width="1723" alt="diagram"></a></figure>
 
 <h3 id="interaction-matrix">Interaction matrix</h3>
 <table>
@@ -363,11 +380,11 @@ thread; dashed arrows cross threads through a ring.</p>
 <td>Shard → Service</td>
 <td>SPSC event rings</td>
 <td>Log records, counters, latency samples, journal events</td>
-<td>Write only (memcpy)</td>
+<td>Write only (buffer copy)</td>
 </tr>
 <tr class="even">
 <td>Service → Journal files</td>
-<td><code>msync</code>, <code>ftruncate</code>, <code>mmap</code></td>
+<td><code>force()</code>, file extend, map next segment</td>
 <td>Durability and next segment</td>
 <td>No</td>
 </tr>
@@ -375,38 +392,42 @@ thread; dashed arrows cross threads through a ring.</p>
 </table>
 <h2 id="life-of-an-inbound-message-tagvalue">Life of an inbound message
 (tagvalue)</h2>
-<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-839f841767c9cbbd-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-839f841767c9cbbd-light.svg" width="1101" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-b0d95a2f6ef11aab-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b0d95a2f6ef11aab-dark.svg" width="1101" alt="diagram"></a></figure>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-e0cb33e5cbabe8d5-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-e0cb33e5cbabe8d5-light.svg" width="1101" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-b48d2d581c613ad5-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b48d2d581c613ad5-dark.svg" width="1101" alt="diagram"></a></figure>
 
 <p>There are <strong>no allocations and no copies</strong> between
-<code>recv()</code> and <code>fromApp</code>: the view points into the
-connection's receive buffer, which stays valid until the callback
-returns.</p>
+<code>read()</code> and <code>fromApp</code>: the flyweight view points
+into the connection's off-heap receive buffer, which stays valid until
+the callback returns.</p>
 <h2 id="life-of-an-outbound-message-tagvalue">Life of an outbound
 message (tagvalue)</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-27f91e0eac8527a2-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-27f91e0eac8527a2-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-b8b599c07907a9ca-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b8b599c07907a9ca-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-eb28f796add0b2b3-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-eb28f796add0b2b3-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-a2c79633a3bd2d22-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-a2c79633a3bd2d22-dark.svg" alt="diagram"></a></figure>
 
 <p>Sends from a non-shard thread go into the shard's MPSC <strong>send
 ring</strong> as a pre-encoded body plus metadata. The shard stamps
 header fields and writes during its next loop iteration, so sequence
 numbers are always assigned on the owning thread.</p>
 <h2 id="dependency-rules">Dependency rules</h2>
-<p>Enforced by CMake target visibility and a <code>tools/depcheck</code>
-script in CI:</p>
+<p>Enforced by Gradle module dependencies, JPMS <code>exports</code>,
+and ArchUnit tests in CI:</p>
 <ol type="1">
-<li><code>core</code> depends on nothing in TuringFix and on no
-third-party library except optional SIMD intrinsics headers.</li>
+<li><code>turingfix-core</code> depends on nothing in TuringFix and on
+no third-party library: JDK only.</li>
 <li>Codecs (<code>tagvalue</code>, <code>sbe</code>) do not know about
-sockets, sessions or threads.</li>
+channels, sessions or threads.</li>
 <li>Session state machines (<code>session</code>, <code>fixp</code>)
 perform <strong>no I/O and read no clocks</strong>. Time is an input
 parameter and I/O is an output action. This keeps them deterministic and
 testable to 100% branch coverage.</li>
-<li><code>transport</code> knows bytes and connections, not FIX.</li>
+<li><code>transport</code> knows bytes and channels, not FIX.</li>
 <li>Only <code>engine</code> composes the layers; only
-<code>engine</code> and <code>tools</code> may depend on
-<code>obs</code> exporters.</li>
-<li>Public headers live in <code>include/turingfix/</code>. Anything
-under <code>src/</code> is private and may change freely.</li>
+<code>engine</code> and tools may depend on <code>obs</code>
+exporters.</li>
+<li>Only packages listed in each <code>module-info.java</code> are API.
+<code>…internal</code> packages may change freely.</li>
+<li>Classes annotated <code>@HotPath</code> are checked by ArchUnit and
+Error Prone rules: no <code>new</code> outside constructors and pools,
+no boxing, no capturing lambdas, no <code>String</code> concatenation
+(<a href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>).</li>
 </ol>
 <h2 id="cross-cutting-decisions">Cross-cutting decisions</h2>
 <table>
@@ -419,9 +440,10 @@ under <code>src/</code> is private and may change freely.</li>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Language and standard</td>
-<td>C++20, CMake</td>
-<td><a href="adr/0001-language-cpp20.html">ADR-0001</a></td>
+<td>Language and runtime</td>
+<td>Java 21+ (multi-release JAR), Gradle, zero GC in steady state</td>
+<td><a href="adr/0007-language-java-zero-gc.html">ADR-0007</a> (supersedes
+ADR-0001)</td>
 </tr>
 <tr class="even">
 <td>Threading</td>
@@ -434,20 +456,22 @@ under <code>src/</code> is private and may change freely.</li>
 <td><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003</a></td>
 </tr>
 <tr class="even">
-<td>Error handling</td>
-<td>No exceptions on hot path;
-<code>Expected&lt;T, Error&gt;</code></td>
-<td><a href="adr/0004-error-handling.html">ADR-0004</a></td>
+<td>Programming model and errors</td>
+<td>Flyweights, pools, no hot-path allocation; status codes, not
+exceptions</td>
+<td><a href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>
+(supersedes ADR-0004)</td>
 </tr>
 <tr class="odd">
+<td>Off-heap memory and dependencies</td>
+<td>VarHandle / FFM, no Unsafe; JDK-only core</td>
+<td><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>
+(supersedes ADR-0006)</td>
+</tr>
+<tr class="even">
 <td>Licence</td>
 <td>Apache-2.0 (proposed)</td>
 <td><a href="adr/0005-licence.html">ADR-0005</a></td>
-</tr>
-<tr class="even">
-<td>Third-party dependencies</td>
-<td>Minimal, pinned, optional where possible</td>
-<td><a href="adr/0006-dependencies.html">ADR-0006</a></td>
 </tr>
 </tbody>
 </table>

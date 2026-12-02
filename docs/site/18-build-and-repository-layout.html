@@ -83,13 +83,11 @@ Repository Layout</a>
 <ul>
 <li><a href="#toolchain" id="toc-toolchain">Toolchain</a>
 <ul>
-<li><a href="#cmake-presets" id="toc-cmake-presets">CMake
-presets</a></li>
+<li><a href="#gradle-tasks" id="toc-gradle-tasks">Gradle tasks</a></li>
 </ul></li>
 <li><a href="#repository-layout" id="toc-repository-layout">Repository
 layout</a></li>
-<li><a href="#third-party-dependencies"
-id="toc-third-party-dependencies">Third-party dependencies</a></li>
+<li><a href="#dependencies" id="toc-dependencies">Dependencies</a></li>
 <li><a href="#build-options" id="toc-build-options">Build
 options</a></li>
 <li><a href="#packaging" id="toc-packaging">Packaging</a></li>
@@ -102,9 +100,10 @@ standards</a></li>
 <h1 id="build-packaging-and-repository-layout">Build, Packaging and
 Repository Layout</h1>
 <blockquote>
-<p><strong>Status:</strong> draft v1 (design commit 3)<br />
-<strong>Satisfies:</strong> NFR-POR-01..03, NFR-MNT-01..03,
-NFR-SEC-03</p>
+<p><strong>Status:</strong> draft v2 (Java rework, design commit
+12)<br />
+<strong>Satisfies:</strong> NFR-POR-01..03, NFR-MNT-01..03, NFR-SEC-03,
+ADR-0007, ADR-0009</p>
 </blockquote>
 <h2 id="toolchain">Toolchain</h2>
 <table>
@@ -118,295 +117,301 @@ NFR-SEC-03</p>
 <tbody>
 <tr class="odd">
 <td>Language</td>
-<td>C++20</td>
-<td><a href="adr/0001-language-cpp20.html">ADR-0001</a>. C++23 features
-used behind feature macros only</td>
+<td>Java 21 (<code>--release 21</code>)</td>
+<td>Java 22+ source set for the FFM implementation (multi-release JAR)
+(<a href="adr/0007-language-java-zero-gc.html">ADR-0007</a>)</td>
 </tr>
 <tr class="even">
-<td>Compilers</td>
-<td>GCC ≥ 12, Clang ≥ 16, MSVC 19.38+</td>
-<td>GCC and Clang are the performance references</td>
+<td>JDKs in CI</td>
+<td>21, 25 and the latest GA (currently 26)</td>
+<td>Temurin builds; GraalVM JIT as an extra job</td>
 </tr>
 <tr class="odd">
-<td>Build system</td>
-<td>CMake ≥ 3.25, Ninja</td>
-<td>Presets in <code>CMakePresets.json</code></td>
+<td>Build</td>
+<td>Gradle (Kotlin DSL) with the wrapper</td>
+<td>Version catalog <code>gradle/libs.versions.toml</code>, convention
+plugins in <code>build-logic/</code></td>
 </tr>
 <tr class="even">
-<td>Package management</td>
-<td>CMake <code>FetchContent</code> with pinned commits and hashes;
-optional vcpkg manifest</td>
-<td>No network access needed at build time when
-<code>TFX_DEPS_DIR</code> points at a mirror</td>
-</tr>
-<tr class="odd">
 <td>Code generation</td>
-<td><code>tfxgen</code>, built first and run as a custom command</td>
-<td>Output under the build tree, never committed</td>
-</tr>
-<tr class="even">
-<td>Formatting and lint</td>
-<td>clang-format 18, clang-tidy 18</td>
-<td>CI fails on diff or warnings</td>
+<td><code>io.turingfix.codegen</code> Gradle plugin (built in-repo)</td>
+<td>Output under <code>build/generated/</code>, never committed</td>
 </tr>
 <tr class="odd">
+<td>Formatting and lint</td>
+<td>Spotless (google-java-format), Error Prone, ArchUnit</td>
+<td>Hot-path rules from <a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a></td>
+</tr>
+<tr class="even">
 <td>Coverage</td>
-<td>llvm-cov (Clang) / gcovr (GCC)</td>
+<td>JaCoCo</td>
 <td>See <a href="16-testing-and-compliance.html">Testing and
 Compliance</a></td>
 </tr>
+<tr class="odd">
+<td>Benchmarks</td>
+<td>JMH (Gradle JMH plugin)</td>
+<td>Separate <code>bench</code> source sets</td>
+</tr>
 </tbody>
 </table>
-<h3 id="cmake-presets">CMake presets</h3>
+<h3 id="gradle-tasks">Gradle tasks</h3>
 <table>
 <thead>
 <tr class="header">
-<th>Preset</th>
+<th>Task</th>
 <th>Purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>dev</code></td>
-<td>Debug, assertions, allocation tracking, all tests</td>
+<td><code>./gradlew build</code></td>
+<td>Compile, generate, unit + property + conformance tests, coverage
+gates, lint</td>
 </tr>
 <tr class="even">
-<td><code>release</code></td>
-<td><code>-O3 -march=x86-64-v3</code>, LTO, assertions off</td>
+<td><code>./gradlew epsilonTest</code></td>
+<td>Integration tests under <code>-XX:+UseEpsilonGC</code>
+(zero-allocation proof)</td>
 </tr>
 <tr class="odd">
-<td><code>native</code></td>
-<td><code>release</code> plus <code>-march=native</code> for local
-benchmarking</td>
+<td><code>./gradlew jcstress</code></td>
+<td>Concurrency stress tests for rings and hand-offs</td>
 </tr>
 <tr class="even">
-<td><code>asan</code>, <code>ubsan</code>, <code>tsan</code></td>
-<td>Sanitizer builds for CI</td>
+<td><code>./gradlew fuzz</code></td>
+<td>Jazzer fuzz targets (short run; long runs in nightly CI)</td>
 </tr>
 <tr class="odd">
-<td><code>coverage</code></td>
-<td>Clang source-based coverage</td>
+<td><code>./gradlew jmh</code></td>
+<td>Micro-benchmarks</td>
 </tr>
 <tr class="even">
-<td><code>fuzz</code></td>
-<td>libFuzzer targets (Clang)</td>
+<td><code>./gradlew e2eBench</code></td>
+<td>End-to-end benchmark harness (<code>tfxbench</code>)</td>
 </tr>
 <tr class="odd">
-<td><code>windows-msvc</code></td>
-<td>MSVC x64 functional build</td>
+<td><code>./gradlew docs</code></td>
+<td>Rebuild this design site and PDF (wraps
+<code>tools/docs/build_docs.py</code>)</td>
+</tr>
+<tr class="even">
+<td><code>./gradlew publishToMavenLocal</code></td>
+<td>Local publishing of all modules</td>
 </tr>
 </tbody>
 </table>
 <h2 id="repository-layout">Repository layout</h2>
 <pre><code>turing-fix/
-├── CMakeLists.txt
-├── CMakePresets.json
-├── cmake/                     # toolchain helpers, warnings, sanitizers, codegen functions
-├── include/turingfix/         # PUBLIC headers only
-│   ├── core/                  # expected.hpp, decimal.hpp, span helpers, clock.hpp
-│   ├── dict/                  # ir.hpp, dictionary.hpp
-│   ├── tagvalue/              # message_view.hpp, message_writer.hpp, validator.hpp
-│   ├── sbe/                   # sbe runtime, sofh.hpp
-│   ├── session/               # session_id.hpp, settings.hpp
-│   ├── store/                 # message_store.hpp
-│   ├── engine/                # application.hpp, engine.hpp, initiator.hpp, acceptor.hpp
-│   ├── obs/                   # metrics.hpp, log.hpp
-│   └── compat/quickfix.hpp    # migration shim
-├── src/                       # private implementation, mirrors include/
-│   ├── core/  dict/  tagvalue/  sbe/  session/  fixp/  store/  net/  obs/  engine/
-├── spec/                      # machine-readable inputs
-│   ├── quickfix/              # FIX40.xml … FIX50SP2.xml, FIXT11.xml (BSD-licensed)
-│   ├── orchestra/             # FIX Latest Orchestra repository
-│   ├── sbe/                   # generated + venue SBE schemas
-│   └── dialects/              # example custom dialect overlays
+├── settings.gradle.kts
+├── build.gradle.kts
+├── gradle/libs.versions.toml           # version catalog (pinned)
+├── gradle/verification-metadata.xml    # dependency checksums
+├── build-logic/                        # convention plugins: java-library, hot-path lint, jmh, publishing
+├── turingfix-core/
+│   └── src/main/java  src/main/java22  src/test/java  src/jmh/java
+├── turingfix-dict/
+├── turingfix-codegen/                  # generator + Gradle plugin
+├── turingfix-tagvalue/
+├── turingfix-sbe/
+├── turingfix-session/
+├── turingfix-fixp/
+├── turingfix-store/
+├── turingfix-transport/
+├── turingfix-obs/
+├── turingfix-engine/
+├── turingfix-compat-qfj/               # QuickFIX/J migration shim
+├── turingfix-simd/                     # optional Vector API tokenizer
+├── turingfix-dictionaries/             # generated message flyweights per FIX version (fix40 … fix50sp2, fixlatest)
+├── spec/
+│   ├── quickfix/                       # FIX40.xml … FIX50SP2.xml, FIXT11.xml (QuickFIX/J dictionaries)
+│   ├── orchestra/                      # FIX Latest Orchestra repository
+│   ├── sbe/                            # generated + venue SBE schemas
+│   └── dialects/                       # example custom dialect overlays
 ├── tools/
-│   ├── tfxgen/                # code generator
-│   ├── tfxlog/                # journal / log decoder
-│   ├── tfxbench/              # benchmark driver
-│   ├── tfxsim/                # initiator / acceptor simulator
-│   ├── tfxadmin/              # admin CLI
-│   └── docs/                  # documentation build
+│   ├── tfxlog/  tfxadmin/  tfxsim/  tfxbench/   # CLI tools (picocli)
+│   └── docs/                           # documentation build
 ├── tests/
-│   ├── unit/                  # GoogleTest, per module
-│   ├── property/              # randomised / round-trip tests
-│   ├── fuzz/                  # libFuzzer targets + seed corpora
-│   ├── acceptance/            # QuickFIX .def scenarios + runner
-│   ├── conformance/           # ISO 3531-3 and FIXP scenario suites
-│   ├── interop/               # against QuickFIX/J and QuickFIX C++ peers
-│   └── integration/           # multi-session, crash recovery, soak
-├── bench/                     # Google Benchmark micro + e2e harness
-├── examples/                  # tradeclient, executor, ordermatch ports, dual-stack demo
+│   ├── conformance/                    # ISO 3531-3 and FIXP scenario suites (YAML) + runner
+│   ├── acceptance/                     # QuickFIX .def scenarios + runner
+│   ├── interop/                        # in-process QuickFIX/J peers
+│   ├── integration/                    # multi-session, crash recovery, Epsilon-GC runs
+│   └── soak/                           # long-running chaos tests
+├── examples/                           # tradeclient, executor, ordermatch, dualstack, qfj-port
 ├── docs/
-│   ├── design/  site/  pdf/   # this documentation
-└── .github/workflows/         # CI pipelines</code></pre>
+│   └── design/  site/  pdf/            # this documentation
+└── .github/workflows/                  # CI pipelines</code></pre>
 <p>Rules:</p>
 <ul>
-<li><code>include/</code> contains only what users may include. Every
-public header compiles on its own (CI generates one translation unit per
-header).</li>
-<li>Tests mirror the source tree; each test file names the requirement
-IDs it verifies.</li>
+<li>Each module has <code>src/main/java</code> (Java 21) and, where
+needed, <code>src/main/java22</code> (FFM implementation), packaged as a
+multi-release JAR.</li>
+<li>Every module has a <code>module-info.java</code>. Only API packages
+are exported; <code>…internal</code> packages are not.</li>
+<li>Unit tests live next to the module (<code>src/test/java</code>).
+Cross-module suites live under <code>tests/</code>. Every test names the
+requirement IDs it verifies
+(<code>@Requirement("FR-COD-03")</code>).</li>
 </ul>
-<h2 id="third-party-dependencies">Third-party dependencies</h2>
-<p>The full rationale is in <a
-href="adr/0006-dependencies.html">ADR-0006</a>.</p>
+<h2 id="dependencies">Dependencies</h2>
+<p>Full rationale is in <a
+href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>.</p>
 <table>
 <thead>
 <tr class="header">
 <th>Dependency</th>
 <th>Used by</th>
-<th>Required?</th>
+<th>Scope</th>
 <th>Licence</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>pugixml</td>
-<td><code>tfx_dict</code> loaders (start-up only)</td>
-<td>Yes</td>
-<td>MIT</td>
+<td>JDK only (StAX, NIO, <code>SSLEngine</code>, VarHandles, FFM)</td>
+<td>All core modules</td>
+<td>runtime</td>
+<td>—</td>
 </tr>
 <tr class="even">
-<td>OpenSSL 3</td>
-<td>TLS (FIXS)</td>
-<td>Optional (<code>TFX_WITH_TLS</code>)</td>
-<td>Apache-2.0</td>
-</tr>
-<tr class="odd">
-<td>GoogleTest</td>
-<td>tests</td>
-<td>Tests only</td>
-<td>BSD-3</td>
-</tr>
-<tr class="even">
-<td>Google Benchmark</td>
-<td>micro benchmarks</td>
-<td>Bench only</td>
-<td>Apache-2.0</td>
-</tr>
-<tr class="odd">
-<td>HdrHistogram_c</td>
-<td>latency histograms</td>
-<td>Yes (small, vendored)</td>
+<td>HdrHistogram</td>
+<td><code>turingfix-obs</code> optional histogram backend</td>
+<td>optional runtime</td>
 <td>BSD-2 / CC0</td>
 </tr>
-<tr class="even">
-<td>fmt</td>
-<td>tools and non-hot-path formatting</td>
-<td>Tools only</td>
-<td>MIT</td>
-</tr>
 <tr class="odd">
-<td>CLI11</td>
-<td>tool command lines</td>
-<td>Tools only</td>
-<td>BSD-3</td>
+<td>QuickFIX/J (<code>quickfixj-core</code>)</td>
+<td><code>turingfix-compat-qfj</code>, interop tests, comparison
+benchmarks</td>
+<td>optional runtime / test</td>
+<td>QuickFIX licence (BSD-style)</td>
 </tr>
 <tr class="even">
-<td>Solarflare TCPDirect / ef_vi</td>
-<td>kernel-bypass backend</td>
-<td>Optional (<code>TFX_WITH_TCPDIRECT</code>)</td>
-<td>vendor</td>
+<td>JUnit 5, AssertJ</td>
+<td>tests</td>
+<td>test</td>
+<td>EPL-2.0 / Apache-2.0</td>
 </tr>
 <tr class="odd">
-<td>liburing</td>
-<td>io_uring backend</td>
-<td>Optional (<code>TFX_WITH_IOURING</code>)</td>
-<td>MIT / LGPL</td>
+<td>jqwik</td>
+<td>property tests</td>
+<td>test</td>
+<td>EPL-2.0</td>
+</tr>
+<tr class="even">
+<td>Jazzer</td>
+<td>fuzzing</td>
+<td>test</td>
+<td>Apache-2.0</td>
+</tr>
+<tr class="odd">
+<td>jcstress</td>
+<td>concurrency tests</td>
+<td>test</td>
+<td>GPL-2.0 with Classpath Exception (test tool only, not
+distributed)</td>
+</tr>
+<tr class="even">
+<td>JMH</td>
+<td>benchmarks</td>
+<td>bench</td>
+<td>GPL-2.0 with Classpath Exception (bench only, not distributed)</td>
+</tr>
+<tr class="odd">
+<td>ArchUnit, Error Prone</td>
+<td>lint</td>
+<td>build</td>
+<td>Apache-2.0</td>
+</tr>
+<tr class="even">
+<td>picocli</td>
+<td>CLI tools</td>
+<td>tools</td>
+<td>Apache-2.0</td>
 </tr>
 </tbody>
 </table>
-<p>The runtime libraries (<code>tfx_core</code>, codecs, session, store,
-engine) depend only on the standard library, pugixml (start-up only) and
-HdrHistogram.</p>
+<p>The core runtime modules have <strong>no third-party runtime
+dependencies</strong>.</p>
 <h2 id="build-options">Build options</h2>
+<p>Gradle properties (<code>-P…</code> or
+<code>gradle.properties</code>):</p>
 <table>
 <thead>
 <tr class="header">
-<th>Option</th>
+<th>Property</th>
 <th>Default</th>
 <th>Effect</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>TFX_WITH_TLS</code></td>
-<td>ON</td>
-<td>Build FIXS/TLS support</td>
-</tr>
-<tr class="even">
-<td><code>TFX_WITH_TCPDIRECT</code></td>
-<td>OFF</td>
-<td>Build the TCPDirect transport</td>
-</tr>
-<tr class="odd">
-<td><code>TFX_WITH_IOURING</code></td>
-<td>OFF</td>
-<td>Build the io_uring transport</td>
-</tr>
-<tr class="even">
-<td><code>TFX_SIMD</code></td>
-<td><code>auto</code></td>
-<td><code>auto</code>, <code>avx512</code>, <code>avx2</code>,
-<code>neon</code>, <code>scalar</code> (runtime dispatch is always
-compiled in for <code>auto</code>)</td>
-</tr>
-<tr class="odd">
-<td><code>TFX_FIX_VERSIONS</code></td>
+<td><code>tfx.fixVersions</code></td>
 <td><code>all</code></td>
-<td>Restrict generated dictionaries (e.g. <code>FIX44;FIX50SP2</code>)
+<td>Restrict generated dictionaries (e.g. <code>FIX44,FIX50SP2</code>)
 to cut build time</td>
 </tr>
 <tr class="even">
-<td><code>TFX_ALLOC_TRACKING</code></td>
-<td>ON in dev</td>
-<td>Count allocations per thread for no-alloc assertions</td>
+<td><code>tfx.withSimd</code></td>
+<td><code>false</code></td>
+<td>Build the Vector API module (needs
+<code>--add-modules jdk.incubator.vector</code> at runtime)</td>
 </tr>
 <tr class="odd">
-<td><code>TFX_BUILD_TESTS</code>, <code>TFX_BUILD_BENCH</code>,
-<code>TFX_BUILD_TOOLS</code>, <code>TFX_BUILD_EXAMPLES</code></td>
-<td>ON</td>
-<td>Optional component builds</td>
+<td><code>tfx.withQfjCompat</code></td>
+<td><code>true</code></td>
+<td>Build the QuickFIX/J shim</td>
+</tr>
+<tr class="even">
+<td><code>tfx.testJdks</code></td>
+<td><code>21,25</code></td>
+<td>JDKs for the test matrix (toolchains)</td>
+</tr>
+<tr class="odd">
+<td><code>tfx.epsilonHeap</code></td>
+<td><code>256m</code></td>
+<td>Heap size for Epsilon-GC test runs</td>
 </tr>
 </tbody>
 </table>
 <h2 id="packaging">Packaging</h2>
 <ul>
-<li><strong>CMake package</strong>:
-<code>find_package(TuringFix CONFIG)</code> with imported targets
-<code>TuringFix::engine</code> and so on, plus a
-<code>tfx_generate()</code> CMake function for user dialects.</li>
-<li><strong>Source and binary archives</strong> per release for Linux
-(x86-64, aarch64) and Windows (x64).</li>
-<li><strong>vcpkg port</strong> and <strong>Conan recipe</strong> after
-1.0.</li>
-<li><strong>Versioning</strong>: SemVer. The public API is
-<code>include/turingfix/**</code>. Wire formats, the journal format and
-settings keys are versioned separately and documented.</li>
-<li>Every release publishes an <strong>SBOM</strong> (SPDX) and a
-benchmark report.</li>
+<li><strong>Maven Central</strong> artifacts under the group
+<code>io.turingfix</code> (one per module), plus a BOM
+(<code>turingfix-bom</code>) to align versions.</li>
+<li><strong>Multi-release JARs</strong> with a Java 22+ FFM
+implementation of <code>Bytes</code> and mapped journals.</li>
+<li><strong>Tool distribution:</strong> a zip/tar with
+<code>bin/tfxlog</code>, <code>bin/tfxadmin</code>,
+<code>bin/tfxsim</code> and <code>bin/tfxbench</code>, using the user's
+JDK.</li>
+<li><strong>Versioning:</strong> SemVer. The public API is the exported
+packages. Wire formats, the journal format and settings keys are
+versioned separately and documented.</li>
+<li>Every release publishes an <strong>SBOM</strong> (CycloneDX via the
+Gradle plugin), signed artefacts, a conformance report and a benchmark
+report.</li>
 </ul>
 <h2 id="coding-standards">Coding standards</h2>
 <ul>
-<li>C++ Core Guidelines as the baseline, with these hot-path rules
-(checked by review and <code>clang-tidy</code> where possible):
+<li>Effective Java plus the zero-GC rules of <a
+href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>, enforced on
+classes marked <code>@HotPath</code>:
 <ul>
-<li>no <code>new</code>/<code>delete</code>, <code>std::string</code>,
-<code>std::map</code>, <code>std::function</code> or
-<code>shared_ptr</code> on hot paths</li>
-<li>no virtual calls inside per-field loops; static polymorphism
-(templates, concepts) instead</li>
-<li><code>[[likely]]</code>/<code>[[unlikely]]</code> only with a
-benchmark showing the benefit</li>
-<li><code>noexcept</code> on every hot-path function</li>
+<li>no allocation outside constructors and pools; no boxing, autoboxing,
+varargs, capturing lambdas, streams or iterators</li>
+<li>no <code>String</code> concatenation or <code>String.format</code>;
+text through <code>AsciiView</code> and pre-rendered bytes</li>
+<li>no <code>synchronized</code>, <code>java.util.concurrent</code>
+locks or blocking calls</li>
+<li><code>final</code> classes and methods by default (helps C2 inline);
+megamorphic call sites are avoided in per-field loops</li>
 </ul></li>
-<li>Naming: <code>snake_case</code> for functions and variables,
-<code>PascalCase</code> for types, <code>kConstant</code> for constants,
-<code>TFX_</code> prefix for macros.</li>
-<li>Headers use <code>#pragma once</code>. No
-<code>using namespace</code> in headers.</li>
-<li>Every public type and function carries a Doxygen comment, and the
-API reference is generated in CI.</li>
+<li>Naming: standard Java conventions; constants
+<code>UPPER_SNAKE</code>; packages
+<code>io.turingfix.&lt;module&gt;[.internal]</code>.</li>
+<li>Every exported type and method has Javadoc, and the API reference is
+generated in CI. <code>-Xdoclint</code> is on.</li>
 </ul>
 </article>
 
