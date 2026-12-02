@@ -4,7 +4,7 @@
 
 TuringFix is a low-latency, **zero-GC** [FIX protocol](https://www.fixtrading.org/) engine for **Java 21+**. It aims to be as complete as QuickFIX/J (FIX 4.0–5.0 SP2, FIXT 1.1, FIX Latest), configurable with the same settings files, and an order of magnitude faster, with no garbage collection in steady state. It also natively supports the FIX Trading Community's high-performance stack: Simple Binary Encoding (SBE), the Simple Open Framing Header (SOFH) and the FIX Performance Session Layer (FIXP).
 
-> **Status:** design phase. No engine code yet. See the design documentation below.
+> **Status:** early implementation (milestone M1, core runtime). See the design documentation and roadmap below.
 
 ## Design documentation
 
@@ -22,9 +22,20 @@ python3 tools/docs/build_docs.py
 
 Requirements: pandoc 3.x, Mermaid CLI (`npm i -g @mermaid-js/mermaid-cli`), Google Chrome or Chromium.
 
-## Repository layout (design phase)
+## Building
+
+You need JDK 21 or newer. Everything else comes through the Gradle wrapper.
+
+```bash
+./gradlew build          # compile, test, lint
+./gradlew test           # tests only
+```
+
+## Repository layout
 
 ```
+build-logic/     Gradle convention plugins shared by all modules
+turingfix-core/  core runtime (buffers, rings, clocks, decimals)
 docs/design/     design documents (Markdown) + toc.txt navigation order
 docs/site/       generated HTML site
 docs/pdf/        generated PDF
