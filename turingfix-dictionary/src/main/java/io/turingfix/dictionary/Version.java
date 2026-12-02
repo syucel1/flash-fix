@@ -62,6 +62,29 @@ public record Version(String type, int major, int minor, int servicePack) {
     };
   }
 
+  /**
+   * Parses a version string as found in Orchestra files and configs: "FIX.4.4", "FIXT.1.1",
+   * "FIX.5.0SP2", "FIX44", "FIX50SP1". "FIX.Latest" maps to FIX 5.0 SP2, which is what it extends.
+   */
+  public static Version parse(String text) {
+    String s = text.trim().toUpperCase(java.util.Locale.ROOT).replace(".", "");
+    if (s.equals("FIXLATEST")) {
+      return FIX50SP2;
+    }
+    String type = s.startsWith("FIXT") ? "FIXT" : "FIX";
+    String rest = s.substring(type.length());
+    int sp = 0;
+    int spAt = rest.indexOf("SP");
+    if (spAt >= 0) {
+      sp = Integer.parseInt(rest.substring(spAt + 2));
+      rest = rest.substring(0, spAt);
+    }
+    if (rest.length() != 2 || !Character.isDigit(rest.charAt(0)) || !Character.isDigit(rest.charAt(1))) {
+      throw new IllegalArgumentException("not a FIX version: " + text);
+    }
+    return new Version(type, rest.charAt(0) - '0', rest.charAt(1) - '0', sp);
+  }
+
   /** Short name as used for files and packages: FIX44, FIX50SP2, FIXT11. */
   public String id() {
     return type + major + minor + (servicePack > 0 ? "SP" + servicePack : "");
