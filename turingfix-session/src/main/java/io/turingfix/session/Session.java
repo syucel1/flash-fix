@@ -3,6 +3,7 @@ package io.turingfix.session;
 import io.turingfix.core.HotPath;
 import io.turingfix.core.buffer.Bytes;
 import io.turingfix.core.time.TimestampPrecision;
+import io.turingfix.core.time.UtcTimestamps;
 import io.turingfix.dictionary.runtime.SessionRejectReason;
 import io.turingfix.tagvalue.DataFieldTags;
 import io.turingfix.tagvalue.FieldIndex;
@@ -49,6 +50,7 @@ public final class Session {
   private final ResendStamper stamper = new ResendStamper(TimestampPrecision.MILLIS);
   private final SimpleTokenizer tokenizer = new SimpleTokenizer(DataFieldTags.defaults());
   private final FieldIndex storedFields = new FieldIndex(512);
+  private final MessageView storedView = new MessageView(512);
   private final boolean fix40or41;
 
   private SessionState state = SessionState.DISCONNECTED;
@@ -61,7 +63,18 @@ public final class Session {
   private int testRequestCounter;
   private String pendingTestRequest;
   private int resendTarget; // highest seq we asked to have resent, 0 when not waiting
+  private int resendChunkEnd; // end of the chunk asked for, 0 when the request was open-ended
   private boolean messageOpen;
+
+  // messages that arrived ahead of a gap, replayed once it closes
+  private final HoldQueue held = new HoldQueue(1 << 20, 4096);
+  private final Bytes heldMessage = Bytes.allocateDirect(64 * 1024);
+  private final FieldIndex heldFields = new FieldIndex(512);
+  private boolean draining;
+
+  // NextExpectedMsgSeqNum(789): our Logon's MsgSeqNum, and their Logon's when it arrived ahead of a gap
+  private int logonSeqSent;
+  private int logonSeqPending;
 
   // resend replay state (one request at a time, on this thread)
   private long replayNow;
@@ -87,6 +100,9 @@ public final class Session {
     lastSent = now;
     pendingTestRequest = null;
     resendTarget = 0;
+    resendChunkEnd = 0;
+    logonSeqPending = 0;
+    held.clear();
     if (settings.initiator()) {
       boolean reset = settings.resetOnLogon();
       if (reset) {
@@ -97,7 +113,10 @@ public final class Session {
       if (reset) {
         writer.putBoolean(141, true);
       }
-      sendStored(now);
+      if (settings.enableNextExpectedMsgSeqNum()) {
+        writer.putLong(789, store.nextTargetSeqNum());
+      }
+      logonSeqSent = sendStored(now);
       setState(SessionState.LOGON_SENT);
     } else {
       setState(SessionState.AWAITING_LOGON);
@@ -119,6 +138,14 @@ public final class Session {
 
   /** A message that passed framing, tokenizing and validation. */
   public void onMessage(long now, Bytes buf, int offset, int length, FieldIndex fields) {
+    process(now, buf, offset, length, fields);
+    if (!draining && state.isLoggedOn()) {
+      continueResend(now);
+      drainHeld(now);
+    }
+  }
+
+  private void process(long now, Bytes buf, int offset, int length, FieldIndex fields) {
     lastReceived = now;
     view.wrap(buf, offset, length, fields);
     boolean logon = view.isMsgType("A");
@@ -127,12 +154,22 @@ public final class Session {
       return; // nothing to do with a message on a dead session
     }
     if ((state == SessionState.AWAITING_LOGON || state == SessionState.LOGON_SENT) && !logon) {
+      if (state == SessionState.LOGON_SENT && view.isMsgType("5")) {
+        onLogout(now); // they refused our Logon; the reason is in Text(58)
+        return;
+      }
       fatal(now, "first message is not a Logon");
       return;
     }
     if (settings.checkCompId() && !compIdsMatch()) {
       reject(now, (int) view.seqNum(), SessionRejectReason.COMPID_PROBLEM, 0, "CompID problem");
       logoutAndDisconnect(now, "CompID problem");
+      return;
+    }
+    // a held message was checked when it arrived; it can't be blamed for a slow resend
+    if (settings.checkLatency() && !draining && !sendingTimeAccurate(now)) {
+      reject(now, (int) view.seqNum(), SessionRejectReason.SENDINGTIME_ACCURACY_PROBLEM, 52, "SendingTime accuracy problem");
+      logoutAndDisconnect(now, "SendingTime accuracy problem");
       return;
     }
     if (logon) {
@@ -153,6 +190,8 @@ public final class Session {
       }
       if (view.isMsgType("2")) {
         onResendRequest(now); // answer theirs even while we wait for ours
+      } else {
+        held.hold(seq, buf, offset, length); // play it once the gap is filled
       }
       requestResend(now, expected, seq);
       return;
@@ -180,6 +219,22 @@ public final class Session {
     if (seq == store.nextTargetSeqNum()) {
       store.setNextTargetSeqNum(seq + 1);
     }
+  }
+
+  // SendingTime within MaxLatency of our clock; a PossDup's OrigSendingTime not after its SendingTime
+  private boolean sendingTimeAccurate(long now) {
+    long sent = view.utcTimestampNanos(52);
+    if (sent == UtcTimestamps.INVALID) {
+      return true; // a missing or bad SendingTime is the validator's business
+    }
+    if (now - sent > settings.maxLatencySeconds() * SECOND) {
+      return false;
+    }
+    if (view.possDup()) {
+      long orig = view.utcTimestampNanos(122);
+      return orig == UtcTimestamps.INVALID || orig <= sent;
+    }
+    return true;
   }
 
   private boolean compIdsMatch() {
@@ -234,8 +289,9 @@ public final class Session {
 
   private void advance(int seq) {
     store.setNextTargetSeqNum(seq + 1);
-    if (resendTarget != 0 && seq >= resendTarget) {
-      resendTarget = 0; // gap closed
+    if (logonSeqPending != 0 && seq + 1 == logonSeqPending) {
+      store.setNextTargetSeqNum(logonSeqPending + 1); // their Logon was processed already
+      logonSeqPending = 0;
     }
   }
 
@@ -247,6 +303,14 @@ public final class Session {
         fatal(now, "Logon without a valid HeartBtInt");
         return;
       }
+      String refusal = view.has(98) && view.longValue(98) != 0 ? "EncryptMethod not supported" : handler.onLogonRequest(id, view);
+      if (refusal != null) {
+        header("5", now).putAscii(58, refusal);
+        sendStored(now);
+        handler.onLogout(id, refusal);
+        fatal(now, "logon refused: " + refusal);
+        return;
+      }
       heartBtIntNanos = hb * SECOND;
       boolean reset = theyReset || settings.resetOnLogon();
       if (reset) {
@@ -256,7 +320,12 @@ public final class Session {
       if (reset) {
         writer.putBoolean(141, true);
       }
-      sendStored(now);
+      if (settings.enableNextExpectedMsgSeqNum()) {
+        int seq = (int) view.seqNum();
+        int expected = store.nextTargetSeqNum();
+        writer.putLong(789, seq == expected ? expected + 1 : expected);
+      }
+      logonSeqSent = sendStored(now);
     } else if (state == SessionState.LOGON_SENT) {
       if (theyReset && !settings.resetOnLogon()) {
         store.setNextTargetSeqNum(1); // they reset; our outbound numbers are already sent
@@ -276,12 +345,38 @@ public final class Session {
 
     int seq = (int) view.seqNum();
     int expected = store.nextTargetSeqNum();
+    boolean nextExpected = settings.enableNextExpectedMsgSeqNum() && view.has(789);
     if (seq > expected) {
-      requestResend(now, expected, seq);
+      if (nextExpected) {
+        // they saw our 789 and resend on their own; skip their Logon once the gap closes
+        handler.onSequenceGap(id, expected, seq);
+        resendTarget = seq;
+        logonSeqPending = seq;
+      } else {
+        requestResend(now, expected, seq);
+      }
     } else if (seq < expected) {
       logoutAndDisconnect(now, "MsgSeqNum too low, expecting " + expected + " but received " + seq);
+      return;
     } else {
       advance(seq);
+    }
+    if (nextExpected) {
+      replayWhatTheyMissed(now, (int) view.longValue(789));
+    }
+  }
+
+  /**
+   * Their Logon said which of our messages they expect next. Anything we sent before our own
+   * Logon that they haven't seen goes out again straight away, no ResendRequest needed.
+   */
+  private void replayWhatTheyMissed(long now, int theyExpect) {
+    // an acceptor's reply Logon is the message they expect; an initiator's Logon was already read
+    int inSync = settings.initiator() ? logonSeqSent + 1 : logonSeqSent;
+    if (theyExpect > inSync) {
+      logoutAndDisconnect(now, "NextExpectedMsgSeqNum " + theyExpect + " is higher than the next we will send (" + inSync + ")");
+    } else if (theyExpect < inSync && theyExpect < logonSeqSent) {
+      replay(now, theyExpect, logonSeqSent - 1);
     }
   }
 
@@ -311,18 +406,12 @@ public final class Session {
       return;
     }
     store.setNextTargetSeqNum((int) newSeq);
-    if (resendTarget != 0 && newSeq > resendTarget) {
-      resendTarget = 0;
-    }
   }
 
   private void onGapFill(int seq) {
     long newSeq = view.longValue(36);
     if (newSeq > seq) {
       store.setNextTargetSeqNum((int) newSeq);
-      if (resendTarget != 0 && newSeq > resendTarget) {
-        resendTarget = 0;
-      }
     } else {
       advance(seq);
     }
@@ -331,16 +420,65 @@ public final class Session {
   // --- resend -------------------------------------------------------------------------------
 
   private void requestResend(long now, int from, int received) {
-    if (resendTarget >= received) {
-      return; // already asked for this range
+    if (resendTarget != 0) {
+      // already waiting: the open request (or its later chunks) will cover this one too
+      resendTarget = Math.max(resendTarget, received);
+      return;
     }
     handler.onSequenceGap(id, from, received);
     resendTarget = received;
-    header("2", now).putLong(7, from).putLong(16, fix40or41 ? 999_999 : 0);
+    sendResendRequest(now, from);
+  }
+
+  // one ResendRequest: everything up to the end, or the next ResendRequestChunkSize messages
+  private void sendResendRequest(long now, int from) {
+    int chunk = settings.resendRequestChunkSize();
+    int end = chunk > 0 ? Math.min(from + chunk - 1, resendTarget - 1) : 0;
+    resendChunkEnd = end;
+    header("2", now).putLong(7, from).putLong(16, end > 0 ? end : fix40or41 ? 999_999 : 0);
     sendStored(now);
   }
 
-  private final MessageStore.Visitor replay = this::replayOne;
+  /** After progress: done with the gap, or time to ask for the next chunk. */
+  private void continueResend(long now) {
+    if (resendTarget == 0) {
+      return;
+    }
+    int next = store.nextTargetSeqNum();
+    if (next > resendTarget) {
+      resendTarget = 0;
+      resendChunkEnd = 0;
+    } else if (resendChunkEnd != 0 && next > resendChunkEnd && next < resendTarget) {
+      sendResendRequest(now, next);
+    }
+  }
+
+  /** Replays held messages that are now in sequence; drops ones a gap fill skipped over. */
+  private void drainHeld(long now) {
+    draining = true;
+    try {
+      while (!held.isEmpty() && state.isLoggedOn()) {
+        int seq = held.firstSeq();
+        int expected = store.nextTargetSeqNum();
+        if (seq < expected) {
+          held.dropFirst(); // a gap fill or a PossDup copy covered it
+        } else if (seq == expected) {
+          int len = held.takeFirst(heldMessage);
+          if (tokenizer.tokenize(heldMessage, 0, len, heldFields) < 0) {
+            continue; // can't happen for something that was valid when held
+          }
+          process(now, heldMessage, 0, len, heldFields);
+          continueResend(now);
+        } else {
+          break; // still a gap in front of it
+        }
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
+  private final MessageStore.Visitor replayVisitor = this::replayOne;
 
   private void onResendRequest(long now) {
     long begin = view.longValue(7);
@@ -351,11 +489,15 @@ public final class Session {
     }
     // EndSeqNo 0 means "everything" (FIX 4.2+); FIX 4.0/4.1 counterparties send 999999
     int end = endRequested == 0 ? last : (int) endRequested;
+    replay(now, (int) begin, end);
+  }
 
+  /** Sends {@code begin..end} again: application messages as PossDup copies, the rest as gap fills. */
+  private void replay(long now, int begin, int end) {
     replayNow = now;
-    replayCursor = (int) begin;
+    replayCursor = begin;
     replayGapStart = -1;
-    store.get((int) begin, end, replay);
+    store.get(begin, end, replayVisitor);
     if (replayGapStart < 0 && replayCursor <= end) {
       replayGapStart = replayCursor;
     }
@@ -369,7 +511,12 @@ public final class Session {
       replayGapStart = replayCursor; // nothing stored for these: fill them
     }
     replayCursor = seq + 1;
-    if (tokenizer.tokenize(buf, offset, length, storedFields) < 0 || isAdmin(buf, storedFields)) {
+    boolean skip = tokenizer.tokenize(buf, offset, length, storedFields) < 0 || isAdmin(buf, storedFields);
+    if (!skip) {
+      storedView.wrap(buf, offset, length, storedFields);
+      skip = !handler.onResend(id, storedView); // the application may veto stale messages
+    }
+    if (skip) {
       if (replayGapStart < 0) {
         replayGapStart = seq; // session messages are never resent, only skipped
       }
@@ -435,6 +582,29 @@ public final class Session {
     }
     messageOpen = false;
     return sendStored(now);
+  }
+
+  /**
+   * Sends a BusinessMessageReject(35=j) for an application message we can't or won't handle -
+   * an unsupported MsgType, an unknown security, a missing conditionally required field. Not for
+   * session-level problems, which get a Reject(3). FIX 4.2 and later.
+   *
+   * @param businessRejectRefId the referenced message's own ID (ClOrdID, QuoteReqID...), or null
+   */
+  public int rejectBusinessMessage(
+      long now, int refSeqNum, CharSequence refMsgType, int reason, CharSequence businessRejectRefId, CharSequence text) {
+    if (fix40or41) {
+      throw new UnsupportedOperationException("BusinessMessageReject needs FIX 4.2 or later");
+    }
+    MessageWriter w = newMessage("j", now).putLong(45, refSeqNum).putAscii(372, refMsgType);
+    if (businessRejectRefId != null) {
+      w.putAscii(379, businessRejectRefId);
+    }
+    w.putLong(380, reason);
+    if (text != null) {
+      w.putAscii(58, text);
+    }
+    return send(now);
   }
 
   /** Starts a polite logout: Logout out now, disconnect on their reply or after LogoutTimeout. */
@@ -576,5 +746,10 @@ public final class Session {
   /** True while we wait for the counterparty to fill a gap we asked about. */
   public boolean isResending() {
     return resendTarget != 0;
+  }
+
+  /** Messages waiting for a gap to be filled. */
+  public int heldMessages() {
+    return held.size();
   }
 }

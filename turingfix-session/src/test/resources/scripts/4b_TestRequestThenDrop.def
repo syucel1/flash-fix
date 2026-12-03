@@ -1,0 +1,13 @@
+# nothing received for 1.5 x HeartBtInt: TestRequest; no answer within as long again and the
+# peer is presumed dead, so the connection is dropped without a Logout
+iCONNECT
+I8=FIX.4.4|35=A|34=1|49=TW|52=<TIME>|56=ISLD|98=0|108=30|
+E8=FIX.4.4|35=A|34=1|49=ISLD|52=*|56=TW|98=0|108=30|
+T+30
+E8=FIX.4.4|35=0|34=2|49=ISLD|52=*|56=TW|
+T+15
+E8=FIX.4.4|35=1|34=3|49=ISLD|52=*|56=TW|112=*|
+T+30
+E8=FIX.4.4|35=0|34=4|49=ISLD|52=*|56=TW|
+T+15
+eDISCONNECT

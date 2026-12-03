@@ -1,0 +1,7 @@
+# the counterparty logs out: confirm and close
+iCONNECT
+I8=FIX.4.4|35=A|34=1|49=TW|52=<TIME>|56=ISLD|98=0|108=30|
+E8=FIX.4.4|9=*|35=A|34=1|49=ISLD|52=*|56=TW|98=0|108=30|10=*|
+I8=FIX.4.4|35=5|34=2|49=TW|52=<TIME>|56=ISLD|58=end of day|
+E8=FIX.4.4|35=5|34=2|49=ISLD|52=*|56=TW|
+eDISCONNECT
