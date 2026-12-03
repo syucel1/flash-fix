@@ -92,9 +92,9 @@ Estimates are planning numbers. Actual counts are tracked per milestone with a `
 | 3.1 | IR model and consistency validation; vendored QuickFIX/J dictionaries (FIX 4.0–5.0 SP2, FIXT 1.1) in `spec/` |
 | 3.2 | QuickFIX-XML loader (StAX) with derived primitive indices; IR golden snapshots for every bundled version |
 | 3.3 | Orchestra 1.0 loader (FIX Latest); cross-check against the QuickFIX-XML import; dialect overlay merger |
-| 3.4 | Code generator: tag constants, enums, decoders, group decoders, encoders, dispatcher; `io.turingfix.codegen` Gradle plugin; generated-code compile tests |
+| 3.4 | Code generator: tag constants, enums, decoders, group decoders, encoders, dispatcher; `io.flashfix.codegen` Gradle plugin; generated-code compile tests |
 | 3.5 | Structurer (groups, nested groups, `int[]` hash index) + table-driven validator with all QuickFIX/J validation settings and SessionRejectReason mapping |
-| 3.6 | Runtime dictionary (`.tfxd`) + generated-vs-runtime equivalence property test; template generation; validation benchmarks |
+| 3.6 | Runtime dictionary (`.ffxd`) + generated-vs-runtime equivalence property test; template generation; validation benchmarks |
 
 **Exit:** all bundled dictionaries load, generate and validate; full decode + validate ≤ 250 ns (NFR-LAT-01 met); template encode ≤ 120 ns; 0 B/op.
 
@@ -121,7 +121,7 @@ Estimates are planning numbers. Actual counts are tracked per milestone with a `
 
 | # | Commit |
 |---|---|
-| 5.1 | Settings parser (QuickFIX/J format + `TFX.` keys), substitution, full validation with precise errors; `Settings.builder()` |
+| 5.1 | Settings parser (QuickFIX/J format + `FFX.` keys), substitution, full validation with precise errors; `Settings.builder()` |
 | 5.2 | NIO transport: `SelectorPoller` (zero-GC `selectNow(Consumer)`), `BusyPollPoller`, connections with off-heap buffers, partial writes, write coalescing, back-pressure watermarks |
 | 5.3 | Shard loop, idle strategies, timing wheel; service thread; control rings; initiator connect/failover/reconnect via the service thread |
 | 5.4 | Acceptor listener, Logon peek and channel hand-over to shards, dynamic session templates |
@@ -141,7 +141,7 @@ Estimates are planning numbers. Actual counts are tracked per milestone with a `
 | 6.2 | Journal: state page, mapped segment files (`FileChannel.map` / FFM), record format with intrinsic CRC32C, dense index, ahead-of-time segment mapping |
 | 6.3 | Recovery (checkpoint scan, torn-tail truncation, index rebuild), durability modes (async/sync/group), archiving and retention; `destroyForcibly()` crash tests |
 | 6.4 | Binary async logger (SPSC → service thread), deferred-format event log, QuickFIX/J-compatible text logs, SLF4J bridge (service thread only), password masking |
-| 6.5 | `tfxlog` (journal and log decode, filter, follow, verify); acceptance suite at 100% |
+| 6.5 | `ffxlog` (journal and log decode, filter, follow, verify); acceptance suite at 100% |
 
 **Exit:** randomised crash tests (1,000 iterations) pass; journal append ≤ 80 ns for 200 B at 0 B/op; full acceptance suite green.
 
@@ -156,7 +156,7 @@ Estimates are planning numbers. Actual counts are tracked per milestone with a `
 | 7.2 | SBE runtime: message header, groups, var-data, schema-extension semantics; SBE XML schema loader; reference-schema conformance tests |
 | 7.3 | SBE code generation: schema derivation from IR (+ layout overlay), flyweight encoders/decoders, wire-agnostic message interfaces |
 | 7.4 | FIXP sans-I/O state machine: Negotiate/Establish, Sequence, flows (Recoverable, Idempotent, Unsequenced, None), Retransmit, NotApplied, Terminate; scenario suite |
-| 7.5 | FIXP engine integration: journal for recoverable flows, UUID session state, re-establish across connections; `TFX.Protocol=FIXP-SBE` |
+| 7.5 | FIXP engine integration: journal for recoverable flows, UUID session state, re-establish across connections; `FFX.Protocol=FIXP-SBE` |
 | 7.6 | Dual-stack example and tests (same handler over both stacks); SBE/FIXP benchmarks and wire-size report |
 
 **Exit:** SBE decode ≤ 40 ns at 0 B/op; FIXP scenario suite green; dual-stack example passes on both wires.
@@ -185,9 +185,9 @@ Estimates are planning numbers. Actual counts are tracked per milestone with a `
 |---|---|
 | 9.1 | Off-heap counters (optionally file-mapped), Prometheus exporter, JMX MBeans |
 | 9.2 | Histograms (in-house + optional HdrHistogram module), sampling, double-buffered merge; JFR custom events and the zero-GC violation monitor |
-| 9.3 | Admin protocol + `tfxadmin` CLI (sessions, logon/logout, reset, set-seq, stat, latency, config check) |
-| 9.4 | `tfxsim` scriptable simulator; examples: tradeclient, executor, ordermatch, latency-probe |
-| 9.5 | QuickFIX/J compat shim (`quickfix.Application` bridge, `TfxInitiator`/`TfxAcceptor`, `MessageCracker` support) + Banzai/Executor running on it |
+| 9.3 | Admin protocol + `ffxadmin` CLI (sessions, logon/logout, reset, set-seq, stat, latency, config check) |
+| 9.4 | `ffxsim` scriptable simulator; examples: tradeclient, executor, ordermatch, latency-probe |
+| 9.5 | QuickFIX/J compat shim (`quickfix.Application` bridge, `FfxInitiator`/`FfxAcceptor`, `MessageCracker` support) + Banzai/Executor running on it |
 
 **Exit:** the operations runbook is exercised end to end; QuickFIX/J example apps pass their scenarios on the shim.
 

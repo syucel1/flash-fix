@@ -2,7 +2,7 @@
 
 > **Status:** draft v2 (Java rework, design commit 11)
 
-This page is the contract for "fully compliant". It lists every FIX standard TuringFix supports, the version, the level of support and the milestone that delivers it. Anything not listed is unsupported.
+This page is the contract for "fully compliant". It lists every FIX standard FlashFix supports, the version, the level of support and the milestone that delivers it. Anything not listed is unsupported.
 
 **Support levels**
 
@@ -15,7 +15,7 @@ This page is the contract for "fully compliant". It lists every FIX standard Tur
 
 ## Application layer versions
 
-TuringFix ships dictionaries for every application version QuickFIX/J ships, plus FIX Latest from Orchestra.
+FlashFix ships dictionaries for every application version QuickFIX/J ships, plus FIX Latest from Orchestra.
 
 | Version | BeginString / ApplVerID(1128) | Session transport | Dictionary source | Level | Milestone |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@ TuringFix ships dictionaries for every application version QuickFIX/J ships, plu
 | Custom dialects | any | any | XML or Orchestra overlay | Full | M3 |
 
 Notes:
-- **Per-message ApplVerID**: FIXT sessions may carry ApplVerID(1128) on individual messages, overriding DefaultApplVerID(1137). TuringFix selects the dictionary per message, as QuickFIX/J does.
+- **Per-message ApplVerID**: FIXT sessions may carry ApplVerID(1128) on individual messages, overriding DefaultApplVerID(1137). FlashFix selects the dictionary per message, as QuickFIX/J does.
 - **Extension Packs**: FIX Latest is consumed as published (with EPs applied). Users can pin a specific EP level by pinning the Orchestra file.
 
 ## Session layer profiles
@@ -86,7 +86,7 @@ Notes:
 
 Feature-by-feature parity with **QuickFIX/J** (the reference for "QuickFIX-like" on the JVM; QuickFIX C++ behaves the same at the session level). This list is the acceptance contract for goal **G1**.
 
-| Area | QuickFIX/J feature | TuringFix | Milestone |
+| Area | QuickFIX/J feature | FlashFix | Milestone |
 |---|---|---|---|
 | Versions | FIX 4.0–4.4, 5.0, 5.0 SP1, 5.0 SP2, FIXT 1.1 | ✓ plus FIX Latest | M3 |
 | Roles | `SocketInitiator`, `SocketAcceptor`, `ThreadedSocketInitiator/Acceptor` | ✓ `Engine` with initiator/acceptor sessions on shards (threading by configuration) | M5 |

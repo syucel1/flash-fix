@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Performance Engineering and Benchmarks · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Performance Engineering and Benchmarks · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Quality</span><span class="crumb-sep">/</span>Performance Engineering and Benchmarks</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -143,22 +143,22 @@ are measured on HotSpot C2 after warm-up:</p>
 <tr class="even">
 <td>Application-to-wire p50 / p99, kernel TCP</td>
 <td>≤ 2 µs / ≤ 6 µs</td>
-<td><code>tfxbench client-latency --poller=busy-poll</code></td>
+<td><code>ffxbench client-latency --poller=busy-poll</code></td>
 </tr>
 <tr class="odd">
 <td>Application-to-wire p50 / p99, Onload</td>
 <td>≤ 1 µs / ≤ 3 µs</td>
-<td><code>onload tfxbench client-latency</code></td>
+<td><code>onload ffxbench client-latency</code></td>
 </tr>
 <tr class="even">
 <td>Round trip (ping-pong) p50, loopback</td>
 <td>≤ 8 µs (kernel), ≤ 3 µs (Onload)</td>
-<td><code>tfxbench rtt</code></td>
+<td><code>ffxbench rtt</code></td>
 </tr>
 <tr class="odd">
 <td>Throughput, one session</td>
 <td>≥ 1 M msg/s</td>
-<td><code>tfxbench server-throughput</code></td>
+<td><code>ffxbench server-throughput</code></td>
 </tr>
 <tr class="even">
 <td>Steady-state tail</td>
@@ -173,7 +173,7 @@ are measured on HotSpot C2 after warm-up:</p>
 <tr class="even">
 <td>GC events in a 1-hour steady-state run</td>
 <td>0</td>
-<td><code>tfxbench soak --duration=1h</code></td>
+<td><code>ffxbench soak --duration=1h</code></td>
 </tr>
 </tbody>
 </table>
@@ -226,7 +226,7 @@ tagvalue, Onload)</h2>
 <td>~300–500 ns</td>
 </tr>
 <tr class="even">
-<td><strong>TuringFix's own share</strong></td>
+<td><strong>FlashFix's own share</strong></td>
 <td><strong>≈ 400 ns</strong></td>
 </tr>
 </tbody>
@@ -342,7 +342,7 @@ Runtime</a></td>
 ├── sbe/             SBE encode/decode, SOFH framing
 ├── session/         FSM throughput (events/s), resend generation, gap handling
 └── store/           journal append, recovery time vs journal size
-tools/tfxbench/      end-to-end harness over real sockets
+tools/ffxbench/      end-to-end harness over real sockets
     ├── client-latency     application-to-wire (Coreware-compatible methodology)
     ├── server-throughput  single session, loopback, 1 M messages
     ├── rtt                ping-pong between two engines
@@ -366,7 +366,7 @@ in the same harness on:</p>
 <tbody>
 <tr class="odd">
 <td>QuickFIX/J</td>
-<td>The engine TuringFix aims to replace (G2: ≥ 10× better)</td>
+<td>The engine FlashFix aims to replace (G2: ≥ 10× better)</td>
 </tr>
 <tr class="even">
 <td>Artio</td>
@@ -424,7 +424,7 @@ with a GC event in steady state is reported as such, not discarded.</li>
 (fresh JVMs). Report the median run and the spread. Any run differing by
 &gt; 10% is investigated.</li>
 <li><strong>Same harness and JVM flags for every Java engine</strong> in
-comparisons. No vendor-supplied numbers are mixed into TuringFix
+comparisons. No vendor-supplied numbers are mixed into FlashFix
 tables.</li>
 </ol>
 <h2 id="regression-gates-nfr-tst-03">Regression gates (NFR-TST-03)</h2>

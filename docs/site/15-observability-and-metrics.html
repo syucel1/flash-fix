@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Observability and Metrics · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Observability and Metrics · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Platform</span><span class="crumb-sep">/</span>Observability and Metrics</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -151,8 +151,8 @@ config warnings</td>
 <code>{type, session, ts, len, bytes}</code> to its log ring with a
 single bulk copy into off-heap memory. If the ring is full, the record
 is <strong>dropped and counted</strong>
-(<code>tfx_log_dropped_total</code>). Logging never blocks trading.
-<code>TFX.LogPolicy=block</code> exists for compliance environments that
+(<code>ffx_log_dropped_total</code>). Logging never blocks trading.
+<code>FFX.LogPolicy=block</code> exists for compliance environments that
 prefer stalling to loss.</li>
 <li>The service thread writes binary log segments (same record framing
 as the journal) and, if <code>FileLogPath</code> is set,
@@ -176,8 +176,8 @@ region</strong> (one padded 64-byte slot per counter), owned by the
 shard and <strong>written with <code>VarHandle.setOpaque</code> /
 plain-ordered stores</strong>. The service thread reads them
 periodically with <code>getOpaque</code>; no locks are used. Because the
-region can be a memory-mapped file (<code>TFX.CountersFile</code>), an
-external process (<code>tfxadmin stat</code>) can read live counters
+region can be a memory-mapped file (<code>FFX.CountersFile</code>), an
+external process (<code>ffxadmin stat</code>) can read live counters
 without touching the JVM, in the style of Aeron's
 <code>AeronStat</code>.</p>
 <table>
@@ -190,108 +190,108 @@ without touching the JVM, in the style of Aeron's
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>tfx_messages_total</code></td>
+<td><code>ffx_messages_total</code></td>
 <td>counter</td>
 <td>session, direction, msg_type (bounded cardinality: top 32 types +
 "other")</td>
 </tr>
 <tr class="even">
-<td><code>tfx_bytes_total</code></td>
+<td><code>ffx_bytes_total</code></td>
 <td>counter</td>
 <td>session, direction</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_session_state</code></td>
+<td><code>ffx_session_state</code></td>
 <td>gauge</td>
 <td>session</td>
 </tr>
 <tr class="even">
-<td><code>tfx_seq_next_sender</code>,
-<code>tfx_seq_next_target</code></td>
+<td><code>ffx_seq_next_sender</code>,
+<code>ffx_seq_next_target</code></td>
 <td>gauge</td>
 <td>session</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_gaps_total</code>, <code>tfx_resend_requests_total</code>,
-<code>tfx_messages_resent_total</code>,
-<code>tfx_gap_fills_total</code></td>
+<td><code>ffx_gaps_total</code>, <code>ffx_resend_requests_total</code>,
+<code>ffx_messages_resent_total</code>,
+<code>ffx_gap_fills_total</code></td>
 <td>counter</td>
 <td>session, direction</td>
 </tr>
 <tr class="even">
-<td><code>tfx_rejects_total</code></td>
+<td><code>ffx_rejects_total</code></td>
 <td>counter</td>
 <td>session, direction, reason</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_heartbeat_timeouts_total</code>,
-<code>tfx_disconnects_total</code></td>
+<td><code>ffx_heartbeat_timeouts_total</code>,
+<code>ffx_disconnects_total</code></td>
 <td>counter</td>
 <td>session, reason</td>
 </tr>
 <tr class="even">
-<td><code>tfx_garbled_total</code></td>
+<td><code>ffx_garbled_total</code></td>
 <td>counter</td>
 <td>session</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_send_ring_bytes</code>,
-<code>tfx_hold_queue_depth</code></td>
+<td><code>ffx_send_ring_bytes</code>,
+<code>ffx_hold_queue_depth</code></td>
 <td>gauge</td>
 <td>session</td>
 </tr>
 <tr class="even">
-<td><code>tfx_backpressure_total</code>,
-<code>tfx_slow_consumer</code></td>
+<td><code>ffx_backpressure_total</code>,
+<code>ffx_slow_consumer</code></td>
 <td>counter / gauge</td>
 <td>session</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_shard_loop_iterations_total</code>,
-<code>tfx_shard_busy_ratio</code></td>
+<td><code>ffx_shard_loop_iterations_total</code>,
+<code>ffx_shard_busy_ratio</code></td>
 <td>counter / gauge</td>
 <td>shard</td>
 </tr>
 <tr class="even">
-<td><code>tfx_callback_duration_max_ns</code></td>
+<td><code>ffx_callback_duration_max_ns</code></td>
 <td>gauge</td>
 <td>shard (watchdog for blocking apps)</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_log_dropped_total</code>,
-<code>tfx_journal_sync_lag_ms</code></td>
+<td><code>ffx_log_dropped_total</code>,
+<code>ffx_journal_sync_lag_ms</code></td>
 <td>counter / gauge</td>
 <td>shard</td>
 </tr>
 <tr class="even">
-<td><code>tfx_clock_drift_ns</code></td>
+<td><code>ffx_clock_drift_ns</code></td>
 <td>gauge</td>
 <td>process</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_gc_count</code>, <code>tfx_gc_pause_ms_total</code></td>
+<td><code>ffx_gc_count</code>, <code>ffx_gc_pause_ms_total</code></td>
 <td>counter</td>
 <td>process, collector (should stay flat after warm-up)</td>
 </tr>
 <tr class="even">
-<td><code>tfx_allocated_bytes</code></td>
+<td><code>ffx_allocated_bytes</code></td>
 <td>gauge</td>
 <td>shard thread (<code>ThreadMXBean</code>, sampled by the service
 thread; must stay flat)</td>
 </tr>
 <tr class="odd">
-<td><code>tfx_safepoint_time_ms_total</code></td>
+<td><code>ffx_safepoint_time_ms_total</code></td>
 <td>counter</td>
 <td>process (from JFR <code>SafepointBegin</code>/<code>End</code>)</td>
 </tr>
 </tbody>
 </table>
-<p>Export: Prometheus text format on <code>TFX.Metrics.Listen</code>
+<p>Export: Prometheus text format on <code>FFX.Metrics.Listen</code>
 (FR-OBS-05), plus a JSON snapshot through the admin interface.</p>
 <h2 id="latency-histograms">Latency histograms</h2>
-<p>TuringFix measures itself (FR-OBS-03) with pre-allocated histograms:
+<p>FlashFix measures itself (FR-OBS-03) with pre-allocated histograms:
 an in-house log-linear histogram by default, or HdrHistogram through the
-optional <code>turingfix-obs-hdr</code> module (3 significant digits, 1
+optional <code>flashfix-obs-hdr</code> module (3 significant digits, 1
 ns – 10 s range). Recording never allocates:</p>
 <table>
 <thead>
@@ -337,18 +337,18 @@ ns – 10 s range). Recording never allocates:</p>
 <ul>
 <li>Timestamps come from <code>System.nanoTime()</code>, and each sample
 is one call (~20 ns). Sampling is configurable
-(<code>TFX.LatencySampling=1/1|1/16|off</code>) to bound overhead.</li>
+(<code>FFX.LatencySampling=1/1|1/16|off</code>) to bound overhead.</li>
 <li>Each shard records into its own histogram. The service thread swaps
 and merges histograms on an interval (double buffering, no locks), so
 they never contend.</li>
 <li>Histograms are exposed as Prometheus summaries (p50, p90, p99,
 p99.9, p99.99, max), dumped on shutdown, and readable with
-<code>tfxadmin latency</code>.</li>
+<code>ffxadmin latency</code>.</li>
 </ul>
 <h2 id="jfr-and-gc-evidence">JFR and GC evidence</h2>
 <ul>
-<li>TuringFix defines <strong>custom JFR events</strong>
-(<code>io.turingfix.SessionLogon</code>, <code>SessionLogout</code>,
+<li>FlashFix defines <strong>custom JFR events</strong>
+(<code>io.flashfix.SessionLogon</code>, <code>SessionLogout</code>,
 <code>SequenceGap</code>, <code>ResendCompleted</code>,
 <code>SlowConsumer</code>, <code>Backpressure</code>), committed from
 the service thread from shard event records. They are never emitted per
@@ -358,7 +358,7 @@ message, so continuous JFR recording in production is cheap.</li>
 <code>jdk.ObjectAllocationSample</code>) through a JFR
 <code>RecordingStream</code>. Any GC or allocation sample attributed to
 a shard thread after warm-up raises a <strong>zero-GC violation</strong>
-event, increments <code>tfx_zero_gc_violations_total</code> and is
+event, increments <code>ffx_zero_gc_violations_total</code> and is
 logged with the allocation stack trace. That is the production
 counterpart of the CI allocation tests.</li>
 </ul>
@@ -366,7 +366,7 @@ counterpart of the CI allocation tests.</li>
 <p>Two front ends, both served by the service thread: <strong>JMX
 MBeans</strong> (one per session plus one for the engine, compatible in
 spirit with <code>quickfixj-jmx</code>), and a small request/response
-protocol on <code>TFX.Admin.Listen</code> (localhost TCP or a
+protocol on <code>FFX.Admin.Listen</code> (localhost TCP or a
 Unix-domain socket via <code>UnixDomainSocketAddress</code>; JSON
 lines). Commands that change session state are forwarded to the owning
 shard through its control ring and executed there, so session state
@@ -418,7 +418,7 @@ now if disconnected</td>
 </tr>
 </tbody>
 </table>
-<p><code>tfxadmin</code> is the CLI client. The same API is available
+<p><code>ffxadmin</code> is the CLI client. The same API is available
 in-process via <code>Engine.admin()</code>, and through JMX for tools
 such as JConsole or JDK Mission Control.</p>
 <h2 id="tooling">Tooling</h2>
@@ -431,28 +431,28 @@ such as JConsole or JDK Mission Control.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>tfxlog</code></td>
+<td><code>ffxlog</code></td>
 <td>Decode binary logs and journals to text, JSON or a pretty view;
 filter by session, MsgType, time or tag value; follow mode
 (<code>-f</code>)</td>
 </tr>
 <tr class="even">
-<td><code>tfxadmin</code></td>
+<td><code>ffxadmin</code></td>
 <td>Admin CLI; also <code>config check</code> for offline
 validation</td>
 </tr>
 <tr class="odd">
-<td><code>tfxsim</code></td>
+<td><code>ffxsim</code></td>
 <td>Scriptable initiator/acceptor simulator for testing counterparties
 and load</td>
 </tr>
 <tr class="even">
-<td><code>tfxbench</code></td>
+<td><code>ffxbench</code></td>
 <td>Benchmark driver (<a
 href="17-performance-engineering.html">Performance Engineering</a>)</td>
 </tr>
 <tr class="odd">
-<td><code>tfxgen</code></td>
+<td><code>ffxgen</code></td>
 <td>Code generator (<a href="06-dictionary-and-codegen.html">Dictionaries
 and Code Generation</a>)</td>
 </tr>

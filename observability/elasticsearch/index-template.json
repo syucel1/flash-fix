@@ -1,15 +1,15 @@
 {
   "index_patterns": [
-    "turingfix-*"
+    "flashfix-*"
   ],
   "priority": 200,
   "_meta": {
-    "description": "TuringFix ECS logs: FIX messages (turingfix.messages) and session events (turingfix.events)"
+    "description": "FlashFix ECS logs: FIX messages (flashfix.messages) and session events (flashfix.events)"
   },
   "template": {
     "settings": {
-      "index.lifecycle.name": "turingfix",
-      "index.default_pipeline": "turingfix",
+      "index.lifecycle.name": "flashfix",
+      "index.default_pipeline": "flashfix",
       "index.number_of_shards": 1,
       "index.number_of_replicas": 0,
       "index.refresh_interval": "5s",

@@ -1,85 +1,85 @@
-# Alert rules for TuringFix. Thresholds are starting points; tune per venue.
+# Alert rules for FlashFix. Thresholds are starting points; tune per venue.
 groups:
-  - name: turingfix-engine
+  - name: flashfix-engine
     rules:
-      - alert: TuringFixDown
-        expr: up{job="turingfix"} == 0
+      - alert: FlashFixDown
+        expr: up{job="flashfix"} == 0
         for: 1m
         labels: { severity: critical }
         annotations:
-          summary: "TuringFix metrics endpoint {{ $labels.instance }} is down"
+          summary: "FlashFix metrics endpoint {{ $labels.instance }} is down"
           description: "Prometheus could not scrape {{ $labels.instance }} for a minute. The engine may have stopped."
 
-      - alert: TuringFixGarbageCollection
+      - alert: FlashFixGarbageCollection
         # the engine is meant to be zero-GC once warmed up; any collection is worth a look
-        expr: sum by (node) (increase(turingfix_jvm_gc_collections_total[15m])) > 0 and on (node) min by (node) (turingfix_process_uptime_seconds) > 900
+        expr: sum by (node) (increase(flashfix_jvm_gc_collections_total[15m])) > 0 and on (node) min by (node) (flashfix_process_uptime_seconds) > 900
         for: 5m
         labels: { severity: warning }
         annotations:
           summary: "GC activity on {{ $labels.node }}"
           description: "{{ $value }} collections in 15 minutes after warm-up. Something on a steady-state path is allocating."
 
-      - alert: TuringFixHeapHigh
-        expr: turingfix_jvm_memory_used_bytes{area="heap"} / on (node) turingfix_jvm_memory_max_bytes{area="heap"} > 0.85
+      - alert: FlashFixHeapHigh
+        expr: flashfix_jvm_memory_used_bytes{area="heap"} / on (node) flashfix_jvm_memory_max_bytes{area="heap"} > 0.85
         for: 10m
         labels: { severity: warning }
         annotations:
           summary: "Heap above 85% on {{ $labels.node }}"
 
-  - name: turingfix-sessions
+  - name: flashfix-sessions
     rules:
-      - alert: TuringFixRejectRateHigh
+      - alert: FlashFixRejectRateHigh
         expr: |
-          sum by (node, session) (rate(turingfix_fix_rejects_total[5m]))
-            / sum by (node, session) (rate(turingfix_fix_messages_total{direction="in"}[5m])) > 0.01
+          sum by (node, session) (rate(flashfix_fix_rejects_total[5m]))
+            / sum by (node, session) (rate(flashfix_fix_messages_total{direction="in"}[5m])) > 0.01
         for: 5m
         labels: { severity: warning }
         annotations:
           summary: "More than 1% of messages rejected on {{ $labels.session }}"
           description: "Reject ratio {{ $value | humanizePercentage }}. Check the Kibana 'FIX rejects' search for reasons."
 
-      - alert: TuringFixGarbledInput
-        expr: sum by (node, session) (increase(turingfix_fix_garbled_total[5m])) > 0
+      - alert: FlashFixGarbledInput
+        expr: sum by (node, session) (increase(flashfix_fix_garbled_total[5m])) > 0
         labels: { severity: warning }
         annotations:
           summary: "Garbled data on {{ $labels.session }}"
           description: "{{ $value }} garbled frames in 5 minutes - a broken counterparty or a network problem."
 
-      - alert: TuringFixDecodeLatencyHigh
+      - alert: FlashFixDecodeLatencyHigh
         expr: |
-          histogram_quantile(0.99, sum by (node, session, le) (rate(turingfix_fix_decode_latency_seconds_bucket[5m]))) > 0.00005
+          histogram_quantile(0.99, sum by (node, session, le) (rate(flashfix_fix_decode_latency_seconds_bucket[5m]))) > 0.00005
         for: 5m
         labels: { severity: warning }
         annotations:
           summary: "p99 decode latency above 50µs on {{ $labels.session }}"
 
-      - alert: TuringFixSessionSilent
+      - alert: FlashFixSessionSilent
         # logged on but nothing received for two minutes: heartbeats should keep arriving
         expr: |
-          turingfix_session_logged_on == 1
-            and on (node, session) sum by (node, session) (rate(turingfix_fix_messages_total{direction="in"}[2m])) == 0
+          flashfix_session_logged_on == 1
+            and on (node, session) sum by (node, session) (rate(flashfix_fix_messages_total{direction="in"}[2m])) == 0
         for: 1m
         labels: { severity: critical }
         annotations:
           summary: "No inbound traffic on {{ $labels.session }}"
 
-  - name: turingfix-pipeline
+  - name: flashfix-pipeline
     rules:
-      - alert: TuringFixRecorderDropping
-        expr: sum by (node) (increase(turingfix_recorder_dropped_total[5m])) > 0
+      - alert: FlashFixRecorderDropping
+        expr: sum by (node) (increase(flashfix_recorder_dropped_total[5m])) > 0
         labels: { severity: warning }
         annotations:
           summary: "Flight recorder dropping events on {{ $labels.node }}"
           description: "The recording writer can't keep up; the recording has holes. Check disk throughput."
 
-      - alert: TuringFixLogDropping
-        expr: sum by (node) (increase(turingfix_log_dropped_total[5m])) > 0
+      - alert: FlashFixLogDropping
+        expr: sum by (node) (increase(flashfix_log_dropped_total[5m])) > 0
         labels: { severity: warning }
         annotations:
           summary: "Message log dropping lines on {{ $labels.node }}"
 
-      - alert: TuringFixRingFilling
-        expr: turingfix_ring_used_bytes / on (node, ring) turingfix_ring_capacity_bytes > 0.75
+      - alert: FlashFixRingFilling
+        expr: flashfix_ring_used_bytes / on (node, ring) flashfix_ring_capacity_bytes > 0.75
         for: 1m
         labels: { severity: warning }
         annotations:

@@ -119,8 +119,8 @@
 <g id="node8" class="node">
 <title>SES</title>
 <path fill="#fed7aa" stroke="#ea580c" stroke-width="2.6" d="M778,-638.69C778,-638.69 546,-638.69 546,-638.69 540,-638.69 534,-632.69 534,-626.69 534,-626.69 534,-609.69 534,-609.69 534,-603.69 540,-597.69 546,-597.69 546,-597.69 778,-597.69 778,-597.69 784,-597.69 790,-603.69 790,-609.69 790,-609.69 790,-626.69 790,-626.69 790,-632.69 784,-638.69 778,-638.69"/>
-<text text-anchor="start" x="568.5" y="-624.89" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">Session layer</text>
-<text text-anchor="start" x="651.5" y="-624.89" font-family="DejaVu Sans" font-size="11.00"> (turingfix&#45;session)</text>
+<text text-anchor="start" x="571.5" y="-624.89" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">Session layer</text>
+<text text-anchor="start" x="654.5" y="-624.89" font-family="DejaVu Sans" font-size="11.00"> (flashfix&#45;session)</text>
 <text text-anchor="start" x="553.5" y="-615.49" font-family="DejaVu Sans" font-size="9.00">logon / logout · heartbeats · sequence numbers</text>
 <text text-anchor="start" x="548" y="-606.49" font-family="DejaVu Sans" font-size="9.00">resend &amp; gap fill · hold queue · schedules · rejects</text>
 </g>
@@ -170,7 +170,7 @@
 <g id="node15" class="node">
 <title>OBS</title>
 <path fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6" d="M1042.5,-638.69C1042.5,-638.69 873.5,-638.69 873.5,-638.69 867.5,-638.69 861.5,-632.69 861.5,-626.69 861.5,-626.69 861.5,-609.69 861.5,-609.69 861.5,-603.69 867.5,-597.69 873.5,-597.69 873.5,-597.69 1042.5,-597.69 1042.5,-597.69 1048.5,-597.69 1054.5,-603.69 1054.5,-609.69 1054.5,-609.69 1054.5,-626.69 1054.5,-626.69 1054.5,-632.69 1048.5,-638.69 1042.5,-638.69"/>
-<text text-anchor="start" x="889" y="-624.89" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">turingfix&#45;observability</text>
+<text text-anchor="start" x="892.5" y="-624.89" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">flashfix&#45;observability</text>
 <text text-anchor="start" x="875.5" y="-615.49" font-family="DejaVu Sans" font-size="9.00">Prometheus metrics · ECS JSON logs</text>
 <text text-anchor="start" x="896.5" y="-606.49" font-family="DejaVu Sans" font-size="9.00">flight recorder (replayable)</text>
 </g>
@@ -202,19 +202,19 @@
 <!-- TV -->
 <g id="node11" class="node">
 <title>TV</title>
-<path fill="#ffedd5" stroke="#ea580c" stroke-width="2.2" d="M535,-396C535,-396 331,-396 331,-396 325,-396 319,-390 319,-384 319,-384 319,-367 319,-367 319,-361 325,-355 331,-355 331,-355 535,-355 535,-355 541,-355 547,-361 547,-367 547,-367 547,-384 547,-384 547,-390 541,-396 535,-396"/>
-<text text-anchor="start" x="333" y="-382.2" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">Text FIX codec</text>
-<text text-anchor="start" x="422" y="-382.2" font-family="DejaVu Sans" font-size="11.00"> (turingfix&#45;tagvalue)</text>
-<text text-anchor="start" x="350" y="-372.8" font-family="DejaVu Sans" font-size="9.00">framer · checksum · SWAR tokenizer</text>
-<text text-anchor="start" x="367" y="-363.8" font-family="DejaVu Sans" font-size="9.00">read and write fields in place</text>
+<path fill="#ffedd5" stroke="#ea580c" stroke-width="2.2" d="M535,-396C535,-396 337,-396 337,-396 331,-396 325,-390 325,-384 325,-384 325,-367 325,-367 325,-361 331,-355 337,-355 337,-355 535,-355 535,-355 541,-355 547,-361 547,-367 547,-367 547,-384 547,-384 547,-390 541,-396 535,-396"/>
+<text text-anchor="start" x="339" y="-382.2" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">Text FIX codec</text>
+<text text-anchor="start" x="428" y="-382.2" font-family="DejaVu Sans" font-size="11.00"> (flashfix&#45;tagvalue)</text>
+<text text-anchor="start" x="353" y="-372.8" font-family="DejaVu Sans" font-size="9.00">framer · checksum · SWAR tokenizer</text>
+<text text-anchor="start" x="370" y="-363.8" font-family="DejaVu Sans" font-size="9.00">read and write fields in place</text>
 </g>
 <!-- VAL&#45;&gt;TV -->
 <g id="edge17" class="edge">
 <title>VAL&#45;&gt;TV</title>
-<path fill="none" stroke="#d97706" stroke-width="2.2" d="M603.89,-464.61C565.43,-444.79 514.04,-418.28 477.68,-399.54"/>
-<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="602.97,-466.9 610.31,-467.93 605.22,-462.54 602.97,-466.9"/>
-<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="478.42,-397.16 471.07,-396.13 476.17,-401.52 478.42,-397.16"/>
-<text text-anchor="middle" x="573.5" y="-429.4" font-family="DejaVu Sans" font-size="9.50"> &#160;field index</text>
+<path fill="none" stroke="#d97706" stroke-width="2.2" d="M604.6,-464.61C566.66,-444.79 515.95,-418.28 480.08,-399.54"/>
+<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="603.6,-466.86 610.94,-467.93 605.87,-462.51 603.6,-466.86"/>
+<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="480.9,-397.2 473.56,-396.13 478.63,-401.55 480.9,-397.2"/>
+<text text-anchor="middle" x="574.5" y="-429.4" font-family="DejaVu Sans" font-size="9.50"> &#160;field index</text>
 </g>
 <!-- BIN -->
 <g id="node12" class="node">
@@ -244,25 +244,25 @@
 <!-- TV&#45;&gt;NET -->
 <g id="edge19" class="edge">
 <title>TV&#45;&gt;NET</title>
-<path fill="none" stroke="#d97706" stroke-width="2.2" d="M478.25,-351.69C522.08,-329.6 588.15,-296.29 631.92,-274.23"/>
-<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="477.08,-349.54 471.93,-354.87 479.29,-353.91 477.08,-349.54"/>
-<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="633.06,-276.39 638.21,-271.06 630.85,-272.02 633.06,-276.39"/>
-<text text-anchor="middle" x="563.5" y="-316.4" font-family="DejaVu Sans" font-size="9.50"> &#160;bytes</text>
+<path fill="none" stroke="#d97706" stroke-width="2.2" d="M480.7,-351.69C523.89,-329.64 588.97,-296.43 632.2,-274.36"/>
+<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="479.57,-349.51 474.45,-354.87 481.8,-353.87 479.57,-349.51"/>
+<polygon fill="#d97706" stroke="#d97706" stroke-width="2.2" points="633.56,-276.42 638.68,-271.06 631.33,-272.06 633.56,-276.42"/>
+<text text-anchor="middle" x="565.5" y="-316.4" font-family="DejaVu Sans" font-size="9.50"> &#160;bytes</text>
 </g>
 <!-- CORE -->
 <g id="node14" class="node">
 <title>CORE</title>
 <path fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" d="M535,-271C535,-271 331,-271 331,-271 325,-271 319,-265 319,-259 319,-259 319,-242 319,-242 319,-236 325,-230 331,-230 331,-230 535,-230 535,-230 541,-230 547,-236 547,-242 547,-242 547,-259 547,-259 547,-265 541,-271 535,-271"/>
-<text text-anchor="start" x="349" y="-257.2" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">Core runtime</text>
-<text text-anchor="start" x="430" y="-257.2" font-family="DejaVu Sans" font-size="11.00"> (turingfix&#45;core)</text>
+<text text-anchor="start" x="352" y="-257.2" font-family="DejaVu Sans" font-weight="bold" font-size="11.00">Core runtime</text>
+<text text-anchor="start" x="433" y="-257.2" font-family="DejaVu Sans" font-size="11.00"> (flashfix&#45;core)</text>
 <text text-anchor="start" x="342.5" y="-247.8" font-family="DejaVu Sans" font-size="9.00">off&#45;heap buffers · lock&#45;free rings · clocks</text>
 <text text-anchor="start" x="333" y="-238.8" font-family="DejaVu Sans" font-size="9.00">decimals · UTC timestamps · primitive maps</text>
 </g>
 <!-- TV&#45;&gt;CORE -->
 <g id="edge21" class="edge">
 <title>TV&#45;&gt;CORE</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="1,5" d="M433,-354.74C433,-331.78 433,-294.15 433,-271.21"/>
-<text text-anchor="middle" x="453" y="-316.4" font-family="DejaVu Sans" font-size="9.50"> built on</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="1,5" d="M435.52,-354.74C434.96,-331.78 434.04,-294.15 433.48,-271.21"/>
+<text text-anchor="middle" x="454" y="-316.4" font-family="DejaVu Sans" font-size="9.50"> built on</text>
 </g>
 <!-- BIN&#45;&gt;NET -->
 <g id="edge20" class="edge">

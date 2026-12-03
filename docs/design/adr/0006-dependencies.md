@@ -12,7 +12,7 @@ Each dependency adds supply-chain risk, build complexity and possible hidden all
 
 - **Runtime libraries depend only on:** the C++ standard library, pugixml (XML parsing at start-up only), HdrHistogram_c (vendored), and optionally OpenSSL 3 (TLS), liburing and TCPDirect.
 - **Tests, benchmarks and tools may additionally use:** GoogleTest, Google Benchmark, fmt and CLI11.
-- Dependencies are fetched with CMake `FetchContent`, pinned to exact commits with SHA-256 hashes, and can be redirected to a local mirror (`TFX_DEPS_DIR`) for offline builds.
+- Dependencies are fetched with CMake `FetchContent`, pinned to exact commits with SHA-256 hashes, and can be redirected to a local mirror (`FFX_DEPS_DIR`) for offline builds.
 - Adding a runtime dependency requires a new ADR.
 
 ## Consequences

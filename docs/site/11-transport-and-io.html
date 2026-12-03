@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transport and I/O · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Transport and I/O · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Platform</span><span class="crumb-sep">/</span>Transport and I/O</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -110,12 +110,12 @@ id="toc-latency-measurement-hooks">Latency measurement hooks</a></li>
 NFR-POR-02, NFR-DET-01</p>
 </blockquote>
 <h2 id="transport-abstraction">Transport abstraction</h2>
-<p>The transport layer (<code>turingfix-transport</code>) moves bytes
+<p>The transport layer (<code>flashfix-transport</code>) moves bytes
 between <code>SocketChannel</code>s and the per-connection off-heap
 buffers. It knows nothing about FIX. Each shard owns one
 <strong>poller</strong>, chosen at start-up:</p>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.transport</span></span>
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.flashfix.transport</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> Poller <span class="op">{</span>                       <span class="co">// one per shard; each implementation is a final class</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">adopt</span><span class="op">(</span><span class="bu">SocketChannel</span> ch<span class="op">,</span> <span class="bu">SSLEngine</span> tlsOrNull<span class="op">,</span> ConnectionHandler h<span class="op">);</span>   <span class="co">// after connect/accept hand-over</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span>  <span class="fu">poll</span><span class="op">(</span><span class="dt">long</span> nowNanos<span class="op">);</span>                   <span class="co">// returns work done</span></span>
@@ -181,7 +181,7 @@ pre-allocated consumer, so no selected-key set is iterated</td>
 <code>Iterator</code> allocates on every <code>select</code>. Since JDK
 11, <code>Selector.select(Consumer&lt;SelectionKey&gt;)</code> and
 <code>selectNow(Consumer)</code> deliver ready keys to a callback
-without building or iterating the set. TuringFix uses those overloads
+without building or iterating the set. FlashFix uses those overloads
 with a <strong>pre-allocated, non-capturing</strong> consumer, and
 attaches each connection object to its <code>SelectionKey</code> once,
 at registration. The zero-allocation claim is verified by
@@ -189,7 +189,7 @@ at registration. The zero-allocation claim is verified by
 supported JDK, not assumed.</p>
 <p><strong>Onload</strong> (Solarflare/AMD) accelerates the JVM
 transparently (<code>onload java …</code>), because the JDK uses the
-standard socket syscalls that Onload intercepts. TuringFix's benchmark
+standard socket syscalls that Onload intercepts. FlashFix's benchmark
 suite has an Onload profile, because that is how most firms deploy
 kernel bypass with Java (FR-TRN-04).</p>
 <h2 id="platforms">Platforms</h2>
@@ -229,7 +229,7 @@ liveness)</td>
 <td><code>IP_TOS</code> / DSCP marking</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.TcpQuickAck</code></td>
+<td><code>FFX.TcpQuickAck</code></td>
 <td>Y (Linux)</td>
 <td><code>jdk.net.ExtendedSocketOptions.TCP_QUICKACK</code> where
 available</td>
@@ -269,7 +269,7 @@ owning shard through a control ring.</li>
 <li>On failure, the next address in the failover list is tried. After a
 full cycle, the reconnect timer is armed
 (<code>ReconnectInterval</code>, optional exponential back-off with
-jitter: <code>TFX.ReconnectBackoffMax</code>).</li>
+jitter: <code>FFX.ReconnectBackoffMax</code>).</li>
 </ol>
 <h3 id="acceptors">Acceptors</h3>
 <ol type="1">
@@ -300,7 +300,7 @@ diagrams.</p>
 buffer</strong>, journaled, then written with
 <code>channel.write(buffer)</code> from the message start. A direct
 buffer avoids the JDK's temporary native copy.</li>
-<li><strong>Write coalescing</strong> (<code>TFX.WriteCoalescing</code>,
+<li><strong>Write coalescing</strong> (<code>FFX.WriteCoalescing</code>,
 default <code>loop</code>): messages encoded during one loop iteration
 for the same connection go out in one <code>write()</code>. This saves
 syscalls under bursts. <code>immediate</code> writes each message on its
@@ -315,9 +315,9 @@ retry or drop. Resends pause until the buffer drains below the low
 watermark.</li>
 <li><strong>Slow consumer detection.</strong> If the buffer stays above
 the high watermark for longer than
-<code>TFX.SlowConsumerTimeoutMs</code>, the session is flagged (metric
+<code>FFX.SlowConsumerTimeoutMs</code>, the session is flagged (metric
 and event). By policy it either keeps going or disconnects
-(<code>TFX.SlowConsumerPolicy=flag|disconnect</code>).</li>
+(<code>FFX.SlowConsumerPolicy=flag|disconnect</code>).</li>
 </ul>
 <h2 id="latency-measurement-hooks">Latency measurement hooks</h2>
 <p>Timestamps for latency measurement use <code>System.nanoTime()</code>

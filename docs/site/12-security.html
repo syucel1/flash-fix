@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Security · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Security · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Platform</span><span class="crumb-sep">/</span>Security</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -158,7 +158,7 @@ checksum verification (ADR-0009), SBOM, reproducible builds</td>
 </tbody>
 </table>
 <h2 id="fixs--tls-fr-trn-03">FIXS / TLS (FR-TRN-03)</h2>
-<p>TuringFix implements the FIX-over-TLS (FIXS) recommendations with the
+<p>FlashFix implements the FIX-over-TLS (FIXS) recommendations with the
 JDK's <strong><code>SSLEngine</code></strong> (JSSE). This needs no
 native library and works on every supported platform:</p>
 <ul>
@@ -166,14 +166,14 @@ native library and works on every supported platform:</p>
 and TLS ≤ 1.1 are disabled (<code>setEnabledProtocols</code>).</li>
 <li><strong>Ciphers:</strong> AEAD suites only (AES-GCM,
 ChaCha20-Poly1305), with ECDHE key exchange for TLS 1.2. Configurable
-via <code>TFX.TlsCipherSuites</code>.</li>
+via <code>FFX.TlsCipherSuites</code>.</li>
 <li><strong>Authentication:</strong> server certificate verification
 against the configured trust store, plus endpoint identification
 (<code>HTTPS</code>-style hostname checks) for initiators. Optional
 client certificates (mutual TLS) with
-<code>TFX.TlsRequireClientCert=Y</code> on acceptors.</li>
+<code>FFX.TlsRequireClientCert=Y</code> on acceptors.</li>
 <li><strong>Identity binding:</strong>
-<code>TFX.TlsAllowedSubjects</code> maps the certificate subject / SAN
+<code>FFX.TlsAllowedSubjects</code> maps the certificate subject / SAN
 to the session's CompIDs, so a valid certificate for firm A cannot log
 on as firm B.</li>
 <li><strong>Settings compatibility:</strong> QuickFIX/J's SSL keys
@@ -225,7 +225,7 @@ thread</td>
 </table>
 <p><strong>Zero-GC caveat, stated honestly:</strong> the JDK does not
 promise that <code>SSLEngine.wrap/unwrap</code> is allocation-free in
-steady state on every JDK version and cipher suite. TuringFix
+steady state on every JDK version and cipher suite. FlashFix
 therefore:</p>
 <ol type="1">
 <li>Measures it. <code>AllocationGuard</code> tests and Epsilon-GC runs
@@ -247,7 +247,7 @@ callbacks. The application validates or populates them.</li>
 <code>Authenticator</code> interface for acceptors (for example a
 hashed-password file or an LDAP adapter post-1.0).</li>
 <li><strong>Source-IP allowlists</strong> per acceptor session:
-<code>TFX.AllowedRemoteAddresses=10.1.2.0/24,10.9.9.9</code>.</li>
+<code>FFX.AllowedRemoteAddresses=10.1.2.0/24,10.9.9.9</code>.</li>
 <li>FIXP: Credentials in Negotiate/Establish go through the same
 interface. Venue profiles can add signing (for example HMAC over
 selected fields).</li>
@@ -271,37 +271,37 @@ done:</p>
 <td>Framer (as soon as BodyLength / SOFH length is read)</td>
 </tr>
 <tr class="even">
-<td><code>TFX.MaxFieldsPerMessage</code></td>
+<td><code>FFX.MaxFieldsPerMessage</code></td>
 <td>2,048</td>
 <td>Tokenizer</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.MaxGroupDepth</code></td>
+<td><code>FFX.MaxGroupDepth</code></td>
 <td>8</td>
 <td>Structurer</td>
 </tr>
 <tr class="even">
-<td><code>TFX.MaxNumInGroup</code></td>
+<td><code>FFX.MaxNumInGroup</code></td>
 <td>10,000</td>
 <td>Structurer (also bounded by the message size)</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.MaxTagNumber</code></td>
+<td><code>FFX.MaxTagNumber</code></td>
 <td>99,999,999</td>
 <td>Tokenizer</td>
 </tr>
 <tr class="even">
-<td><code>TFX.MaxResendRange</code></td>
+<td><code>FFX.MaxResendRange</code></td>
 <td>unlimited</td>
 <td>Session (cap abusive ResendRequests)</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.AdminRateLimit</code></td>
+<td><code>FFX.AdminRateLimit</code></td>
 <td>100 msg/s</td>
 <td>Session (TestRequest / ResendRequest floods)</td>
 </tr>
 <tr class="even">
-<td><code>TFX.MaxUnauthenticatedConnections</code></td>
+<td><code>FFX.MaxUnauthenticatedConnections</code></td>
 <td>64</td>
 <td>Acceptor listener</td>
 </tr>
@@ -326,7 +326,7 @@ the filesystem.</li>
 <code>${file:/run/secrets/acme_pw}</code>. Literal passwords in config
 files trigger a start-up warning.</li>
 <li>Key material is loaded once into a <code>KeyStore</code> and held by
-the JDK's <code>KeyManager</code>. TuringFix never copies private keys
+the JDK's <code>KeyManager</code>. FlashFix never copies private keys
 into its own buffers, and keystore passwords are cleared
 (<code>char[]</code> zeroed) after loading.</li>
 </ul>

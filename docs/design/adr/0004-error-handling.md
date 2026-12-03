@@ -16,7 +16,7 @@ Exceptions in C++ cost nothing when not thrown, but on the throw path they alloc
 
 ## Decision
 
-- Hot-path APIs return `tfx::Expected<T, tfx::Error>`. `Error` is a trivially copyable 8-byte value: a 16-bit category, a 16-bit code and a 32-bit detail (usually the offending tag). Static context strings are looked up by code.
+- Hot-path APIs return `ffx::Expected<T, ffx::Error>`. `Error` is a trivially copyable 8-byte value: a 16-bit category, a 16-bit code and a 32-bit detail (usually the offending tag). Static context strings are looked up by code.
 - Protocol violations are values passed to the session state machine, which applies the FIX-specified response (Reject with SessionRejectReason(373), BusinessMessageReject, Logout or disconnect).
 - Exceptions are permitted in configuration loading, start-up, tools and the QuickFIX compat shim (which translates `Error` values into QuickFIX-style exceptions).
 - Shard threads run with an exception barrier: an escaped exception is logged, the affected session is disconnected, and the shard continues. A configurable policy may abort the process instead.
@@ -24,5 +24,5 @@ Exceptions in C++ cost nothing when not thrown, but on the throw path they alloc
 ## Consequences
 
 - `[[nodiscard]]` on every `Expected`-returning function prevents ignored errors.
-- `tfx::Expected` is replaced by `std::expected` via an alias when C++23 becomes the baseline.
+- `ffx::Expected` is replaced by `std::expected` via an alias when C++23 becomes the baseline.
 - Users porting from QuickFIX get the exception-style API through the compat shim, and pay its cost only there.

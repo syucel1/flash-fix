@@ -19,7 +19,7 @@
 | FR-DIC-01 | Load QuickFIX-format XML data dictionaries (FIX 4.0–4.4, FIX 5.0/SP1/SP2 application, FIXT 1.1 transport). | M | Load all bundled dictionaries; round-trip IR snapshot tests |
 | FR-DIC-02 | Load FIX Orchestra 1.0 repositories (messages, components, groups, fields, code sets). | M | Import FIX Latest Orchestra file; compare IR with QuickFIX-XML import |
 | FR-DIC-03 | Normalise both inputs into one internal representation (IR) with stable tag, message and enum identities. | M | IR golden files |
-| FR-DIC-04 | Generate Java field constants, enums, typed flyweight views and builders from the IR (`tfxgen`, also as a Gradle plugin). | M | Generated-code compile tests; codec tests use generated types |
+| FR-DIC-04 | Generate Java field constants, enums, typed flyweight views and builders from the IR (`ffxgen`, also as a Gradle plugin). | M | Generated-code compile tests; codec tests use generated types |
 | FR-DIC-05 | Support custom dialects: user-defined fields (tag ≥ 5000), custom messages, custom enum values, venue overrides. | M | Dialect fixture tests |
 | FR-DIC-06 | Generate SBE message schemas from the IR for the binary stack, preserving FIX semantics (ids = tag numbers). | S | SBE schema validation against the SBE XSD |
 | FR-DIC-07 | Provide a runtime (non-generated) dictionary for generic tools and dynamic validation. | M | Runtime vs generated validation equivalence tests |
@@ -95,7 +95,7 @@
 | FR-CFG-01 | Read QuickFIX/J settings files ([DEFAULT] and [SESSION] sections) with the same key names and semantics. | M | Parse every QuickFIX/J example config |
 | FR-CFG-02 | Validate configuration at start-up with precise error messages (unknown keys, bad values, conflicting options). | M | Negative config tests |
 | FR-CFG-03 | Configure programmatically (builder API) without files. | M | API tests |
-| FR-CFG-04 | TuringFix-specific keys live in a `TFX.` namespace so QuickFIX/J files stay valid. | M | Config tests |
+| FR-CFG-04 | FlashFix-specific keys live in a `FFX.` namespace so QuickFIX/J files stay valid. | M | Config tests |
 
 ### Application API (FR-API)
 
@@ -104,7 +104,7 @@
 | FR-API-01 | Callbacks equivalent to QuickFIX/J's `quickfix.Application`: onCreate, onLogon, onLogout, toAdmin, fromAdmin, toApp, fromApp. | M | API tests |
 | FR-API-02 | Inbound messages delivered as zero-copy flyweights; typed generated flyweights for each message type. | M | `AllocationGuard` tests |
 | FR-API-03 | Thread-safe send from any thread via a lock-free hand-off; fastest path when sending from the session's own thread. | M | Concurrency tests (jcstress) |
-| FR-API-04 | Source-level QuickFIX/J migration shim (module `turingfix-compat-qfj`, `quickfix.*` look-alike API) covering common usage. | S | QuickFIX/J example apps run on the shim |
+| FR-API-04 | Source-level QuickFIX/J migration shim (module `flashfix-compat-qfj`, `quickfix.*` look-alike API) covering common usage. | S | QuickFIX/J example apps run on the shim |
 | FR-API-05 | Message cracker / dispatcher by MsgType generated from the dictionary. | M | Generated dispatch tests |
 
 ### Observability (FR-OBS)

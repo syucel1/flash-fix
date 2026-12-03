@@ -66,4 +66,4 @@
 | Aeron Design Principles (wiki) | Lock-free, non-blocking, single-writer, back-pressure, garbage-free in steady state |
 | Seastar shared-nothing design (ScyllaDB) | Shard-per-core architecture |
 | A-Team Insight, high-performance FIX messaging consortium benchmarks | Historical commercial vs open-source latency gap |
-| TuringFix research note 01: *Open-source FIX engine landscape* (project docs) | Survey of engines, metrics and standards that motivated this design |
+| FlashFix research note 01: *Open-source FIX engine landscape* (project docs) | Survey of engines, metrics and standards that motivated this design |

@@ -3,7 +3,7 @@
 > **Status:** draft v2 (Java rework, design commit 12)\
 > **Satisfies:** illustrates FR-SES-03..07, FR-STO-01..04, FR-API-03, FR-OBS-04, FR-BIN-03
 
-This page collects the important runtime interactions in one place. Each diagram names the TuringFix components involved, so it can be read alongside the [Architecture Overview](04-architecture-overview.md#component-interactions). Connection set-up (initiator and acceptor) is on [Connections: Initiator and Acceptor](19-connections-initiator-acceptor.md).
+This page collects the important runtime interactions in one place. Each diagram names the FlashFix components involved, so it can be read alongside the [Architecture Overview](04-architecture-overview.md#component-interactions). Connection set-up (initiator and acceptor) is on [Connections: Initiator and Acceptor](19-connections-initiator-acceptor.md).
 
 | # | Scenario | Shows |
 |---|---|---|
@@ -150,7 +150,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant US as TuringFix (initiator)
+    participant US as FlashFix (initiator)
     participant CP as Counterparty
     Note over US: next outbound = 51, last sent 50<br/>counterparty only received up to 47
     US->>CP: Logon (34=51, 789=…)
@@ -165,7 +165,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant OP as Operator (tfxadmin)
+    participant OP as Operator (ffxadmin)
     participant ADM as Admin server (service thread)
     participant SH as Owning shard / FSM
     participant J as Journal
@@ -235,7 +235,7 @@ sequenceDiagram
     SH->>LR: record {type, session, ts, bytes} (one buffer copy)
     SH->>SH: counters (plain stores), latency sample (nanoTime)
     alt ring full
-        SH->>SH: drop record, ++tfx_log_dropped_total
+        SH->>SH: drop record, ++ffx_log_dropped_total
     end
     loop every few ms
         SV->>LR: drain records
@@ -278,7 +278,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Client (TuringFix)
+    participant C as Client (FlashFix)
     participant S as Server (venue)
     Note over C,S: Server → client flow: Recoverable · Client → server flow: Idempotent
     S->>C: Sequence (NextSeqNo=500)

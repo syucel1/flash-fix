@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Architecture Overview · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Architecture Overview · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Architecture Overview</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -161,7 +161,7 @@ optional</td>
 </tbody>
 </table>
 <h2 id="layered-model">Layered model</h2>
-<p>TuringFix is a stack of libraries. Each layer depends only on layers
+<p>FlashFix is a stack of libraries. Each layer depends only on layers
 below it (NFR-MNT-01). The wire stack is chosen per session:
 <strong>tagvalue + FIX session</strong> (blue lane) or <strong>SBE +
 SOFH + FIXP</strong> (violet lane). Dictionaries, storage and
@@ -170,21 +170,21 @@ observability serve several layers, so they sit to the side.</p>
 <div class="main">
 <div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated flyweights &amp; encoders</span></div></div>
 <div class="arrow">▼ callbacks · send() ▲</div>
-<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings + builder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
-<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>turingfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>io.flashfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings + builder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
+<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>flashfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
 <div class="split">
-<div class="layer a"><div class="ln"><b>FIX session</b><code>turingfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
-<div class="layer b"><div class="ln"><b>FIXP session</b><code>turingfix-fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
+<div class="layer a"><div class="ln"><b>FIX session</b><code>flashfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
+<div class="layer b"><div class="ln"><b>FIXP session</b><code>flashfix-fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
 </div>
 <div class="split">
-<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>turingfix-tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SWAR / Vector tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
-<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>turingfix-sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
+<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>flashfix-tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SWAR / Vector tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
+<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>flashfix-sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
 </div>
-<div class="layer trn"><div class="ln"><b>Transport</b><code>turingfix-transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS (SSLEngine)</span><span class="chip">Zero-GC NIO selector</span><span class="chip">Busy-poll</span><span class="chip">Onload (transparent)</span></div></div>
-<div class="layer core"><div class="ln"><b>Core runtime</b><code>turingfix-core</code></div><div class="chips"><span class="chip">Off-heap Bytes (VarHandle / FFM)</span><span class="chip">Object pools</span><span class="chip">SPSC / MPSC rings</span><span class="chip">Primitive collections</span><span class="chip">ASCII views</span><span class="chip">Decimal (long)</span><span class="chip">Clocks</span></div></div>
+<div class="layer trn"><div class="ln"><b>Transport</b><code>flashfix-transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS (SSLEngine)</span><span class="chip">Zero-GC NIO selector</span><span class="chip">Busy-poll</span><span class="chip">Onload (transparent)</span></div></div>
+<div class="layer core"><div class="ln"><b>Core runtime</b><code>flashfix-core</code></div><div class="chips"><span class="chip">Off-heap Bytes (VarHandle / FFM)</span><span class="chip">Object pools</span><span class="chip">SPSC / MPSC rings</span><span class="chip">Primitive collections</span><span class="chip">ASCII views</span><span class="chip">Decimal (long)</span><span class="chip">Clocks</span></div></div>
 </div>
 <div class="side">
-<div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">tfxgen</span></div></div>
+<div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">ffxgen</span></div></div>
 <div class="layer store"><div class="ln"><b>Store</b></div><div class="chips"><span class="chip">Mapped journal</span><span class="chip">State page</span><span class="chip">Recovery</span><span class="chip">Memory / Null</span></div></div>
 <div class="layer obs"><div class="ln"><b>Observability</b></div><div class="chips"><span class="chip">Binary logs</span><span class="chip">Metrics</span><span class="chip">Histograms</span><span class="chip">JFR · JMX</span><span class="chip">Admin</span></div></div>
 </div>
@@ -205,100 +205,100 @@ module. Packages under <code>…internal</code> are not exported.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>turingfix-core</code></td>
-<td><code>io.turingfix.core</code></td>
+<td><code>flashfix-core</code></td>
+<td><code>io.flashfix.core</code></td>
 <td>Off-heap <code>Bytes</code> (VarHandle / FFM), ASCII views, object
 pools, SPSC/MPSC rings, primitive collections, clocks,
 <code>Decimal</code>, status codes</td>
 <td>—</td>
 </tr>
 <tr class="even">
-<td><code>turingfix-dict</code></td>
-<td><code>io.turingfix.dict</code></td>
+<td><code>flashfix-dict</code></td>
+<td><code>io.flashfix.dict</code></td>
 <td>Dictionary IR, QuickFIX-XML and Orchestra loaders (StAX), runtime
 dictionary</td>
 <td>core</td>
 </tr>
 <tr class="odd">
-<td><code>turingfix-codegen</code> (tool + Gradle plugin)</td>
-<td><code>io.turingfix.codegen</code></td>
+<td><code>flashfix-codegen</code> (tool + Gradle plugin)</td>
+<td><code>io.flashfix.codegen</code></td>
 <td>Code generator: Java field constants, enums, flyweights, builders,
 dispatchers; SBE schemas</td>
 <td>dict</td>
 </tr>
 <tr class="even">
-<td><code>turingfix-tagvalue</code></td>
-<td><code>io.turingfix.tagvalue</code></td>
+<td><code>flashfix-tagvalue</code></td>
+<td><code>io.flashfix.tagvalue</code></td>
 <td>Framer, SWAR tokenizer, <code>MessageView</code>, validator,
 <code>MessageWriter</code>, templates</td>
 <td>core, dict</td>
 </tr>
 <tr class="odd">
-<td><code>turingfix-sbe</code></td>
-<td><code>io.turingfix.sbe</code></td>
+<td><code>flashfix-sbe</code></td>
+<td><code>io.flashfix.sbe</code></td>
 <td>SBE runtime (header, groups, var-data), SOFH framer, schema
 loader</td>
 <td>core, dict</td>
 </tr>
 <tr class="even">
-<td><code>turingfix-session</code></td>
-<td><code>io.turingfix.session</code></td>
+<td><code>flashfix-session</code></td>
+<td><code>io.flashfix.session</code></td>
 <td>Classic FIX session state machine, schedule, sequence
 management</td>
 <td>core, tagvalue</td>
 </tr>
 <tr class="odd">
-<td><code>turingfix-fixp</code></td>
-<td><code>io.turingfix.fixp</code></td>
+<td><code>flashfix-fixp</code></td>
+<td><code>io.flashfix.fixp</code></td>
 <td>FIXP state machine and session messages</td>
 <td>core, sbe</td>
 </tr>
 <tr class="even">
-<td><code>turingfix-store</code></td>
-<td><code>io.turingfix.store</code></td>
+<td><code>flashfix-store</code></td>
+<td><code>io.flashfix.store</code></td>
 <td><code>MessageStore</code> interface, memory store, mapped journal,
 recovery</td>
 <td>core</td>
 </tr>
 <tr class="odd">
-<td><code>turingfix-transport</code></td>
-<td><code>io.turingfix.transport</code></td>
+<td><code>flashfix-transport</code></td>
+<td><code>io.flashfix.transport</code></td>
 <td>Non-blocking NIO channels, zero-GC poller, TLS
 (<code>SSLEngine</code>), connector and listener</td>
 <td>core</td>
 </tr>
 <tr class="even">
-<td><code>turingfix-obs</code></td>
-<td><code>io.turingfix.obs</code></td>
+<td><code>flashfix-obs</code></td>
+<td><code>io.flashfix.obs</code></td>
 <td>Async binary logger, counters, histograms, JFR events, JMX,
 Prometheus exporter</td>
 <td>core</td>
 </tr>
 <tr class="odd">
-<td><code>turingfix-engine</code></td>
-<td><code>io.turingfix.engine</code></td>
+<td><code>flashfix-engine</code></td>
+<td><code>io.flashfix.engine</code></td>
 <td>Shards, registry, initiator/acceptor, settings, application API,
 admin, warm-up</td>
 <td>all of the above</td>
 </tr>
 <tr class="even">
-<td><code>turingfix-compat-qfj</code></td>
-<td><code>io.turingfix.compat.qfj</code> (+ <code>quickfix.*</code>
+<td><code>flashfix-compat-qfj</code></td>
+<td><code>io.flashfix.compat.qfj</code> (+ <code>quickfix.*</code>
 look-alikes)</td>
 <td>QuickFIX/J source-level migration shim</td>
 <td>engine</td>
 </tr>
 <tr class="odd">
-<td><code>turingfix-simd</code> (optional)</td>
-<td><code>io.turingfix.simd</code></td>
+<td><code>flashfix-simd</code> (optional)</td>
+<td><code>io.flashfix.simd</code></td>
 <td>Vector API tokenizer (<code>jdk.incubator.vector</code>)</td>
 <td>tagvalue</td>
 </tr>
 </tbody>
 </table>
-<p>Generated code (<code>turingfix-fix44</code>,
-<code>turingfix-fix50sp2</code>, …) is produced at build time by the
-<code>io.turingfix.codegen</code> Gradle plugin from the dictionaries in
+<p>Generated code (<code>flashfix-fix44</code>,
+<code>flashfix-fix50sp2</code>, …) is produced at build time by the
+<code>io.flashfix.codegen</code> Gradle plugin from the dictionaries in
 <code>spec/</code>. Applications depend only on the versions they
 use.</p>
 <h2 id="threading-model-summary">Threading model summary</h2>
@@ -410,8 +410,8 @@ numbers are always assigned on the owning thread.</p>
 <p>Enforced by Gradle module dependencies, JPMS <code>exports</code>,
 and ArchUnit tests in CI:</p>
 <ol type="1">
-<li><code>turingfix-core</code> depends on nothing in TuringFix and on
-no third-party library: JDK only.</li>
+<li><code>flashfix-core</code> depends on nothing in FlashFix and on no
+third-party library: JDK only.</li>
 <li>Codecs (<code>tagvalue</code>, <code>sbe</code>) do not know about
 channels, sessions or threads.</li>
 <li>Session state machines (<code>session</code>, <code>fixp</code>)

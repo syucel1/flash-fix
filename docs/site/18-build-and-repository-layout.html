@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Build, Packaging and Repository Layout · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Build, Packaging and Repository Layout · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Build, Packaging and Repository Layout</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -134,7 +134,7 @@ plugins in <code>build-logic/</code></td>
 </tr>
 <tr class="even">
 <td>Code generation</td>
-<td><code>io.turingfix.codegen</code> Gradle plugin (built in-repo)</td>
+<td><code>io.flashfix.codegen</code> Gradle plugin (built in-repo)</td>
 <td>Output under <code>build/generated/</code>, never committed</td>
 </tr>
 <tr class="odd">
@@ -189,7 +189,7 @@ gates, lint</td>
 </tr>
 <tr class="even">
 <td><code>./gradlew e2eBench</code></td>
-<td>End-to-end benchmark harness (<code>tfxbench</code>)</td>
+<td>End-to-end benchmark harness (<code>ffxbench</code>)</td>
 </tr>
 <tr class="odd">
 <td><code>./gradlew docs</code></td>
@@ -203,34 +203,34 @@ gates, lint</td>
 </tbody>
 </table>
 <h2 id="repository-layout">Repository layout</h2>
-<pre><code>turing-fix/
+<pre><code>flash-fix/
 ├── settings.gradle.kts
 ├── build.gradle.kts
 ├── gradle/libs.versions.toml           # version catalog (pinned)
 ├── gradle/verification-metadata.xml    # dependency checksums
 ├── build-logic/                        # convention plugins: java-library, hot-path lint, jmh, publishing
-├── turingfix-core/
+├── flashfix-core/
 │   └── src/main/java  src/main/java22  src/test/java  src/jmh/java
-├── turingfix-dict/
-├── turingfix-codegen/                  # generator + Gradle plugin
-├── turingfix-tagvalue/
-├── turingfix-sbe/
-├── turingfix-session/
-├── turingfix-fixp/
-├── turingfix-store/
-├── turingfix-transport/
-├── turingfix-obs/
-├── turingfix-engine/
-├── turingfix-compat-qfj/               # QuickFIX/J migration shim
-├── turingfix-simd/                     # optional Vector API tokenizer
-├── turingfix-dictionaries/             # generated message flyweights per FIX version (fix40 … fix50sp2, fixlatest)
+├── flashfix-dict/
+├── flashfix-codegen/                  # generator + Gradle plugin
+├── flashfix-tagvalue/
+├── flashfix-sbe/
+├── flashfix-session/
+├── flashfix-fixp/
+├── flashfix-store/
+├── flashfix-transport/
+├── flashfix-obs/
+├── flashfix-engine/
+├── flashfix-compat-qfj/               # QuickFIX/J migration shim
+├── flashfix-simd/                     # optional Vector API tokenizer
+├── flashfix-dictionaries/             # generated message flyweights per FIX version (fix40 … fix50sp2, fixlatest)
 ├── spec/
 │   ├── quickfix/                       # FIX40.xml … FIX50SP2.xml, FIXT11.xml (QuickFIX/J dictionaries)
 │   ├── orchestra/                      # FIX Latest Orchestra repository
 │   ├── sbe/                            # generated + venue SBE schemas
 │   └── dialects/                       # example custom dialect overlays
 ├── tools/
-│   ├── tfxlog/  tfxadmin/  tfxsim/  tfxbench/   # CLI tools (picocli)
+│   ├── ffxlog/  ffxadmin/  ffxsim/  ffxbench/   # CLI tools (picocli)
 │   └── docs/                           # documentation build
 ├── tests/
 │   ├── conformance/                    # ISO 3531-3 and FIXP scenario suites (YAML) + runner
@@ -275,13 +275,13 @@ href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009</a>.</p>
 </tr>
 <tr class="even">
 <td>HdrHistogram</td>
-<td><code>turingfix-obs</code> optional histogram backend</td>
+<td><code>flashfix-obs</code> optional histogram backend</td>
 <td>optional runtime</td>
 <td>BSD-2 / CC0</td>
 </tr>
 <tr class="odd">
 <td>QuickFIX/J (<code>quickfixj-core</code>)</td>
-<td><code>turingfix-compat-qfj</code>, interop tests, comparison
+<td><code>flashfix-compat-qfj</code>, interop tests, comparison
 benchmarks</td>
 <td>optional runtime / test</td>
 <td>QuickFIX licence (BSD-style)</td>
@@ -346,29 +346,29 @@ dependencies</strong>.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>tfx.fixVersions</code></td>
+<td><code>ffx.fixVersions</code></td>
 <td><code>all</code></td>
 <td>Restrict generated dictionaries (e.g. <code>FIX44,FIX50SP2</code>)
 to cut build time</td>
 </tr>
 <tr class="even">
-<td><code>tfx.withSimd</code></td>
+<td><code>ffx.withSimd</code></td>
 <td><code>false</code></td>
 <td>Build the Vector API module (needs
 <code>--add-modules jdk.incubator.vector</code> at runtime)</td>
 </tr>
 <tr class="odd">
-<td><code>tfx.withQfjCompat</code></td>
+<td><code>ffx.withQfjCompat</code></td>
 <td><code>true</code></td>
 <td>Build the QuickFIX/J shim</td>
 </tr>
 <tr class="even">
-<td><code>tfx.testJdks</code></td>
+<td><code>ffx.testJdks</code></td>
 <td><code>21,25</code></td>
 <td>JDKs for the test matrix (toolchains)</td>
 </tr>
 <tr class="odd">
-<td><code>tfx.epsilonHeap</code></td>
+<td><code>ffx.epsilonHeap</code></td>
 <td><code>256m</code></td>
 <td>Heap size for Epsilon-GC test runs</td>
 </tr>
@@ -377,13 +377,13 @@ to cut build time</td>
 <h2 id="packaging">Packaging</h2>
 <ul>
 <li><strong>Maven Central</strong> artifacts under the group
-<code>io.turingfix</code> (one per module), plus a BOM
-(<code>turingfix-bom</code>) to align versions.</li>
+<code>io.flashfix</code> (one per module), plus a BOM
+(<code>flashfix-bom</code>) to align versions.</li>
 <li><strong>Multi-release JARs</strong> with a Java 22+ FFM
 implementation of <code>Bytes</code> and mapped journals.</li>
 <li><strong>Tool distribution:</strong> a zip/tar with
-<code>bin/tfxlog</code>, <code>bin/tfxadmin</code>,
-<code>bin/tfxsim</code> and <code>bin/tfxbench</code>, using the user's
+<code>bin/ffxlog</code>, <code>bin/ffxadmin</code>,
+<code>bin/ffxsim</code> and <code>bin/ffxbench</code>, using the user's
 JDK.</li>
 <li><strong>Versioning:</strong> SemVer. The public API is the exported
 packages. Wire formats, the journal format and settings keys are
@@ -409,7 +409,7 @@ megamorphic call sites are avoided in per-field loops</li>
 </ul></li>
 <li>Naming: standard Java conventions; constants
 <code>UPPER_SNAKE</code>; packages
-<code>io.turingfix.&lt;module&gt;[.internal]</code>.</li>
+<code>io.flashfix.&lt;module&gt;[.internal]</code>.</li>
 <li>Every exported type and method has Javadoc, and the API reference is
 generated in CI. <code>-Xdoclint</code> is on.</li>
 </ul>

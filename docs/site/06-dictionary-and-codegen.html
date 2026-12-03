@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dictionaries and Code Generation · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Dictionaries and Code Generation · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Protocol</span><span class="crumb-sep">/</span>Dictionaries and Code Generation</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -127,12 +127,12 @@ Generation</h1>
 13)<br />
 <strong>Satisfies:</strong> FR-DIC-01..07, FR-API-05, ADR-0003</p>
 </blockquote>
-<p>Everything TuringFix knows about FIX messages comes from
+<p>Everything FlashFix knows about FIX messages comes from
 machine-readable metadata. This page describes how that metadata is
 loaded, normalised into one <strong>Internal Representation
 (IR)</strong>, and turned into both generated Java code and runtime
 dictionaries.</p>
-<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-5e20f9a3db9a1775-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-5e20f9a3db9a1775-light.svg" width="1025" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-4baabd40482576f4-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-4baabd40482576f4-dark.svg" width="1025" alt="diagram"></a></figure>
+<figure class="diagram wide"><a class="only-light" href="diagrams/mmd-69bead64355bf935-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-69bead64355bf935-light.svg" width="1025" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-acdc9efef7099738-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-acdc9efef7099738-dark.svg" width="1025" alt="diagram"></a></figure>
 
 <h2 id="inputs">Inputs</h2>
 <h3 id="quickfix-xml-dictionaries-fr-dic-01">QuickFIX XML dictionaries
@@ -141,7 +141,7 @@ dictionaries.</p>
 <code>&lt;fix major minor servicepack type&gt;</code>,
 <code>&lt;header&gt;</code>, <code>&lt;trailer&gt;</code>,
 <code>&lt;messages&gt;</code>, <code>&lt;components&gt;</code>,
-<code>&lt;fields&gt;</code>. TuringFix accepts the same files QuickFIX
+<code>&lt;fields&gt;</code>. FlashFix accepts the same files QuickFIX
 ships (<code>FIX40.xml</code> … <code>FIX50SP2.xml</code>,
 <code>FIXT11.xml</code>) without modification. Rules carried over:</p>
 <ul>
@@ -155,7 +155,7 @@ application dictionary. Both are loaded and linked by ApplVerID.</li>
 </ul>
 <h3 id="fix-orchestra-fr-dic-02">FIX Orchestra (FR-DIC-02)</h3>
 <p>Orchestra 1.0 repositories (for example the FIX Latest file published
-by the FIX Trading Community) provide richer metadata. TuringFix
+by the FIX Trading Community) provide richer metadata. FlashFix
 imports:</p>
 <table>
 <thead>
@@ -232,7 +232,7 @@ class="sourceCode xml"><code class="sourceCode xml"><span id="cb1-1"><a href="#c
 <p>The IR is a compact, immutable, indexed model, built once at start-up
 or at code-generation time.</p>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.dict — immutable after loading; held in flat primitive arrays for cache locality</span></span>
+class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.flashfix.dict — immutable after loading; held in flat primitive arrays for cache locality</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> <span class="bu">Dictionary</span> <span class="op">{</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> VersionInfo version<span class="op">;</span>        <span class="co">// BeginString, ApplVerID, EP, provenance</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">final</span> <span class="dt">int</span><span class="op">[]</span>  fieldTags<span class="op">;</span>           <span class="co">// sorted</span></span>
@@ -295,11 +295,11 @@ APIs for readability.</p>
 location. Checks include: duplicate tags or names; groups without a
 delimiter; a field used in a group before the delimiter; unknown type
 names; enum values that do not match the field type; and conflicting
-overlays. These checks run in <code>tfxgen</code> at build time, so a
+overlays. These checks run in <code>ffxgen</code> at build time, so a
 bad dialect fails the build rather than production.</p>
 <h2 id="generated-artefacts">Generated artefacts</h2>
 <p>The code generator emits one Java module per dictionary (for example
-<code>turingfix-fix44</code>, package <code>io.turingfix.fix44</code>)
+<code>flashfix-fix44</code>, package <code>io.flashfix.fix44</code>)
 into the build tree.</p>
 <table>
 <thead>
@@ -367,7 +367,7 @@ Stack</a>)</td>
 </table>
 <h3 id="generated-flyweight-example">Generated flyweight example</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode java"><code class="sourceCode java"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Generated (abridged): io/turingfix/fix44/NewOrderSingleDecoder.java</span></span>
+class="sourceCode java"><code class="sourceCode java"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Generated (abridged): io/flashfix/fix44/NewOrderSingleDecoder.java</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> NewOrderSingleDecoder <span class="op">{</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> MessageView m<span class="op">;</span>                                   <span class="co">// re-pointed per message, never reallocated</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">private</span> <span class="dt">final</span> PartiesDecoder parties <span class="op">=</span> <span class="kw">new</span> <span class="fu">PartiesDecoder</span><span class="op">();</span></span>
@@ -390,8 +390,8 @@ comes first; <code>clOrdIdAsString()</code> exists for code that needs a
 <code>String</code> and accepts the allocation.</p>
 <h3 id="generator-design">Generator design</h3>
 <ul>
-<li>Implemented in Java in <code>turingfix-codegen</code>, reusing the
-IR loaders. One code path means generation and runtime can never
+<li>Implemented in Java in <code>flashfix-codegen</code>, reusing the IR
+loaders. One code path means generation and runtime can never
 disagree.</li>
 <li>Output is written with a small in-house Java source writer (no
 template-engine dependency).</li>
@@ -401,8 +401,8 @@ reproducible.</li>
 <li><strong>Gradle plugin:</strong></li>
 </ul>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode kotlin"><code class="sourceCode kotlin"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>plugins <span class="op">{</span> id<span class="op">(</span><span class="st">&quot;io.turingfix.codegen&quot;</span><span class="op">)</span> <span class="op">}</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>turingfix <span class="op">{</span></span>
+class="sourceCode kotlin"><code class="sourceCode kotlin"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>plugins <span class="op">{</span> id<span class="op">(</span><span class="st">&quot;io.flashfix.codegen&quot;</span><span class="op">)</span> <span class="op">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>flashfix <span class="op">{</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    dictionary<span class="op">(</span><span class="st">&quot;acme&quot;</span><span class="op">)</span> <span class="op">{</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        source<span class="op">.</span><span class="kw">set</span><span class="op">(</span>file<span class="op">(</span><span class="st">&quot;spec/quickfix/FIX44.xml&quot;</span><span class="op">))</span></span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        overlays<span class="op">.</span>from<span class="op">(</span><span class="st">&quot;spec/dialects/acme.overlay.xml&quot;</span><span class="op">)</span></span>
@@ -411,14 +411,14 @@ class="sourceCode kotlin"><code class="sourceCode kotlin"><span id="cb4-1"><a hr
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <ul>
-<li>Build-time cost control: the <code>tfx.fixVersions</code> property
+<li>Build-time cost control: the <code>ffx.fixVersions</code> property
 restricts which standard dictionaries are generated.</li>
 </ul>
 <h2 id="runtime-dictionaries-fr-dic-07">Runtime dictionaries
 (FR-DIC-07)</h2>
 <p>Generic tools (log decoder, simulator, admin console) and dynamically
 configured sessions need validation without generated code. The IR is
-serialised to a compact binary <code>.tfxd</code> file: a
+serialised to a compact binary <code>.ffxd</code> file: a
 memory-mappable, position-independent image of the IR plus indices. It
 loads in microseconds and is checked by version and hash. Validation
 runs from the same table layout the generated code uses, so generated

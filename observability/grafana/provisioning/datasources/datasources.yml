@@ -10,13 +10,13 @@ datasources:
     jsonData:
       timeInterval: 5s
 
-  - name: TuringFix logs
+  - name: FlashFix logs
     uid: elasticsearch
     type: elasticsearch
     access: proxy
     url: http://elasticsearch:9200
     jsonData:
-      index: turingfix-*
+      index: flashfix-*
       timeField: "@timestamp"
       logMessageField: message
       logLevelField: log.level

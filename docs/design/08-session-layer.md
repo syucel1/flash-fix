@@ -3,14 +3,14 @@
 > **Status:** draft v2 (Java rework, design commit 13)\
 > **Satisfies:** FR-SES-01..12, G1, G5
 
-The session layer (`tfx_session`) implements the FIX session protocol for BeginStrings FIX.4.0–FIX.4.4 and FIXT.1.1: logon, heartbeats, sequence numbers, gap detection, resends and logout. Correctness here matters more than anywhere else, because a session-layer bug loses or duplicates orders. The design optimises for **verifiability**.
+The session layer (`ffx_session`) implements the FIX session protocol for BeginStrings FIX.4.0–FIX.4.4 and FIXT.1.1: logon, heartbeats, sequence numbers, gap detection, resends and logout. Correctness here matters more than anywhere else, because a session-layer bug loses or duplicates orders. The design optimises for **verifiability**.
 
 ## Design principle: a sans-I/O state machine
 
 `FixSession` performs no I/O, reads no clocks and allocates nothing (no objects per event, so no garbage). It consumes **events** and produces **actions**:
 
 ```java
-// io.turingfix.session — one instance per session, owned by a shard; no allocation per call
+// io.flashfix.session — one instance per session, owned by a shard; no allocation per call
 public final class FixSession {
     public void onConnected   (long nowNanos, ActionSink out);
     public void onDisconnected(long nowNanos, int disconnectReason, ActionSink out);
@@ -137,7 +137,7 @@ Logon details:
 - **NextExpectedMsgSeqNum(789)** (FIX.4.4+ and FIXT; `SendNextExpectedMsgSeqNum=Y`): the Logon states which sequence number the sender expects next. A receiver whose own next sender sequence number is higher treats this as an implicit ResendRequest from 789, and resends **after** completing the Logon exchange. A value higher than what was actually sent is a fatal error (Logout).
 - **Logon with seq > expected**: process the Logon first, then send a ResendRequest for the gap.
 - **Logon with seq < expected** and no reset flag: fatal (Logout, disconnect).
-- **Authentication**: Username(553), Password(554) and NewPassword(925) are available to `fromAdmin`/`toAdmin`. The application decides; TuringFix never logs these values ([Security](12-security.md)).
+- **Authentication**: Username(553), Password(554) and NewPassword(925) are available to `fromAdmin`/`toAdmin`. The application decides; FlashFix never logs these values ([Security](12-security.md)).
 
 ## Timers and liveness
 

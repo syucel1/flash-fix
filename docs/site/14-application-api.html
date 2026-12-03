@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Application API · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Application API · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Platform</span><span class="crumb-sep">/</span>Application API</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -124,7 +124,7 @@ tagvalue/FIX and SBE/FIXP sessions.</li>
 </ol>
 <h2 id="application-callbacks">Application callbacks</h2>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">package</span><span class="im"> io</span><span class="op">.</span><span class="im">turingfix</span><span class="op">.</span><span class="im">engine</span><span class="op">;</span></span>
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">package</span><span class="im"> io</span><span class="op">.</span><span class="im">flashfix</span><span class="op">.</span><span class="im">engine</span><span class="op">;</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">interface</span> Application <span class="op">{</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">default</span> <span class="dt">void</span> <span class="fu">onCreate</span><span class="op">(</span>SessionId id<span class="op">)</span> <span class="op">{}</span></span>
@@ -144,14 +144,14 @@ class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> <span class="fu">fromApp</span><span class="op">(</span>MessageView message<span class="op">,</span> Session session<span class="op">);</span></span>
 <span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <p>Decisions are encoded <code>int</code>s
-(<code>io.turingfix.engine.Decision</code>), so returning a reject
+(<code>io.flashfix.engine.Decision</code>), so returning a reject
 allocates nothing. Optional reject text is set on the session's reusable
 <code>RejectText</code> buffer before returning.</p>
 <table>
 <thead>
 <tr class="header">
 <th>QuickFIX/J (<code>quickfix.Application</code>)</th>
-<th>TuringFix</th>
+<th>FlashFix</th>
 <th>Difference</th>
 </tr>
 </thead>
@@ -196,8 +196,8 @@ href="adr/0008-zero-gc-programming-model.html">ADR-0008</a>)</td>
 </tbody>
 </table>
 <p>Callbacks run on the <strong>shard thread</strong> that owns the
-session (<code>TFX.AppDispatch=inline</code>). With
-<code>TFX.AppDispatch=queue</code>, inbound messages are copied into an
+session (<code>FFX.AppDispatch=inline</code>). With
+<code>FFX.AppDispatch=queue</code>, inbound messages are copied into an
 SPSC ring to an application thread, where <code>fromApp</code> runs.
 Admin callbacks (<code>fromAdmin</code>, <code>toAdmin</code>) still run
 on the shard thread, so Logon decisions never wait on a queue.</p>
@@ -324,32 +324,32 @@ configuration (<a
 href="adr/0002-shard-per-core-threading.html">ADR-0002</a>).</p>
 <h2 id="quickfixj-migration-shim-fr-api-04">QuickFIX/J migration shim
 (FR-API-04)</h2>
-<p>The <code>turingfix-compat-qfj</code> module lets an existing
-QuickFIX/J application run on TuringFix with
+<p>The <code>flashfix-compat-qfj</code> module lets an existing
+QuickFIX/J application run on FlashFix with
 <strong>source-level</strong> changes limited to its bootstrap code:</p>
 <ul>
 <li>It implements QuickFIX/J's <code>quickfix.Application</code>
-callback contract on top of the TuringFix engine. It creates real
+callback contract on top of the FlashFix engine. It creates real
 QuickFIX/J <code>quickfix.Message</code> objects (using
-<code>quickfixj-core</code>'s message classes) from TuringFix views, and
+<code>quickfixj-core</code>'s message classes) from FlashFix views, and
 translates <code>Decision</code>s to and from QuickFIX/J exceptions
 (<code>RejectLogon</code>, <code>DoNotSend</code>,
 <code>FieldNotFound</code>, <code>IncorrectTagValue</code>,
 <code>UnsupportedMessageType</code>).</li>
-<li>It provides <code>io.turingfix.compat.qfj.TfxInitiator</code> /
-<code>TfxAcceptor</code>, which take QuickFIX/J's
+<li>It provides <code>io.flashfix.compat.qfj.FfxInitiator</code> /
+<code>FfxAcceptor</code>, which take QuickFIX/J's
 <code>SessionSettings</code>, <code>Application</code>,
 <code>MessageStoreFactory</code>-style arguments, plus a
 <code>Session.sendToTarget</code> equivalent.</li>
 <li><code>MessageCracker</code> subclasses work unchanged.</li>
 <li>It is <strong>convenient, not zero-GC</strong>: it allocates exactly
-as QuickFIX/J does, but still benefits from TuringFix's session layer,
+as QuickFIX/J does, but still benefits from FlashFix's session layer,
 journal and transport.</li>
 </ul>
-<p>Migration path: switch the bootstrap to <code>TfxInitiator</code>
+<p>Migration path: switch the bootstrap to <code>FfxInitiator</code>
 (hours), confirm behaviour with the acceptance and interop suites, then
 move hot handlers to native flyweights one at a time (days), measuring
-with <code>tfxbench</code> and JFR allocation profiles.</p>
+with <code>ffxbench</code> and JFR allocation profiles.</p>
 <p>Coverage target: the QuickFIX/J <code>quickfixj-examples</code>
 applications (Banzai, Executor, OrderMatch) run on the shim and pass
 their scenarios. This is an M9 exit criterion.</p>

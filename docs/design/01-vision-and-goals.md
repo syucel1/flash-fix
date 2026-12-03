@@ -14,16 +14,16 @@ There is a gap: **an open, QuickFIX/J-compatible Java engine with a zero-GC stea
 
 ## Vision
 
-> **TuringFix is the FIX engine a QuickFIX/J team can switch to in days, and then never see a GC pause from again.**
+> **FlashFix is the FIX engine a QuickFIX/J team can switch to in days, and then never see a GC pause from again.**
 
-TuringFix is:
+FlashFix is:
 
 - **Complete.** Every FIX version and session profile QuickFIX/J supports, with the same settings vocabulary and a source-level migration shim.
 - **Zero-GC by construction.** No allocation on the hot path after warm-up, no locks, and no copies between socket and application. Predictable tail latency, not just a good median.
 - **Future-proof Java.** Java 21 LTS baseline; standard JDK APIs only (VarHandles, then the Foreign Function & Memory API). No `sun.misc.Unsafe`, no `--add-opens`.
 - **Modern in standards.** One schema drives both classic tagvalue and the binary stack (SBE + SOFH + FIXP). Applications are written once and run on either.
 - **Provably correct.** Compliance is demonstrated by an executable conformance suite (ISO 3531-3 session test cases plus the QuickFIX acceptance scenarios), run in CI on every commit.
-- **Measured, not claimed.** A public, reproducible benchmark harness compares TuringFix with QuickFIX/J, Artio and Philadelphia. It publishes full latency distributions **and GC counts**.
+- **Measured, not claimed.** A public, reproducible benchmark harness compares FlashFix with QuickFIX/J, Artio and Philadelphia. It publishes full latency distributions **and GC counts**.
 
 ## Goals
 
@@ -42,7 +42,7 @@ TuringFix is:
 
 These are out of scope for 1.0. Some may return as post-1.0 features (see the [Implementation Roadmap](roadmap/implementation-roadmap.md)).
 
-- **An order management system, matching engine or algo framework.** TuringFix moves FIX messages; business logic belongs to the application.
+- **An order management system, matching engine or algo framework.** FlashFix moves FIX messages; business logic belongs to the application.
 - **A FIX router or hub with a rules engine.** Possible later as a separate product built on the engine.
 - **FIXML, FIX JSON, GPB or ASN.1 encodings on the hot path.** Possibly offered later for tooling and post-trade use.
 - **FAST market-data decoding.** Legacy, largely replaced by SBE. Post-1.0 candidate.
@@ -72,7 +72,7 @@ These targets are hypotheses to be validated. If one proves unrealistic, the des
 
 ## Positioning against existing engines
 
-| | QuickFIX/J | Artio | Philadelphia | Commercial Java | **TuringFix** |
+| | QuickFIX/J | Artio | Philadelphia | Commercial Java | **FlashFix** |
 |---|---|---|---|---|---|
 | Language | Java | Java | Java | Java | **Java 21+** |
 | FIX 4.0–5.0 SP2 + FIXT | ✓ | ✓ | ✓ | ✓ | **✓** |

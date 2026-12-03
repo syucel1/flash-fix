@@ -12,13 +12,13 @@ From [Vision and Goals](01-vision-and-goals.md#success-metrics), restated with t
 | Tagvalue decode + validate, ExecutionReport ~200 B | ≤ 250 ns | `bench/codec` JMH `DecodeExecutionReport` |
 | Tagvalue encode from template, NewOrderSingle | ≤ 120 ns | `bench/codec` JMH `EncodeNosTemplate` |
 | SBE decode, NewOrderSingle | ≤ 40 ns | `bench/sbe` JMH `DecodeNos` |
-| Application-to-wire p50 / p99, kernel TCP | ≤ 2 µs / ≤ 6 µs | `tfxbench client-latency --poller=busy-poll` |
-| Application-to-wire p50 / p99, Onload | ≤ 1 µs / ≤ 3 µs | `onload tfxbench client-latency` |
-| Round trip (ping-pong) p50, loopback | ≤ 8 µs (kernel), ≤ 3 µs (Onload) | `tfxbench rtt` |
-| Throughput, one session | ≥ 1 M msg/s | `tfxbench server-throughput` |
+| Application-to-wire p50 / p99, kernel TCP | ≤ 2 µs / ≤ 6 µs | `ffxbench client-latency --poller=busy-poll` |
+| Application-to-wire p50 / p99, Onload | ≤ 1 µs / ≤ 3 µs | `onload ffxbench client-latency` |
+| Round trip (ping-pong) p50, loopback | ≤ 8 µs (kernel), ≤ 3 µs (Onload) | `ffxbench rtt` |
+| Throughput, one session | ≥ 1 M msg/s | `ffxbench server-throughput` |
 | Steady-state tail | p99.9 ≤ 4 × p50 | all e2e benchmarks |
 | Allocation after warm-up | 0 bytes on shard threads | all e2e benchmarks, `ThreadMXBean` + JFR |
-| GC events in a 1-hour steady-state run | 0 | `tfxbench soak --duration=1h` |
+| GC events in a 1-hour steady-state run | 0 | `ffxbench soak --duration=1h` |
 
 ## Latency budget (inbound ExecutionReport → application → outbound order, tagvalue, Onload)
 
@@ -33,7 +33,7 @@ From [Vision and Goals](01-vision-and-goals.md#success-metrics), restated with t
 | Encode from template + stamp header + checksum | 90 ns |
 | Journal append (copy + CRC32C) | 60 ns |
 | JVM → NIC (`write()` under Onload) | ~300–500 ns |
-| **TuringFix's own share** | **≈ 400 ns** |
+| **FlashFix's own share** | **≈ 400 ns** |
 
 The engine's share must stay well below the network stack's. Beyond that point, further gains come from the transport (Onload tuning, native pollers post-1.0), not from the codec.
 
@@ -65,7 +65,7 @@ bench/                        (JMH, per module: src/jmh/java)
 ├── sbe/             SBE encode/decode, SOFH framing
 ├── session/         FSM throughput (events/s), resend generation, gap handling
 └── store/           journal append, recovery time vs journal size
-tools/tfxbench/      end-to-end harness over real sockets
+tools/ffxbench/      end-to-end harness over real sockets
     ├── client-latency     application-to-wire (Coreware-compatible methodology)
     ├── server-throughput  single session, loopback, 1 M messages
     ├── rtt                ping-pong between two engines
@@ -82,7 +82,7 @@ JMH runs with `-prof gc` (allocation rate per operation must read **0 B/op** for
 
 | Engine | Why |
 |---|---|
-| QuickFIX/J | The engine TuringFix aims to replace (G2: ≥ 10× better) |
+| QuickFIX/J | The engine FlashFix aims to replace (G2: ≥ 10× better) |
 | Artio | Zero-GC Java reference point |
 | Philadelphia | Lean zero-allocation Java engine |
 | QuickFIX C++ (optional) | Cross-language anchor to published C++ results |
@@ -103,7 +103,7 @@ Benchmarks are only as good as their methodology. Rules:
 5. **Distributions, not averages:** report p50, p90, p99, p99.9, p99.99 and max, plus histograms. Averages are never quoted alone.
 6. **GC and safepoint evidence:** every e2e run records GC counts and safepoint totals (`-Xlog:gc*,safepoint*`). A run with a GC event in steady state is reported as such, not discarded.
 7. **Repetition:** each configuration runs ≥ 5 times (fresh JVMs). Report the median run and the spread. Any run differing by > 10% is investigated.
-8. **Same harness and JVM flags for every Java engine** in comparisons. No vendor-supplied numbers are mixed into TuringFix tables.
+8. **Same harness and JVM flags for every Java engine** in comparisons. No vendor-supplied numbers are mixed into FlashFix tables.
 
 ## Regression gates (NFR-TST-03)
 

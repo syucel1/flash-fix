@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Core Runtime · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Core Runtime · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Core Runtime</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -127,8 +127,8 @@ id="toc-fixed-point-decimal">Fixed-point decimal</a></li>
 <strong>Satisfies:</strong> NFR-DET-01..05, NFR-LAT-01..03,
 NFR-THR-01..02, NFR-POR-01..03, ADR-0008, ADR-0009</p>
 </blockquote>
-<p>The core runtime (<code>turingfix-core</code>) and the shard loop (in
-<code>turingfix-engine</code>) are the foundation every other layer
+<p>The core runtime (<code>flashfix-core</code>) and the shard loop (in
+<code>flashfix-engine</code>) are the foundation every other layer
 stands on. Their job is to make the fast path the default path, and to
 make the zero-GC path the only path.</p>
 <h2 id="zero-gc-memory-model">Zero-GC memory model</h2>
@@ -242,10 +242,10 @@ closes the connection with a logged reason; outbound exhaustion returns
 <h2 id="buffers">Buffers</h2>
 <h3 id="receive-buffer">Receive buffer</h3>
 <p>Each connection owns an off-heap <strong>receive buffer</strong>
-sized from <code>TFX.RecvBufferSize</code> (default 256 KiB). It must be
+sized from <code>FFX.RecvBufferSize</code> (default 256 KiB). It must be
 at least twice the maximum message size.</p>
 <p>The JVM offers no portable way to map the same physical pages twice
-(the "mirrored ring" trick), so TuringFix uses a <strong>linear buffer
+(the "mirrored ring" trick), so FlashFix uses a <strong>linear buffer
 with lazy compaction</strong>:</p>
 <figure class="diagram"><a class="only-light" href="diagrams/mmd-7da209af5cf5c280-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-7da209af5cf5c280-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-89c7fae8306219a0-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-89c7fae8306219a0-dark.svg" alt="diagram"></a></figure>
 
@@ -318,10 +318,10 @@ message</td>
 <ul>
 <li><strong>Calibration drift</strong> is checked every second by the
 service thread. Drift beyond 50 µs triggers recalibration and a metric
-(<code>tfx_clock_drift_ns</code>).</li>
+(<code>ffx_clock_drift_ns</code>).</li>
 <li><strong>Timestamp formatting</strong>
 (<code>YYYYMMDD-HH:MM:SS.sss[sss[sss]]</code>) is the most expensive
-per-message field. TuringFix caches the date and second prefix as
+per-message field. FlashFix caches the date and second prefix as
 pre-rendered ASCII bytes, and rewrites only the sub-second digits,
 falling back to a full format when the second changes. No
 <code>java.time</code> objects are created. Target cost: &lt; 15 ns per
@@ -385,7 +385,7 @@ allocation-free.</li>
 <h2 id="reactor-and-threading">Reactor and threading</h2>
 <h3 id="shard-loop">Shard loop</h3>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Simplified shard loop (turingfix-engine, io.turingfix.engine.internal.Shard)</span></span>
+class="sourceCode java"><code class="sourceCode java"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Simplified shard loop (flashfix-engine, io.flashfix.engine.internal.Shard)</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">@HotPath</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">void</span> <span class="fu">run</span><span class="op">()</span> <span class="op">{</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="op">(</span>running<span class="op">)</span> <span class="op">{</span></span>
@@ -444,7 +444,7 @@ settings</h3>
 <li>Shards should run on isolated cores (<code>isolcpus</code>,
 <code>nohz_full</code>). Pinning is done with OS tools
 (<code>taskset</code>, cgroups cpusets) or by an optional affinity hook
-(<code>TFX.AffinityProvider</code>), for example backed by the OpenHFT
+(<code>FFX.AffinityProvider</code>), for example backed by the OpenHFT
 Affinity library supplied by the user. The core adds no native
 dependency.</li>
 <li>Pools and buffers for a shard's sessions are allocated <strong>on
@@ -496,7 +496,7 @@ configured iteration count), and until pools reach their steady size.
 Warm-up traffic never touches real journals or sockets.</p>
 <h3 id="session--shard-assignment">Session → shard assignment</h3>
 <p>Sessions are assigned at start-up by configuration
-(<code>TFX.Shard=&lt;n&gt;</code>) or round-robin. Acceptor connections
+(<code>FFX.Shard=&lt;n&gt;</code>) or round-robin. Acceptor connections
 are accepted by a listener on the service thread, matched to a session
 by Logon contents, and the channel is then <strong>handed over to the
 owning shard</strong> through a control ring. After hand-over, the shard
@@ -508,14 +508,14 @@ summary:</p>
 <ul>
 <li>Hot-path methods return an <code>int</code> or <code>long</code>
 <strong>status</strong> (≥ 0 success or a value; &lt; 0 an error code
-from <code>io.turingfix.core.Status</code>). Detail, such as the
+from <code>io.flashfix.core.Status</code>). Detail, such as the
 offending tag, goes into a per-thread reusable <code>ErrorInfo</code>
 flyweight.</li>
 <li>Exceptions are used only for programming errors, start-up and
 configuration failures, and tools. A shard thread catches anything that
 escapes a callback at the loop boundary: the affected session is
 disconnected, the event is logged, and the shard continues (or the
-process halts, if <code>TFX.OnCallbackException=halt</code>).</li>
+process halts, if <code>FFX.OnCallbackException=halt</code>).</li>
 <li>Protocol errors (bad checksum, missing required field, sequence too
 low) are <strong>values</strong>. The session state machine decides on
 Reject, Logout or disconnect, as the specification requires.</li>

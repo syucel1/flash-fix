@@ -3,7 +3,7 @@
 > **Status:** draft v2 (Java rework, design commit 13)\
 > **Satisfies:** FR-COD-01..10, NFR-LAT-01, NFR-DET-01, NFR-SEC-01, NFR-REL-02
 
-The tagvalue codec (`turingfix-tagvalue`) turns bytes into validated, zero-copy message views and builds outbound messages directly into the send buffer. It is the most latency-critical code in TuringFix. The budget is **≤ 250 ns** to decode and validate a ~200-byte ExecutionReport on C2-compiled code, with **zero allocation** (NFR-LAT-01, NFR-DET-01).
+The tagvalue codec (`flashfix-tagvalue`) turns bytes into validated, zero-copy message views and builds outbound messages directly into the send buffer. It is the most latency-critical code in FlashFix. The budget is **≤ 250 ns** to decode and validate a ~200-byte ExecutionReport on C2-compiled code, with **zero allocation** (NFR-LAT-01, NFR-DET-01).
 
 ## Wire format recap
 
@@ -58,7 +58,7 @@ Parsing is split into three passes, and each later pass runs only if needed:
 The field index is a set of **preallocated primitive arrays** per connection decode context. There are no objects per field:
 
 ```java
-// io.turingfix.tagvalue.internal.FieldIndex — allocated once per connection
+// io.flashfix.tagvalue.internal.FieldIndex — allocated once per connection
 final int[] tag;          // tag number
 final int[] valueOffset;  // from message start
 final int[] valueLength;
@@ -72,11 +72,11 @@ Algorithm, 8 bytes at a time (**SWAR**, "SIMD within a register"):
 3. Iterate the matches with `Long.numberOfTrailingZeros` and `x & (x - 1)`. Both are JIT intrinsics (`tzcnt`, `blsr`). Each SOH closes a field whose `=` is the first `=` match after the previous SOH.
 4. Parse the tag (1–6 digits) with SWAR digit conversion on the same `long`: subtract `'0'` from every lane, then multiply-and-shift to combine the digits. This is branch-free for the common 1–4 digit tags.
 5. If the tag is in the **length-tag set** (a `long[2]` bitmap for tags < 128, a sorted `int[]` above), remember its value. When the paired data tag follows, jump the cursor by the declared length, ignoring delimiters inside the payload, and resume scanning.
-6. An optional **Vector API** scanner (`turingfix-simd`, `jdk.incubator.vector`) processes 32 or 64 bytes per step with `ByteVector.compare(EQ, …).toLong()` masks. It is chosen at start-up when the module is present and the CPU supports it; the SWAR path is the default and the reference.
+6. An optional **Vector API** scanner (`flashfix-simd`, `jdk.incubator.vector`) processes 32 or 64 bytes per step with `ByteVector.compare(EQ, …).toLong()` masks. It is chosen at start-up when the module is present and the CPU supports it; the SWAR path is the default and the reference.
 
 Malformed input produces a precise status (tag missing `=`, empty tag, tag with leading zero, value with SOH for a non-data field, and so on), which the session maps to a Reject with the right SessionRejectReason (see [Validation](#validation)).
 
-The arrays are sized from `TFX.MaxFieldsPerMessage` (default 2,048) when the connection is created, so even large market-data snapshots fit without growth.
+The arrays are sized from `FFX.MaxFieldsPerMessage` (default 2,048) when the connection is created, so even large market-data snapshots fit without growth.
 
 ### Structure and lookup
 
@@ -88,7 +88,7 @@ The arrays are sized from `TFX.MaxFieldsPerMessage` (default 2,048) when the con
 ### Message view
 
 ```java
-// io.turingfix.tagvalue.MessageView — one reusable instance per connection
+// io.flashfix.tagvalue.MessageView — one reusable instance per connection
 public final class MessageView {
     public Bytes buffer();                              // underlying off-heap bytes
     public int offset();  public int length();          // whole message
@@ -136,7 +136,7 @@ Validation follows QuickFIX/J semantics and settings exactly, so migrated config
 Implementation:
 - Validation is **table-driven** from precomputed per-message `long[]` bitmaps: allowed tags, required slots, and enum tables (a 256-bit bitmap for single-char enums, a perfect hash over ASCII bytes for string enums).
 - Required-field checking is a bitset AND/compare: set bits during structuring, then compare against the message's required mask.
-- Type checks are **lazy where safe**. Fields the session does not read are type-checked during validation only if `TFX.ValidateTypes=full` (the default for QuickFIX parity). `TFX.ValidateTypes=accessed` defers checks to first access, which is useful for pass-through routers.
+- Type checks are **lazy where safe**. Fields the session does not read are type-checked during validation only if `FFX.ValidateTypes=full` (the default for QuickFIX parity). `FFX.ValidateTypes=accessed` defers checks to first access, which is useful for pass-through routers.
 - The first violation stops validation, matching the single reason a Reject can carry. In diagnostic mode all violations are collected for logs.
 
 ## Serialisation
@@ -162,7 +162,7 @@ Most outbound flow repeats the same shape: an order entry app sends NewOrderSing
 
 Rendering is a sequence of bulk copies (`Bytes.putBytes` from a pre-rendered off-heap block) of constant segments (with precomputed checksum contributions) interleaved with formatted slots. Generated `…Template` classes expose typed setters for slots. Target: **≤ 120 ns** for a NewOrderSingle (FR-COD-06, see [Vision](01-vision-and-goals.md#success-metrics)).
 
-Fixed-width slot mode (`TFX.FixedWidthSlots=Y`, off by default) zero-pads integer slots (for example MsgSeqNum) so the message can be patched in place without re-rendering. Leading zeros are valid for FIX `int`, but some counterparties reject them, hence opt-in.
+Fixed-width slot mode (`FFX.FixedWidthSlots=Y`, off by default) zero-pads integer slots (for example MsgSeqNum) so the message can be patched in place without re-rendering. Leading zeros are valid for FIX `int`, but some counterparties reject them, hence opt-in.
 
 ### Resends
 
