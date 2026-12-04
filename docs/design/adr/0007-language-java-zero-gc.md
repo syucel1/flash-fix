@@ -1,4 +1,4 @@
-# ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design
+# ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design
 
 - **Status:** Accepted (supersedes [ADR-0001](0001-language-cpp20.md))
 - **Date:** 2026-12-02
@@ -6,7 +6,7 @@
 
 ## Context
 
-ADR-0001 chose C++20. The project owner has decided that TuringFix will be a **Java** engine with a **zero-GC** steady state. The reasons:
+ADR-0001 chose C++20. The project owner has decided that FlashFix will be a **Java** engine with a **zero-GC** steady state. The reasons:
 
 - The largest open-source FIX user base is **QuickFIX/J**. A Java engine with QuickFIX/J-compatible configuration and a migration shim reaches those users directly.
 - Most buy-side and many sell-side trading platforms are JVM-based. A Java engine integrates without JNI or a separate process.

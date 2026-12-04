@@ -13,7 +13,7 @@
 ## Application callbacks
 
 ```java
-package io.turingfix.engine;
+package io.flashfix.engine;
 
 public interface Application {
     default void onCreate(SessionId id) {}
@@ -34,9 +34,9 @@ public interface Application {
 }
 ```
 
-Decisions are encoded `int`s (`io.turingfix.engine.Decision`), so returning a reject allocates nothing. Optional reject text is set on the session's reusable `RejectText` buffer before returning.
+Decisions are encoded `int`s (`io.flashfix.engine.Decision`), so returning a reject allocates nothing. Optional reject text is set on the session's reusable `RejectText` buffer before returning.
 
-| QuickFIX/J (`quickfix.Application`) | TuringFix | Difference |
+| QuickFIX/J (`quickfix.Application`) | FlashFix | Difference |
 |---|---|---|
 | `onCreate(SessionID)` | `onCreate(SessionId)` | Same |
 | `onLogon(SessionID)` | `onLogon(Session)` | A session handle, so the app can send without a lookup |
@@ -46,7 +46,7 @@ Decisions are encoded `int`s (`io.turingfix.engine.Decision`), so returning a re
 | `toApp(...) throws DoNotSend` | `toApp(OutboundMessage, Session, boolean possDup) → int` | `possDup` explicit |
 | `fromApp(...) throws FieldNotFound, IncorrectDataFormat, IncorrectTagValue, UnsupportedMessageType` | `fromApp(MessageView, Session) → int` | Field errors are values; `Decision.businessReject(...)` |
 
-Callbacks run on the **shard thread** that owns the session (`TFX.AppDispatch=inline`). With `TFX.AppDispatch=queue`, inbound messages are copied into an SPSC ring to an application thread, where `fromApp` runs. Admin callbacks (`fromAdmin`, `toAdmin`) still run on the shard thread, so Logon decisions never wait on a queue.
+Callbacks run on the **shard thread** that owns the session (`FFX.AppDispatch=inline`). With `FFX.AppDispatch=queue`, inbound messages are copied into an SPSC ring to an application thread, where `fromApp` runs. Admin callbacks (`fromAdmin`, `toAdmin`) still run on the shard thread, so Logon decisions never wait on a queue.
 
 ## Message views and builders
 
@@ -141,14 +141,14 @@ public static void main(String[] args) throws Exception {
 
 ## QuickFIX/J migration shim (FR-API-04)
 
-The `turingfix-compat-qfj` module lets an existing QuickFIX/J application run on TuringFix with **source-level** changes limited to its bootstrap code:
+The `flashfix-compat-qfj` module lets an existing QuickFIX/J application run on FlashFix with **source-level** changes limited to its bootstrap code:
 
-- It implements QuickFIX/J's `quickfix.Application` callback contract on top of the TuringFix engine. It creates real QuickFIX/J `quickfix.Message` objects (using `quickfixj-core`'s message classes) from TuringFix views, and translates `Decision`s to and from QuickFIX/J exceptions (`RejectLogon`, `DoNotSend`, `FieldNotFound`, `IncorrectTagValue`, `UnsupportedMessageType`).
-- It provides `io.turingfix.compat.qfj.TfxInitiator` / `TfxAcceptor`, which take QuickFIX/J's `SessionSettings`, `Application`, `MessageStoreFactory`-style arguments, plus a `Session.sendToTarget` equivalent.
+- It implements QuickFIX/J's `quickfix.Application` callback contract on top of the FlashFix engine. It creates real QuickFIX/J `quickfix.Message` objects (using `quickfixj-core`'s message classes) from FlashFix views, and translates `Decision`s to and from QuickFIX/J exceptions (`RejectLogon`, `DoNotSend`, `FieldNotFound`, `IncorrectTagValue`, `UnsupportedMessageType`).
+- It provides `io.flashfix.compat.qfj.FfxInitiator` / `FfxAcceptor`, which take QuickFIX/J's `SessionSettings`, `Application`, `MessageStoreFactory`-style arguments, plus a `Session.sendToTarget` equivalent.
 - `MessageCracker` subclasses work unchanged.
-- It is **convenient, not zero-GC**: it allocates exactly as QuickFIX/J does, but still benefits from TuringFix's session layer, journal and transport.
+- It is **convenient, not zero-GC**: it allocates exactly as QuickFIX/J does, but still benefits from FlashFix's session layer, journal and transport.
 
-Migration path: switch the bootstrap to `TfxInitiator` (hours), confirm behaviour with the acceptance and interop suites, then move hot handlers to native flyweights one at a time (days), measuring with `tfxbench` and JFR allocation profiles.
+Migration path: switch the bootstrap to `FfxInitiator` (hours), confirm behaviour with the acceptance and interop suites, then move hot handlers to native flyweights one at a time (days), measuring with `ffxbench` and JFR allocation profiles.
 
 Coverage target: the QuickFIX/J `quickfixj-examples` applications (Banzai, Executor, OrderMatch) run on the shim and pass their scenarios. This is an M9 exit criterion.
 

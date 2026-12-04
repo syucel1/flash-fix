@@ -1,15 +1,15 @@
-# Scrapes the TuringFix metrics endpoint (MetricsPort, default 9464).
+# Scrapes the FlashFix metrics endpoint (MetricsPort, default 9464).
 global:
   scrape_interval: 5s
   evaluation_interval: 15s
   external_labels:
-    stack: turingfix-local
+    stack: flashfix-local
 
 rule_files:
   - /etc/prometheus/alerts.yml
 
 scrape_configs:
-  - job_name: turingfix
+  - job_name: flashfix
     metrics_path: /metrics
     scheme: http
     static_configs:

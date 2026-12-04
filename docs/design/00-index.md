@@ -1,4 +1,4 @@
-# TuringFix Design
+# FlashFix Design
 
 <div class="hero">
 <div class="hero-title">FIX at <span>machine speed</span>.</div>
@@ -8,7 +8,7 @@
 </div>
 
 <div class="cards">
-<a class="card" href="01-vision-and-goals.md"><div class="card-k">Start here</div><div class="card-t">Vision and goals</div><div class="card-d">Why TuringFix exists, the targets, and how it compares with other engines.</div></a>
+<a class="card" href="01-vision-and-goals.md"><div class="card-k">Start here</div><div class="card-t">Vision and goals</div><div class="card-d">Why FlashFix exists, the targets, and how it compares with other engines.</div></a>
 <a class="card" href="04-architecture-overview.md"><div class="card-k">Big picture</div><div class="card-t">Architecture</div><div class="card-d">Stacked layers, modules, threads and how a message flows through them.</div></a>
 <a class="card" href="20-sequence-diagrams.md"><div class="card-k">Step by step</div><div class="card-t">Sequence diagrams</div><div class="card-d">Order round trip, gaps and resends, logon, logout, crash recovery and more.</div></a>
 <a class="card" href="19-connections-initiator-acceptor.md"><div class="card-k">Connectivity</div><div class="card-t">Initiator &amp; acceptor</div><div class="card-d">How sessions connect, get identified, handed to a shard and logged on.</div></a>
@@ -29,7 +29,7 @@
 | Follow a scenario step by step | [Sequence Diagram Catalogue](20-sequence-diagrams.md) |
 | Know how a message is parsed or built | [Tagvalue Codec](07-tagvalue-codec.md), [Binary Stack](10-binary-stack-sbe-sofh-fixp.md) |
 | Review session correctness | [Session Layer](08-session-layer.md), [Persistence and Recovery](09-persistence-and-recovery.md) |
-| Write an application on TuringFix | [Application API](14-application-api.md), [Configuration](13-configuration.md) |
+| Write an application on FlashFix | [Application API](14-application-api.md), [Configuration](13-configuration.md) |
 | Know how quality and speed are proven | [Testing and Compliance](16-testing-and-compliance.md), [Performance Engineering](17-performance-engineering.md) |
 | See the delivery plan | [Implementation Roadmap](roadmap/implementation-roadmap.md) |
 | Understand a past decision | [Architecture Decision Records](adr/README.md) |
@@ -86,7 +86,7 @@ All design documents are at **draft v1**: complete enough to start implementatio
 
 ## Building these documents
 
-The Markdown under `docs/design/` is the source of truth. The HTML site (`docs/site/`) and the PDF (`docs/pdf/TuringFix-Design.pdf`) are generated from it:
+The Markdown under `docs/design/` is the source of truth. The HTML site (`docs/site/`) and the PDF (`docs/pdf/FlashFix-Design.pdf`) are generated from it:
 
 ```bash
 python3 tools/docs/build_docs.py          # site + PDF

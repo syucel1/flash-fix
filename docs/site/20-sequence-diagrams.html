@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sequence Diagram Catalogue · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Sequence Diagram Catalogue · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Architecture</span><span class="crumb-sep">/</span>Sequence Diagram Catalogue</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -122,7 +122,7 @@ NotApplied</a></li>
 FR-API-03, FR-OBS-04, FR-BIN-03</p>
 </blockquote>
 <p>This page collects the important runtime interactions in one place.
-Each diagram names the TuringFix components involved, so it can be read
+Each diagram names the FlashFix components involved, so it can be read
 alongside the <a
 href="04-architecture-overview.html#component-interactions">Architecture
 Overview</a>. Connection set-up (initiator and acceptor) is on <a
@@ -227,10 +227,10 @@ and NotApplied</a></td>
 
 <h2 id="logon-with-nextexpectedmsgseqnum">Logon with
 NextExpectedMsgSeqNum</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-1e6654725ce34765-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-1e6654725ce34765-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-08987e04ade4c64d-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-08987e04ade4c64d-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-ade3764dbfa0446e-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-ade3764dbfa0446e-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-1763d0b6a3a552b2-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-1763d0b6a3a552b2-dark.svg" alt="diagram"></a></figure>
 
 <h2 id="sequence-reset-by-operator">Sequence reset by operator</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-52dd258c8246772a-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-52dd258c8246772a-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-c14a1bca9ae5432b-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-c14a1bca9ae5432b-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-b9c4e4f94f440ae5-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-b9c4e4f94f440ae5-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-d6a232c566bb6f4d-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-d6a232c566bb6f4d-dark.svg" alt="diagram"></a></figure>
 
 <h2 id="graceful-logout-at-schedule-end">Graceful logout at schedule
 end</h2>
@@ -240,7 +240,7 @@ end</h2>
 <figure class="diagram"><a class="only-light" href="diagrams/mmd-2c4f14d957a38df6-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-2c4f14d957a38df6-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-ad4a94ec4e21ac08-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-ad4a94ec4e21ac08-dark.svg" alt="diagram"></a></figure>
 
 <h2 id="logging-and-metrics-pipeline">Logging and metrics pipeline</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-8085d181cabd013e-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-8085d181cabd013e-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-eded44a13376e299-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-eded44a13376e299-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-e104ee9860167c4b-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-e104ee9860167c4b-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-9ae437a48d333af1-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-9ae437a48d333af1-dark.svg" alt="diagram"></a></figure>
 
 <h2 id="back-pressure-and-slow-consumer">Back-pressure and slow
 consumer</h2>
@@ -248,7 +248,7 @@ consumer</h2>
 
 <h2 id="fixp-retransmission-and-notapplied">FIXP retransmission and
 NotApplied</h2>
-<figure class="diagram"><a class="only-light" href="diagrams/mmd-5a101f76b233d179-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-5a101f76b233d179-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-669a6b45007625b2-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-669a6b45007625b2-dark.svg" alt="diagram"></a></figure>
+<figure class="diagram"><a class="only-light" href="diagrams/mmd-d9cdff0bc9a3d25c-light.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-d9cdff0bc9a3d25c-light.svg" alt="diagram"></a><a class="only-dark" href="diagrams/mmd-0245898c7932bbf0-dark.svg" target="_blank" title="Open full size"><img src="diagrams/mmd-0245898c7932bbf0-dark.svg" alt="diagram"></a></figure>
 </article>
 
     <footer class="pager"><a class="prev" href="19-connections-initiator-acceptor.html">← Connections: Initiator and Acceptor</a><a class="next" href="05-core-runtime.html">Core Runtime →</a></footer>

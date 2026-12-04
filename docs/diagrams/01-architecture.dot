@@ -18,20 +18,20 @@ digraph G {
   }
 
   subgraph cluster_core { label=<<b>Protocol core — latency critical</b> (single writer, no allocation on the hot path)>; fontsize=12; style="rounded,filled"; fillcolor="#fff7ed"; color="#ea580c"; fontcolor="#c2410c"; margin=14;
-    SES  [fillcolor="#fed7aa", color="#ea580c", penwidth=2.6, label=<<b>Session layer</b> (turingfix-session)<br/><font point-size="9">logon / logout · heartbeats · sequence numbers<br/>resend &amp; gap fill · hold queue · schedules · rejects</font>>];
+    SES  [fillcolor="#fed7aa", color="#ea580c", penwidth=2.6, label=<<b>Session layer</b> (flashfix-session)<br/><font point-size="9">logon / logout · heartbeats · sequence numbers<br/>resend &amp; gap fill · hold queue · schedules · rejects</font>>];
     STORE [shape=cylinder, fillcolor="#ffedd5", color="#ea580c", label=<<b>Message store</b><br/><font point-size="9">sent messages · sequence numbers<br/>in memory now · memory-mapped (planned)</font>>];
     VAL  [fillcolor="#ffedd5", color="#ea580c", penwidth=2.2, label=<<b>Dictionaries &amp; validation</b><br/><font point-size="9">FIX 4.0 – 5.0 SP2 · FIXT · Orchestra<br/>required fields · enums · repeating groups<br/>generated typed codecs (codegen, messages-fix44)</font>>];
-    TV   [fillcolor="#ffedd5", color="#ea580c", penwidth=2.2, label=<<b>Text FIX codec</b> (turingfix-tagvalue)<br/><font point-size="9">framer · checksum · SWAR tokenizer<br/>read and write fields in place</font>>];
+    TV   [fillcolor="#ffedd5", color="#ea580c", penwidth=2.2, label=<<b>Text FIX codec</b> (flashfix-tagvalue)<br/><font point-size="9">framer · checksum · SWAR tokenizer<br/>read and write fields in place</font>>];
     BIN  [fillcolor="#ffedd5", color="#ea580c", style="rounded,filled,dashed", label=<<b>Binary FIX codec</b> (planned)<br/><font point-size="9">SBE · SOFH framing<br/>FIXP session layer</font>>];
   }
 
   subgraph cluster_base { label=<<b>Runtime &amp; transport</b>>; fontsize=12; style="rounded"; color="#94a3b8"; fontcolor="#475569"; margin=14;
     NET  [fillcolor="#eef2ff", color="#6366f1", style="rounded,filled,dashed", label=<<b>Transport</b> (planned)<br/><font point-size="9">NIO / busy-poll sockets · TLS<br/>reconnect · failover · back-pressure</font>>];
-    CORE [fillcolor="#eef2ff", color="#6366f1", label=<<b>Core runtime</b> (turingfix-core)<br/><font point-size="9">off-heap buffers · lock-free rings · clocks<br/>decimals · UTC timestamps · primitive maps</font>>];
+    CORE [fillcolor="#eef2ff", color="#6366f1", label=<<b>Core runtime</b> (flashfix-core)<br/><font point-size="9">off-heap buffers · lock-free rings · clocks<br/>decimals · UTC timestamps · primitive maps</font>>];
   }
 
   subgraph cluster_obs { label=<<b>Observability</b>>; fontsize=12; style="rounded"; color="#a78bfa"; fontcolor="#6d28d9"; margin=14;
-    OBS  [fillcolor="#f5f3ff", color="#7c3aed", label=<<b>turingfix-observability</b><br/><font point-size="9">Prometheus metrics · ECS JSON logs<br/>flight recorder (replayable)</font>>];
+    OBS  [fillcolor="#f5f3ff", color="#7c3aed", label=<<b>flashfix-observability</b><br/><font point-size="9">Prometheus metrics · ECS JSON logs<br/>flight recorder (replayable)</font>>];
     DASH [fillcolor="#f5f3ff", color="#7c3aed", label=<<b>Grafana · Kibana</b><br/><font point-size="9">dashboards · FIX message search<br/>(docker compose stack)</font>>];
   }
 

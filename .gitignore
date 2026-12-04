@@ -1,5 +1,5 @@
 # Build trees
-/build*/
+/build/
 /out/
 cmake-build-*/
 # IDEs
@@ -16,6 +16,7 @@ Thumbs.db
 # Gradle
 .gradle/
 build/
+!/build-logic/src/main/kotlin/io/flashfix/build/
 !gradle/wrapper/gradle-wrapper.jar
 *.hprof
 

@@ -16,7 +16,7 @@ The goal is "smaller messages and faster decoding, but fully compliant with the 
 
 ## Decision
 
-Adopt **option 3**. Both QuickFIX XML dictionaries and FIX Orchestra files load into one **Internal Representation (IR)**. `tfxgen` generates from the IR:
+Adopt **option 3**. Both QuickFIX XML dictionaries and FIX Orchestra files load into one **Internal Representation (IR)**. `ffxgen` generates from the IR:
 
 - tagvalue field and message accessors and builders,
 - SBE message schemas and flyweight codecs (SBE ids = FIX tag numbers; semantic types preserved),

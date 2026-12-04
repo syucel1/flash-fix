@@ -16,27 +16,27 @@
 
 ## Layered model
 
-TuringFix is a stack of libraries. Each layer depends only on layers below it (NFR-MNT-01). The wire stack is chosen per session: **tagvalue + FIX session** (blue lane) or **SBE + SOFH + FIXP** (violet lane). Dictionaries, storage and observability serve several layers, so they sit to the side.
+FlashFix is a stack of libraries. Each layer depends only on layers below it (NFR-MNT-01). The wire stack is chosen per session: **tagvalue + FIX session** (blue lane) or **SBE + SOFH + FIXP** (violet lane). Dictionaries, storage and observability serve several layers, so they sit to the side.
 
 <div class="stack">
 <div class="main">
 <div class="layer app"><div class="ln"><b>Application</b><code>user code</code></div><div class="chips"><span class="chip">Order entry / OMS / algo</span><span class="chip">Market-data handlers</span><span class="chip">Generated flyweights &amp; encoders</span></div></div>
 <div class="arrow">▼ callbacks · send() ▲</div>
-<div class="layer api"><div class="ln"><b>Engine API</b><code>io.turingfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings + builder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
-<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>turingfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
+<div class="layer api"><div class="ln"><b>Engine API</b><code>io.flashfix.engine</code></div><div class="chips"><span class="chip">Application (7 callbacks)</span><span class="chip">Session handle</span><span class="chip">Settings + builder</span><span class="chip">Admin API</span><span class="chip">QuickFIX/J shim</span></div></div>
+<div class="layer eng"><div class="ln"><b>Engine runtime</b><code>flashfix-engine</code></div><div class="chips"><span class="chip">Shards (event loops)</span><span class="chip">Session registry</span><span class="chip">Initiator connector</span><span class="chip">Acceptor listener</span><span class="chip">Timing wheel</span><span class="chip">Service thread</span></div></div>
 <div class="split">
-<div class="layer a"><div class="ln"><b>FIX session</b><code>turingfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
-<div class="layer b"><div class="ln"><b>FIXP session</b><code>turingfix-fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
+<div class="layer a"><div class="ln"><b>FIX session</b><code>flashfix-session</code></div><div class="chips"><span class="chip">FIX4 / FIXT / LFIXT profiles</span><span class="chip">Sequence &amp; resend</span><span class="chip">Heartbeats</span><span class="chip">Schedules</span></div></div>
+<div class="layer b"><div class="ln"><b>FIXP session</b><code>flashfix-fixp</code></div><div class="chips"><span class="chip">Negotiate / Establish</span><span class="chip">Recoverable · Idempotent</span><span class="chip">Unsequenced</span><span class="chip">Retransmit</span></div></div>
 </div>
 <div class="split">
-<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>turingfix-tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SWAR / Vector tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
-<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>turingfix-sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
+<div class="layer a"><div class="ln"><b>Tagvalue codec</b><code>flashfix-tagvalue</code></div><div class="chips"><span class="chip">Framer 8/9/10</span><span class="chip">SWAR / Vector tokenizer</span><span class="chip">Validator</span><span class="chip">Writer &amp; templates</span></div></div>
+<div class="layer b"><div class="ln"><b>SBE codec + SOFH</b><code>flashfix-sbe</code></div><div class="chips"><span class="chip">SOFH framer</span><span class="chip">Flyweight decoders</span><span class="chip">Encoders</span><span class="chip">Schema evolution</span></div></div>
 </div>
-<div class="layer trn"><div class="ln"><b>Transport</b><code>turingfix-transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS (SSLEngine)</span><span class="chip">Zero-GC NIO selector</span><span class="chip">Busy-poll</span><span class="chip">Onload (transparent)</span></div></div>
-<div class="layer core"><div class="ln"><b>Core runtime</b><code>turingfix-core</code></div><div class="chips"><span class="chip">Off-heap Bytes (VarHandle / FFM)</span><span class="chip">Object pools</span><span class="chip">SPSC / MPSC rings</span><span class="chip">Primitive collections</span><span class="chip">ASCII views</span><span class="chip">Decimal (long)</span><span class="chip">Clocks</span></div></div>
+<div class="layer trn"><div class="ln"><b>Transport</b><code>flashfix-transport</code></div><div class="chips"><span class="chip">TCP initiator / acceptor sockets</span><span class="chip">FIXS / TLS (SSLEngine)</span><span class="chip">Zero-GC NIO selector</span><span class="chip">Busy-poll</span><span class="chip">Onload (transparent)</span></div></div>
+<div class="layer core"><div class="ln"><b>Core runtime</b><code>flashfix-core</code></div><div class="chips"><span class="chip">Off-heap Bytes (VarHandle / FFM)</span><span class="chip">Object pools</span><span class="chip">SPSC / MPSC rings</span><span class="chip">Primitive collections</span><span class="chip">ASCII views</span><span class="chip">Decimal (long)</span><span class="chip">Clocks</span></div></div>
 </div>
 <div class="side">
-<div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">tfxgen</span></div></div>
+<div class="layer dict"><div class="ln"><b>Dictionaries</b></div><div class="chips"><span class="chip">QuickFIX XML</span><span class="chip">Orchestra</span><span class="chip">Overlays</span><span class="chip">IR</span><span class="chip">ffxgen</span></div></div>
 <div class="layer store"><div class="ln"><b>Store</b></div><div class="chips"><span class="chip">Mapped journal</span><span class="chip">State page</span><span class="chip">Recovery</span><span class="chip">Memory / Null</span></div></div>
 <div class="layer obs"><div class="ln"><b>Observability</b></div><div class="chips"><span class="chip">Binary logs</span><span class="chip">Metrics</span><span class="chip">Histograms</span><span class="chip">JFR · JMX</span><span class="chip">Admin</span></div></div>
 </div>
@@ -49,21 +49,21 @@ Each module is a Gradle subproject producing one JAR and one JPMS module. Packag
 
 | Gradle module | JPMS module / root package | Responsibility | Depends on |
 |---|---|---|---|
-| `turingfix-core` | `io.turingfix.core` | Off-heap `Bytes` (VarHandle / FFM), ASCII views, object pools, SPSC/MPSC rings, primitive collections, clocks, `Decimal`, status codes | — |
-| `turingfix-dict` | `io.turingfix.dict` | Dictionary IR, QuickFIX-XML and Orchestra loaders (StAX), runtime dictionary | core |
-| `turingfix-codegen` (tool + Gradle plugin) | `io.turingfix.codegen` | Code generator: Java field constants, enums, flyweights, builders, dispatchers; SBE schemas | dict |
-| `turingfix-tagvalue` | `io.turingfix.tagvalue` | Framer, SWAR tokenizer, `MessageView`, validator, `MessageWriter`, templates | core, dict |
-| `turingfix-sbe` | `io.turingfix.sbe` | SBE runtime (header, groups, var-data), SOFH framer, schema loader | core, dict |
-| `turingfix-session` | `io.turingfix.session` | Classic FIX session state machine, schedule, sequence management | core, tagvalue |
-| `turingfix-fixp` | `io.turingfix.fixp` | FIXP state machine and session messages | core, sbe |
-| `turingfix-store` | `io.turingfix.store` | `MessageStore` interface, memory store, mapped journal, recovery | core |
-| `turingfix-transport` | `io.turingfix.transport` | Non-blocking NIO channels, zero-GC poller, TLS (`SSLEngine`), connector and listener | core |
-| `turingfix-obs` | `io.turingfix.obs` | Async binary logger, counters, histograms, JFR events, JMX, Prometheus exporter | core |
-| `turingfix-engine` | `io.turingfix.engine` | Shards, registry, initiator/acceptor, settings, application API, admin, warm-up | all of the above |
-| `turingfix-compat-qfj` | `io.turingfix.compat.qfj` (+ `quickfix.*` look-alikes) | QuickFIX/J source-level migration shim | engine |
-| `turingfix-simd` (optional) | `io.turingfix.simd` | Vector API tokenizer (`jdk.incubator.vector`) | tagvalue |
+| `flashfix-core` | `io.flashfix.core` | Off-heap `Bytes` (VarHandle / FFM), ASCII views, object pools, SPSC/MPSC rings, primitive collections, clocks, `Decimal`, status codes | — |
+| `flashfix-dict` | `io.flashfix.dict` | Dictionary IR, QuickFIX-XML and Orchestra loaders (StAX), runtime dictionary | core |
+| `flashfix-codegen` (tool + Gradle plugin) | `io.flashfix.codegen` | Code generator: Java field constants, enums, flyweights, builders, dispatchers; SBE schemas | dict |
+| `flashfix-tagvalue` | `io.flashfix.tagvalue` | Framer, SWAR tokenizer, `MessageView`, validator, `MessageWriter`, templates | core, dict |
+| `flashfix-sbe` | `io.flashfix.sbe` | SBE runtime (header, groups, var-data), SOFH framer, schema loader | core, dict |
+| `flashfix-session` | `io.flashfix.session` | Classic FIX session state machine, schedule, sequence management | core, tagvalue |
+| `flashfix-fixp` | `io.flashfix.fixp` | FIXP state machine and session messages | core, sbe |
+| `flashfix-store` | `io.flashfix.store` | `MessageStore` interface, memory store, mapped journal, recovery | core |
+| `flashfix-transport` | `io.flashfix.transport` | Non-blocking NIO channels, zero-GC poller, TLS (`SSLEngine`), connector and listener | core |
+| `flashfix-obs` | `io.flashfix.obs` | Async binary logger, counters, histograms, JFR events, JMX, Prometheus exporter | core |
+| `flashfix-engine` | `io.flashfix.engine` | Shards, registry, initiator/acceptor, settings, application API, admin, warm-up | all of the above |
+| `flashfix-compat-qfj` | `io.flashfix.compat.qfj` (+ `quickfix.*` look-alikes) | QuickFIX/J source-level migration shim | engine |
+| `flashfix-simd` (optional) | `io.flashfix.simd` | Vector API tokenizer (`jdk.incubator.vector`) | tagvalue |
 
-Generated code (`turingfix-fix44`, `turingfix-fix50sp2`, …) is produced at build time by the `io.turingfix.codegen` Gradle plugin from the dictionaries in `spec/`. Applications depend only on the versions they use.
+Generated code (`flashfix-fix44`, `flashfix-fix50sp2`, …) is produced at build time by the `io.flashfix.codegen` Gradle plugin from the dictionaries in `spec/`. Applications depend only on the versions they use.
 
 ## Threading model summary
 
@@ -185,7 +185,7 @@ Sends from a non-shard thread go into the shard's MPSC **send ring** as a pre-en
 
 Enforced by Gradle module dependencies, JPMS `exports`, and ArchUnit tests in CI:
 
-1. `turingfix-core` depends on nothing in TuringFix and on no third-party library: JDK only.
+1. `flashfix-core` depends on nothing in FlashFix and on no third-party library: JDK only.
 2. Codecs (`tagvalue`, `sbe`) do not know about channels, sessions or threads.
 3. Session state machines (`session`, `fixp`) perform **no I/O and read no clocks**. Time is an input parameter and I/O is an output action. This keeps them deterministic and testable to 100% branch coverage.
 4. `transport` knows bytes and channels, not FIX.

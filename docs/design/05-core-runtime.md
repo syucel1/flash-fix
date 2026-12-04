@@ -3,7 +3,7 @@
 > **Status:** draft v2 (Java rework, design commit 12)\
 > **Satisfies:** NFR-DET-01..05, NFR-LAT-01..03, NFR-THR-01..02, NFR-POR-01..03, ADR-0008, ADR-0009
 
-The core runtime (`turingfix-core`) and the shard loop (in `turingfix-engine`) are the foundation every other layer stands on. Their job is to make the fast path the default path, and to make the zero-GC path the only path.
+The core runtime (`flashfix-core`) and the shard loop (in `flashfix-engine`) are the foundation every other layer stands on. Their job is to make the fast path the default path, and to make the zero-GC path the only path.
 
 ## Zero-GC memory model
 
@@ -38,9 +38,9 @@ Pool exhaustion is never silent (NFR-DET-03). Inbound exhaustion closes the conn
 
 ### Receive buffer
 
-Each connection owns an off-heap **receive buffer** sized from `TFX.RecvBufferSize` (default 256 KiB). It must be at least twice the maximum message size.
+Each connection owns an off-heap **receive buffer** sized from `FFX.RecvBufferSize` (default 256 KiB). It must be at least twice the maximum message size.
 
-The JVM offers no portable way to map the same physical pages twice (the "mirrored ring" trick), so TuringFix uses a **linear buffer with lazy compaction**:
+The JVM offers no portable way to map the same physical pages twice (the "mirrored ring" trick), so FlashFix uses a **linear buffer with lazy compaction**:
 
 ```mermaid
 flowchart LR
@@ -72,8 +72,8 @@ Encoding straight into the send buffer removes the classic encode → copy-to-so
 | `CachedClock` | Snapshot of both clocks taken once per loop iteration | Default for session logic: one clock read per batch, not per message |
 | `ManualClock` | Test clock | Unit, conformance and schedule tests |
 
-- **Calibration drift** is checked every second by the service thread. Drift beyond 50 µs triggers recalibration and a metric (`tfx_clock_drift_ns`).
-- **Timestamp formatting** (`YYYYMMDD-HH:MM:SS.sss[sss[sss]]`) is the most expensive per-message field. TuringFix caches the date and second prefix as pre-rendered ASCII bytes, and rewrites only the sub-second digits, falling back to a full format when the second changes. No `java.time` objects are created. Target cost: < 15 ns per stamp.
+- **Calibration drift** is checked every second by the service thread. Drift beyond 50 µs triggers recalibration and a metric (`ffx_clock_drift_ns`).
+- **Timestamp formatting** (`YYYYMMDD-HH:MM:SS.sss[sss[sss]]`) is the most expensive per-message field. FlashFix caches the date and second prefix as pre-rendered ASCII bytes, and rewrites only the sub-second digits, falling back to a full format when the second changes. No `java.time` objects are created. Target cost: < 15 ns per stamp.
 - Session state machines receive time as an argument (`long nowNanos`) and never read clocks themselves ([Architecture Overview](04-architecture-overview.md#dependency-rules) rule 3).
 
 ## Queues
@@ -98,7 +98,7 @@ Design notes:
 ### Shard loop
 
 ```java
-// Simplified shard loop (turingfix-engine, io.turingfix.engine.internal.Shard)
+// Simplified shard loop (flashfix-engine, io.flashfix.engine.internal.Shard)
 @HotPath
 public void run() {
     while (running) {
@@ -130,7 +130,7 @@ A **hierarchical timing wheel** (256 slots × 4 levels at 1 ms resolution) handl
 
 ### CPU placement and JVM settings
 
-- Shards should run on isolated cores (`isolcpus`, `nohz_full`). Pinning is done with OS tools (`taskset`, cgroups cpusets) or by an optional affinity hook (`TFX.AffinityProvider`), for example backed by the OpenHFT Affinity library supplied by the user. The core adds no native dependency.
+- Shards should run on isolated cores (`isolcpus`, `nohz_full`). Pinning is done with OS tools (`taskset`, cgroups cpusets) or by an optional affinity hook (`FFX.AffinityProvider`), for example backed by the OpenHFT Affinity library supplied by the user. The core adds no native dependency.
 - Pools and buffers for a shard's sessions are allocated **on the shard thread** during start-up, so first-touch NUMA placement puts them on the local node.
 - Recommended JVM flags (documented and checked at start-up with warnings):
 
@@ -148,14 +148,14 @@ A **hierarchical timing wheel** (256 slots × 4 levels at 1 ms resolution) handl
 
 ### Session → shard assignment
 
-Sessions are assigned at start-up by configuration (`TFX.Shard=<n>`) or round-robin. Acceptor connections are accepted by a listener on the service thread, matched to a session by Logon contents, and the channel is then **handed over to the owning shard** through a control ring. After hand-over, the shard performs all reads and writes on the channel.
+Sessions are assigned at start-up by configuration (`FFX.Shard=<n>`) or round-robin. Acceptor connections are accepted by a listener on the service thread, matched to a session by Logon contents, and the channel is then **handed over to the owning shard** through a control ring. After hand-over, the shard performs all reads and writes on the channel.
 
 ## Error handling
 
 Details are in [ADR-0008](adr/0008-zero-gc-programming-model.md). In summary:
 
-- Hot-path methods return an `int` or `long` **status** (≥ 0 success or a value; < 0 an error code from `io.turingfix.core.Status`). Detail, such as the offending tag, goes into a per-thread reusable `ErrorInfo` flyweight.
-- Exceptions are used only for programming errors, start-up and configuration failures, and tools. A shard thread catches anything that escapes a callback at the loop boundary: the affected session is disconnected, the event is logged, and the shard continues (or the process halts, if `TFX.OnCallbackException=halt`).
+- Hot-path methods return an `int` or `long` **status** (≥ 0 success or a value; < 0 an error code from `io.flashfix.core.Status`). Detail, such as the offending tag, goes into a per-thread reusable `ErrorInfo` flyweight.
+- Exceptions are used only for programming errors, start-up and configuration failures, and tools. A shard thread catches anything that escapes a callback at the loop boundary: the affected session is disconnected, the event is logged, and the shard continues (or the process halts, if `FFX.OnCallbackException=halt`).
 - Protocol errors (bad checksum, missing required field, sequence too low) are **values**. The session state machine decides on Reject, Logout or disconnect, as the specification requires.
 
 ## Fixed-point decimal

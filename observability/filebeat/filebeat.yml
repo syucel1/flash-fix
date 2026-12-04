@@ -1,10 +1,10 @@
-# Ships TuringFix's ECS NDJSON logs to Elasticsearch.
+# Ships FlashFix's ECS NDJSON logs to Elasticsearch.
 # The engine writes one JSON document per line (MessageLogFile); rolled files (name.1.ndjson ...)
 # are followed by file identity, so nothing is shipped twice.
 
 filebeat.inputs:
   - type: filestream
-    id: turingfix-logs
+    id: flashfix-logs
     paths:
       - /logs/*.ndjson
     prospector.scanner.check_interval: 1s
@@ -27,9 +27,9 @@ setup.template.enabled: false
 
 output.elasticsearch:
   hosts: ["http://elasticsearch:9200"]
-  # turingfix-turingfix.messages-2026.12.01 / turingfix-turingfix.events-...
-  index: "turingfix-%{[event.dataset]}-%{+yyyy.MM.dd}"
-  pipeline: turingfix
+  # flashfix-flashfix.messages-2026.12.01 / flashfix-flashfix.events-...
+  index: "flashfix-%{[event.dataset]}-%{+yyyy.MM.dd}"
+  pipeline: flashfix
   bulk_max_size: 2048
   compression_level: 1
 

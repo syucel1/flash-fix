@@ -26,8 +26,8 @@
 | **Gap fill** | A SequenceReset(4) with GapFillFlag(123)=Y, telling the peer to skip sequence numbers that will not be resent (typically admin messages). |
 | **Hot path** | Code executed per message on the latency-critical thread. Subject to the no-alloc, no-lock, no-syscall rules. |
 | **Initiator** | The side of a FIX session that connects and sends the first Logon; usually the buy side. |
-| **IR** | Internal Representation: TuringFix's normalised in-memory model of a dictionary, produced from QuickFIX XML or Orchestra. |
-| **Journal** | TuringFix's append-only memory-mapped log of outbound messages and session events, used for resends and recovery. |
+| **IR** | Internal Representation: FlashFix's normalised in-memory model of a dictionary, produced from QuickFIX XML or Orchestra. |
+| **Journal** | FlashFix's append-only memory-mapped log of outbound messages and session events, used for resends and recovery. |
 | **Kernel bypass** | Networking that avoids the OS kernel on the data path (e.g. Solarflare Onload, TCPDirect, ef_vi, DPDK). |
 | **Orchestra** | FIX Orchestra: the standard for machine-readable rules of engagement (messages, fields, code sets, workflows). |
 | **PossDupFlag** | Tag 43. Marks a message as a possible duplicate (resent). Must carry OrigSendingTime(122). |
@@ -36,11 +36,11 @@
 | **SBE** | Simple Binary Encoding: the FIX binary encoding with fixed field offsets and schema-driven layout. |
 | **Sequence number** | MsgSeqNum (34). Per-direction counter used to detect loss and duplication. |
 | **Session ID** | The identity of a FIX session: BeginString + SenderCompID + TargetCompID (+ optional sub/location IDs and qualifier). |
-| **Shard** | A TuringFix execution unit: one thread that owns a set of sessions and their sockets, run to completion. |
+| **Shard** | A FlashFix execution unit: one thread that owns a set of sessions and their sockets, run to completion. |
 | **SOFH** | Simple Open Framing Header: a 6-byte header giving message length and encoding type. |
 | **SOH** | Start-of-header byte (`0x01`): the field delimiter in tagvalue encoding. |
 | **Tagvalue** | The classic FIX ASCII encoding `tag=value<SOH>`, standardised as ISO 3531-1. |
 | **Template (outbound)** | A pre-serialised message in which only variable fields are patched before sending. |
 | **Warm-up** | Driving every hot path with synthetic traffic at start-up so the JIT compiles it and pools reach steady size before real sessions start. |
-| **Zero GC** | A steady state in which no objects are allocated, so the garbage collector never runs. TuringFix's goal on every shard thread after warm-up. |
+| **Zero GC** | A steady state in which no objects are allocated, so the garbage collector never runs. FlashFix's goal on every shard thread after warm-up. |
 | **Zero-copy view** | A view (flyweight) referring to fields inside the receive buffer instead of copying them. |

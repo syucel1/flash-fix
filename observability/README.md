@@ -1,13 +1,13 @@
-# TuringFix observability stack
+# FlashFix observability stack
 
-Everything needed to watch a TuringFix engine locally: Prometheus and Grafana for metrics,
+Everything needed to watch a FlashFix engine locally: Prometheus and Grafana for metrics,
 Filebeat, Elasticsearch and Kibana for the FIX message log.
 
 ```
 engine ──/metrics──────────────▶ Prometheus ──▶ Grafana (metrics + log panel)
    │                                                ▲
    └─ logs/*.ndjson (ECS) ──▶ Filebeat ──▶ Elasticsearch ──▶ Kibana
-   └─ recordings/*.tfxr (binary flight recorder) ──▶ RecordingTool / --ndjson export
+   └─ recordings/*.ffxr (binary flight recorder) ──▶ RecordingTool / --ndjson export
 ```
 
 ## Quick start
@@ -15,13 +15,13 @@ engine ──/metrics──────────────▶ Prometheus �
 ```bash
 cd observability
 docker compose up -d                                    # ~1 min until Kibana is ready
-cd .. && ./gradlew :turingfix-observability:runDemo     # 500 orders/s of demo traffic
+cd .. && ./gradlew :flashfix-observability:runDemo     # 500 orders/s of demo traffic
 ```
 
 | | URL | |
 |---|---|---|
-| Grafana | http://localhost:3000 | admin / admin, opens on *TuringFix - engine overview* |
-| Kibana | http://localhost:5601 | Dashboards → *TuringFix - FIX log* |
+| Grafana | http://localhost:3000 | admin / admin, opens on *FlashFix - engine overview* |
+| Kibana | http://localhost:5601 | Dashboards → *FlashFix - FIX log* |
 | Prometheus | http://localhost:9090 | Alerts tab shows the rules from `prometheus/alerts.yml` |
 | Engine metrics | http://localhost:9464/metrics | the raw Prometheus text |
 
@@ -34,13 +34,13 @@ Observability is configured with the usual session-settings keys:
 
 ```ini
 [DEFAULT]
-ServiceName=turingfix
+ServiceName=flashfix
 NodeName=ldn-engine-1
 MetricsPort=9464
-MessageLogFile=/var/log/turingfix/turingfix-messages.ndjson
+MessageLogFile=/var/log/flashfix/flashfix-messages.ndjson
 MessageLogMaxBytes=256m
 MessageLogMaxFiles=10
-RecordingDirectory=/var/lib/turingfix/recordings
+RecordingDirectory=/var/lib/flashfix/recordings
 RecordingSegmentSize=64m
 RecordingMaxSegments=32
 ```
@@ -50,18 +50,18 @@ RecordingMaxSegments=32
 | Path | |
 |---|---|
 | `docker-compose.yml` | Elasticsearch, Kibana, Filebeat, Prometheus, Grafana and a one-shot `setup` |
-| `elasticsearch/index-template.json` | mappings for `turingfix-*`: ECS fields plus `fix.*`; `fix.fields` is `flattened` |
+| `elasticsearch/index-template.json` | mappings for `flashfix-*`: ECS fields plus `fix.*`; `fix.fields` is `flattened` |
 | `elasticsearch/ingest-pipeline.json` | adds `event.ingested` and `fix.route`, tidies Filebeat fields |
 | `elasticsearch/ilm-policy.json` | merge after 2 days, delete after 30 |
 | `filebeat/filebeat.yml` | `filestream` + `ndjson` parser, one index per dataset per day |
-| `logstash/pipeline/turingfix.conf` | optional Filebeat → Logstash → Elasticsearch route |
-| `kibana/turingfix-saved-objects.ndjson` | data view, saved searches (messages, rejects, events, failures, order flow), dashboard |
+| `logstash/pipeline/flashfix.conf` | optional Filebeat → Logstash → Elasticsearch route |
+| `kibana/flashfix-saved-objects.ndjson` | data view, saved searches (messages, rejects, events, failures, order flow), dashboard |
 | `prometheus/prometheus.yml`, `alerts.yml` | scrape config and alert rules |
 | `grafana/` | provisioned datasources and the *engine overview* and *latency* dashboards |
 
 ## Metrics
 
-All names are prefixed `turingfix_` and carry a `node` label.
+All names are prefixed `flashfix_` and carry a `node` label.
 
 | Metric | Type | Labels |
 |---|---|---|
@@ -83,8 +83,8 @@ All names are prefixed `turingfix_` and carry a `node` label.
 
 ## Log documents
 
-One ECS 8.11 document per line. `event.dataset` is `turingfix.messages` for FIX messages and
-`turingfix.events` for session events (state changes, rejects, gaps, errors). Useful KQL:
+One ECS 8.11 document per line. `event.dataset` is `flashfix.messages` for FIX messages and
+`flashfix.events` for session events (state changes, rejects, gaps, errors). Useful KQL:
 
 ```
 event.action:"reject" and fix.reject.ref_tag:54
@@ -98,8 +98,8 @@ fix.raw:*35=G*
 The flight recorder keeps a compact binary copy of every message and event:
 
 ```bash
-java -cp ... io.turingfix.observability.recording.RecordingTool recordings/ --session 1 --type REJECT
-java -cp ... io.turingfix.observability.recording.RecordingTool recordings/ --ndjson --dictionary FIX44 > replay.ndjson
+java -cp ... io.flashfix.observability.recording.RecordingTool recordings/ --session 1 --type REJECT
+java -cp ... io.flashfix.observability.recording.RecordingTool recordings/ --ndjson --dictionary FIX44 > replay.ndjson
 ```
 
 The NDJSON export produces the same documents as the live log, so a recording can be loaded into

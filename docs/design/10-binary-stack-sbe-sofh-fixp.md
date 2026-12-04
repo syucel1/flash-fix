@@ -13,7 +13,7 @@ Tagvalue is fixed by ISO 3531-1. It is human-readable, but every field repeats i
 | Framing | **SOFH** (Simple Open Framing Header) | 8/9/10 framing | 6-byte header with length and encoding type; no checksum scan |
 | Session | **FIXP** (FIX Performance Session Layer) | FIX session (FIXT) | Lightweight; delivery guarantees chosen per flow; implicit sequence numbers |
 
-This is how TuringFix makes messages **smaller and faster while remaining fully standards-compliant** (G4).
+This is how FlashFix makes messages **smaller and faster while remaining fully standards-compliant** (G4).
 
 **Illustrative size comparison** (to be measured precisely in M7; layouts from the generated FIX 4.4 SBE schema):
 
@@ -69,7 +69,7 @@ An SBE message is a **message header**, a **fixed-size root block**, then zero o
 
 ### Mapping FIX semantics to SBE (FR-DIC-06)
 
-For dictionaries that originate as tagvalue (FIX 4.4, FIX 5.0 SP2, dialects), `tfxgen` derives an SBE schema:
+For dictionaries that originate as tagvalue (FIX 4.4, FIX 5.0 SP2, dialects), `ffxgen` derives an SBE schema:
 
 | FIX type | SBE encoding | Default layout rule |
 |---|---|---|
@@ -89,11 +89,11 @@ For dictionaries that originate as tagvalue (FIX 4.4, FIX 5.0 SP2, dialects), `t
 
 ### One application, two wire stacks (FR-BIN-05)
 
-Generated code provides a **wire-agnostic interface** per message (`io.turingfix.fix44.NewOrderSingle`), implemented by both the tagvalue flyweight (`NewOrderSingleDecoder`) and the SBE flyweight (`NewOrderSingleSbeDecoder`). Application handlers are written against the interface. Each session uses only one implementation, so the call site stays monomorphic in practice and C2 inlines it. Switching a session from `Protocol=FIX` to `Protocol=FIXP-SBE` is a configuration change.
+Generated code provides a **wire-agnostic interface** per message (`io.flashfix.fix44.NewOrderSingle`), implemented by both the tagvalue flyweight (`NewOrderSingleDecoder`) and the SBE flyweight (`NewOrderSingleSbeDecoder`). Application handlers are written against the interface. Each session uses only one implementation, so the call site stays monomorphic in practice and C2 inlines it. Switching a session from `Protocol=FIX` to `Protocol=FIXP-SBE` is a configuration change.
 
 ## FIXP session
 
-FIXP (version 1.1) is implemented in `turingfix-fixp` as a sans-I/O state machine, exactly like the [FIX session layer](08-session-layer.md#design-principle-a-sans-io-state-machine).
+FIXP (version 1.1) is implemented in `flashfix-fixp` as a sans-I/O state machine, exactly like the [FIX session layer](08-session-layer.md#design-principle-a-sans-io-state-machine).
 
 ### Flow types
 
@@ -152,7 +152,7 @@ FIXP flows reuse the [journal](09-persistence-and-recovery.md#journal-format-def
 
 | Profile | Stack | Notes | Priority |
 |---|---|---|---|
-| `fixp-generic` | SOFH + SBE + FIXP 1.1 | Standard behaviour; TuringFix-to-TuringFix and conformance tests | M7 |
+| `fixp-generic` | SOFH + SBE + FIXP 1.1 | Standard behaviour; FlashFix-to-FlashFix and conformance tests | M7 |
 | `cme-ilink3` | SOFH (venue-flavoured) + SBE + FIXP variant | HMAC-signed Negotiate/Establish; explicit sequence numbers in business messages | post-1.0 (C) |
 | `b3-boe` | SOFH + SBE + FIXP variant | Binary EntryPoint | post-1.0 (C) |
 

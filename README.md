@@ -1,6 +1,6 @@
-# turing-fix
+# flash-fix
 
-**TuringFix — FIX at machine speed.**
+**FlashFix — FIX at machine speed.**
 
 ## What it is
 
@@ -20,7 +20,7 @@ rather than bytes on a socket. It:
 - **stores what it sent** so it can replay it after a disconnect;
 - opens and closes sessions on a **schedule** (for example 08:00–17:00 London, Monday to Friday).
 
-TuringFix is a FIX engine for **Java 21+**.
+FlashFix is a FIX engine for **Java 21+**.
 
 ## Why another FIX engine
 
@@ -29,7 +29,7 @@ not built for speed: it creates lots of short-lived objects for every message, a
 garbage collector has to stop and clean them up. Those pauses show up as unpredictable delays,
 which is exactly what a trading system can't afford.
 
-TuringFix aims for:
+FlashFix aims for:
 
 - **the same coverage as QuickFIX/J** — FIX 4.0 to 5.0 SP2, FIXT 1.1 and FIX Latest — and the
   same settings files, so switching over is straightforward;
@@ -87,7 +87,7 @@ tested quickly and deterministically, without a network.
 |---|---|
 | Markdown (source of truth) | [`docs/design/`](docs/design/00-index.md) |
 | HTML site (navigable) | `docs/site/index.html`: open it locally in a browser |
-| PDF (single document) | [`docs/pdf/TuringFix-Design.pdf`](docs/pdf/TuringFix-Design.pdf) |
+| PDF (single document) | [`docs/pdf/FlashFix-Design.pdf`](docs/pdf/FlashFix-Design.pdf) |
 
 To rebuild the HTML and PDF after editing the Markdown:
 
@@ -113,7 +113,7 @@ Filebeat, Elasticsearch and Kibana for the FIX message log:
 
 ```bash
 cd observability && docker compose up -d
-./gradlew :turingfix-observability:runDemo   # demo traffic for the dashboards
+./gradlew :flashfix-observability:runDemo   # demo traffic for the dashboards
 ```
 
 See `observability/README.md` for the metrics, log format and settings.
@@ -122,14 +122,14 @@ See `observability/README.md` for the metrics, log format and settings.
 
 ```
 build-logic/               Gradle convention plugins shared by all modules
-turingfix-core/            core runtime (buffers, rings, clocks, decimals)
-turingfix-testkit/         zero-GC test harness (allocation guard, hot-path rules)
-turingfix-tagvalue/        tagvalue codec: framer, tokenizers, reader, writer
-turingfix-dictionary/      dictionaries, Orchestra, validation, .tfxd files
-turingfix-codegen/         decoder/encoder generator
-turingfix-messages-fix44/  generated FIX 4.4 codecs
-turingfix-session/         session layer: logon, heartbeats, sequencing, resend, schedules
-turingfix-observability/   metrics, Prometheus endpoint, flight recorder, ECS logs
+flashfix-core/            core runtime (buffers, rings, clocks, decimals)
+flashfix-testkit/         zero-GC test harness (allocation guard, hot-path rules)
+flashfix-tagvalue/        tagvalue codec: framer, tokenizers, reader, writer
+flashfix-dictionary/      dictionaries, Orchestra, validation, .ffxd files
+flashfix-codegen/         decoder/encoder generator
+flashfix-messages-fix44/  generated FIX 4.4 codecs
+flashfix-session/         session layer: logon, heartbeats, sequencing, resend, schedules
+flashfix-observability/   metrics, Prometheus endpoint, flight recorder, ECS logs
 observability/             docker-compose stack: Elasticsearch, Kibana, Filebeat, Prometheus, Grafana
 docs/design/               design documents (Markdown) + toc.txt navigation order
 docs/site/                 generated HTML site

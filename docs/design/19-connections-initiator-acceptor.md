@@ -9,8 +9,8 @@ Every FIX session starts with a TCP connection. An **initiator** (connector) dia
 
 | | Initiator (connector) | Acceptor |
 |---|---|---|
-| Who opens TCP | TuringFix | Counterparty |
-| Who sends the first Logon | TuringFix | Counterparty; TuringFix replies |
+| Who opens TCP | FlashFix | Counterparty |
+| Who sends the first Logon | FlashFix | Counterparty; FlashFix replies |
 | Session known before connect? | Yes (from configuration) | Only after reading the Logon (CompIDs) |
 | Where the channel is born | Service thread (`Connector`) | Service thread (`Listener`) |
 | Hand-over to shard carries | `SocketChannel` (+ `SSLEngine`) | `SocketChannel` (+ `SSLEngine`) + **already-read Logon bytes** |
@@ -118,7 +118,7 @@ sequenceDiagram
     B--xSV: timeout
     SV-->>SH: failed (all hosts tried)
     SH->>SH: arm reconnect timer: interval × 2^attempt, capped, ± jitter
-    Note over SH: Disconnected, metric tfx_disconnects_total (connect_failed)
+    Note over SH: Disconnected, metric ffx_disconnects_total (connect_failed)
     SH->>SV: connect request (timer fired)
     SV->>P: connect()
     P-->>SV: connected

@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ADR-0004: Error handling without exceptions on the hot path · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>ADR-0004: Error handling without exceptions on the hot path · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="../index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="../index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Delivery</span><span class="crumb-sep">/</span>ADR-0004: Error handling without exceptions on the hot path</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="../00-index.html">TuringFix Design</a></li>
+<li><a href="../00-index.html">FlashFix Design</a></li>
 <li><a href="../01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="../02-requirements.html">Requirements</a></li>
 <li><a href="../03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="../roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="../adr/README.html">Architecture Decision Records</a></li>
-<li><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="../adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="../adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="../adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li class="current"><a href="../adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="../adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="../adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="../adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="../adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="../adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -117,7 +117,7 @@ with a compact <code>Error</code> type.</li>
 <h2 id="decision">Decision</h2>
 <ul>
 <li>Hot-path APIs return
-<code>tfx::Expected&lt;T, tfx::Error&gt;</code>. <code>Error</code> is a
+<code>ffx::Expected&lt;T, ffx::Error&gt;</code>. <code>Error</code> is a
 trivially copyable 8-byte value: a 16-bit category, a 16-bit code and a
 32-bit detail (usually the offending tag). Static context strings are
 looked up by code.</li>
@@ -136,7 +136,7 @@ configurable policy may abort the process instead.</li>
 <ul>
 <li><code>[[nodiscard]]</code> on every <code>Expected</code>-returning
 function prevents ignored errors.</li>
-<li><code>tfx::Expected</code> is replaced by <code>std::expected</code>
+<li><code>ffx::Expected</code> is replaced by <code>std::expected</code>
 via an alias when C++23 becomes the baseline.</li>
 <li>Users porting from QuickFIX get the exception-style API through the
 compat shim, and pay its cost only there.</li>

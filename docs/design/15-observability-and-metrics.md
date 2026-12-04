@@ -33,7 +33,7 @@ flowchart LR
 
 ### How
 
-- The shard writes a record `{type, session, ts, len, bytes}` to its log ring with a single bulk copy into off-heap memory. If the ring is full, the record is **dropped and counted** (`tfx_log_dropped_total`). Logging never blocks trading. `TFX.LogPolicy=block` exists for compliance environments that prefer stalling to loss.
+- The shard writes a record `{type, session, ts, len, bytes}` to its log ring with a single bulk copy into off-heap memory. If the ring is full, the record is **dropped and counted** (`ffx_log_dropped_total`). Logging never blocks trading. `FFX.LogPolicy=block` exists for compliance environments that prefer stalling to loss.
 - The service thread writes binary log segments (same record framing as the journal) and, if `FileLogPath` is set, QuickFIX-compatible text files: `<SessionID>.messages.current.log` and `<SessionID>.event.current.log`. Existing log-scraping tools keep working.
 - Event messages are **format strings plus arguments** recorded as IDs and raw values, formatted later on the service thread (the NanoLog / Chronicle-style "deferred formatting" approach). Recording costs about 20–40 ns and allocates nothing; no SLF4J or `String` work happens on the shard.
 - Password fields are masked at formatting time ([Security](12-security.md#secrets-handling-nfr-sec-02)).
@@ -41,33 +41,33 @@ flowchart LR
 
 ## Metrics
 
-Per-session counters and gauges live in an **off-heap counters region** (one padded 64-byte slot per counter), owned by the shard and **written with `VarHandle.setOpaque` / plain-ordered stores**. The service thread reads them periodically with `getOpaque`; no locks are used. Because the region can be a memory-mapped file (`TFX.CountersFile`), an external process (`tfxadmin stat`) can read live counters without touching the JVM, in the style of Aeron's `AeronStat`.
+Per-session counters and gauges live in an **off-heap counters region** (one padded 64-byte slot per counter), owned by the shard and **written with `VarHandle.setOpaque` / plain-ordered stores**. The service thread reads them periodically with `getOpaque`; no locks are used. Because the region can be a memory-mapped file (`FFX.CountersFile`), an external process (`ffxadmin stat`) can read live counters without touching the JVM, in the style of Aeron's `AeronStat`.
 
 | Metric | Type | Labels |
 |---|---|---|
-| `tfx_messages_total` | counter | session, direction, msg_type (bounded cardinality: top 32 types + "other") |
-| `tfx_bytes_total` | counter | session, direction |
-| `tfx_session_state` | gauge | session |
-| `tfx_seq_next_sender`, `tfx_seq_next_target` | gauge | session |
-| `tfx_gaps_total`, `tfx_resend_requests_total`, `tfx_messages_resent_total`, `tfx_gap_fills_total` | counter | session, direction |
-| `tfx_rejects_total` | counter | session, direction, reason |
-| `tfx_heartbeat_timeouts_total`, `tfx_disconnects_total` | counter | session, reason |
-| `tfx_garbled_total` | counter | session |
-| `tfx_send_ring_bytes`, `tfx_hold_queue_depth` | gauge | session |
-| `tfx_backpressure_total`, `tfx_slow_consumer` | counter / gauge | session |
-| `tfx_shard_loop_iterations_total`, `tfx_shard_busy_ratio` | counter / gauge | shard |
-| `tfx_callback_duration_max_ns` | gauge | shard (watchdog for blocking apps) |
-| `tfx_log_dropped_total`, `tfx_journal_sync_lag_ms` | counter / gauge | shard |
-| `tfx_clock_drift_ns` | gauge | process |
-| `tfx_gc_count`, `tfx_gc_pause_ms_total` | counter | process, collector (should stay flat after warm-up) |
-| `tfx_allocated_bytes` | gauge | shard thread (`ThreadMXBean`, sampled by the service thread; must stay flat) |
-| `tfx_safepoint_time_ms_total` | counter | process (from JFR `SafepointBegin`/`End`) |
+| `ffx_messages_total` | counter | session, direction, msg_type (bounded cardinality: top 32 types + "other") |
+| `ffx_bytes_total` | counter | session, direction |
+| `ffx_session_state` | gauge | session |
+| `ffx_seq_next_sender`, `ffx_seq_next_target` | gauge | session |
+| `ffx_gaps_total`, `ffx_resend_requests_total`, `ffx_messages_resent_total`, `ffx_gap_fills_total` | counter | session, direction |
+| `ffx_rejects_total` | counter | session, direction, reason |
+| `ffx_heartbeat_timeouts_total`, `ffx_disconnects_total` | counter | session, reason |
+| `ffx_garbled_total` | counter | session |
+| `ffx_send_ring_bytes`, `ffx_hold_queue_depth` | gauge | session |
+| `ffx_backpressure_total`, `ffx_slow_consumer` | counter / gauge | session |
+| `ffx_shard_loop_iterations_total`, `ffx_shard_busy_ratio` | counter / gauge | shard |
+| `ffx_callback_duration_max_ns` | gauge | shard (watchdog for blocking apps) |
+| `ffx_log_dropped_total`, `ffx_journal_sync_lag_ms` | counter / gauge | shard |
+| `ffx_clock_drift_ns` | gauge | process |
+| `ffx_gc_count`, `ffx_gc_pause_ms_total` | counter | process, collector (should stay flat after warm-up) |
+| `ffx_allocated_bytes` | gauge | shard thread (`ThreadMXBean`, sampled by the service thread; must stay flat) |
+| `ffx_safepoint_time_ms_total` | counter | process (from JFR `SafepointBegin`/`End`) |
 
-Export: Prometheus text format on `TFX.Metrics.Listen` (FR-OBS-05), plus a JSON snapshot through the admin interface.
+Export: Prometheus text format on `FFX.Metrics.Listen` (FR-OBS-05), plus a JSON snapshot through the admin interface.
 
 ## Latency histograms
 
-TuringFix measures itself (FR-OBS-03) with pre-allocated histograms: an in-house log-linear histogram by default, or HdrHistogram through the optional `turingfix-obs-hdr` module (3 significant digits, 1 ns – 10 s range). Recording never allocates:
+FlashFix measures itself (FR-OBS-03) with pre-allocated histograms: an in-house log-linear histogram by default, or HdrHistogram through the optional `flashfix-obs-hdr` module (3 significant digits, 1 ns – 10 s range). Recording never allocates:
 
 | Histogram | Start | End |
 |---|---|---|
@@ -78,18 +78,18 @@ TuringFix measures itself (FR-OBS-03) with pre-allocated histograms: an in-house
 | `outbound` | `send()` called | `channel.write()` returned |
 | `tick_to_trade` (opt.) | Inbound read | First outbound send caused within the callback |
 
-- Timestamps come from `System.nanoTime()`, and each sample is one call (~20 ns). Sampling is configurable (`TFX.LatencySampling=1/1|1/16|off`) to bound overhead.
+- Timestamps come from `System.nanoTime()`, and each sample is one call (~20 ns). Sampling is configurable (`FFX.LatencySampling=1/1|1/16|off`) to bound overhead.
 - Each shard records into its own histogram. The service thread swaps and merges histograms on an interval (double buffering, no locks), so they never contend.
-- Histograms are exposed as Prometheus summaries (p50, p90, p99, p99.9, p99.99, max), dumped on shutdown, and readable with `tfxadmin latency`.
+- Histograms are exposed as Prometheus summaries (p50, p90, p99, p99.9, p99.99, max), dumped on shutdown, and readable with `ffxadmin latency`.
 
 ## JFR and GC evidence
 
-- TuringFix defines **custom JFR events** (`io.turingfix.SessionLogon`, `SessionLogout`, `SequenceGap`, `ResendCompleted`, `SlowConsumer`, `Backpressure`), committed from the service thread from shard event records. They are never emitted per message, so continuous JFR recording in production is cheap.
-- The service thread subscribes to JDK events (`jdk.GarbageCollection`, `jdk.SafepointBegin`, `jdk.ObjectAllocationSample`) through a JFR `RecordingStream`. Any GC or allocation sample attributed to a shard thread after warm-up raises a **zero-GC violation** event, increments `tfx_zero_gc_violations_total` and is logged with the allocation stack trace. That is the production counterpart of the CI allocation tests.
+- FlashFix defines **custom JFR events** (`io.flashfix.SessionLogon`, `SessionLogout`, `SequenceGap`, `ResendCompleted`, `SlowConsumer`, `Backpressure`), committed from the service thread from shard event records. They are never emitted per message, so continuous JFR recording in production is cheap.
+- The service thread subscribes to JDK events (`jdk.GarbageCollection`, `jdk.SafepointBegin`, `jdk.ObjectAllocationSample`) through a JFR `RecordingStream`. Any GC or allocation sample attributed to a shard thread after warm-up raises a **zero-GC violation** event, increments `ffx_zero_gc_violations_total` and is logged with the allocation stack trace. That is the production counterpart of the CI allocation tests.
 
 ## Admin interface
 
-Two front ends, both served by the service thread: **JMX MBeans** (one per session plus one for the engine, compatible in spirit with `quickfixj-jmx`), and a small request/response protocol on `TFX.Admin.Listen` (localhost TCP or a Unix-domain socket via `UnixDomainSocketAddress`; JSON lines). Commands that change session state are forwarded to the owning shard through its control ring and executed there, so session state remains single-writer.
+Two front ends, both served by the service thread: **JMX MBeans** (one per session plus one for the engine, compatible in spirit with `quickfixj-jmx`), and a small request/response protocol on `FFX.Admin.Listen` (localhost TCP or a Unix-domain socket via `UnixDomainSocketAddress`; JSON lines). Commands that change session state are forwarded to the owning shard through its control ring and executed there, so session state remains single-writer.
 
 | Command | Effect |
 |---|---|
@@ -102,14 +102,14 @@ Two front ends, both served by the service thread: **JMX MBeans** (one per sessi
 | `log-level <component> <level>` | Adjust event log verbosity |
 | `metrics` / `latency` | Snapshots |
 
-`tfxadmin` is the CLI client. The same API is available in-process via `Engine.admin()`, and through JMX for tools such as JConsole or JDK Mission Control.
+`ffxadmin` is the CLI client. The same API is available in-process via `Engine.admin()`, and through JMX for tools such as JConsole or JDK Mission Control.
 
 ## Tooling
 
 | Tool | Purpose |
 |---|---|
-| `tfxlog` | Decode binary logs and journals to text, JSON or a pretty view; filter by session, MsgType, time or tag value; follow mode (`-f`) |
-| `tfxadmin` | Admin CLI; also `config check` for offline validation |
-| `tfxsim` | Scriptable initiator/acceptor simulator for testing counterparties and load |
-| `tfxbench` | Benchmark driver ([Performance Engineering](17-performance-engineering.md)) |
-| `tfxgen` | Code generator ([Dictionaries and Code Generation](06-dictionary-and-codegen.md)) |
+| `ffxlog` | Decode binary logs and journals to text, JSON or a pretty view; filter by session, MsgType, time or tag value; follow mode (`-f`) |
+| `ffxadmin` | Admin CLI; also `config check` for offline validation |
+| `ffxsim` | Scriptable initiator/acceptor simulator for testing counterparties and load |
+| `ffxbench` | Benchmark driver ([Performance Engineering](17-performance-engineering.md)) |
+| `ffxgen` | Code generator ([Dictionaries and Code Generation](06-dictionary-and-codegen.md)) |

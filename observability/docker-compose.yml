@@ -1,7 +1,7 @@
-# Local observability stack for TuringFix.
+# Local observability stack for FlashFix.
 #
 #   docker compose up -d                                  # start everything
-#   ./gradlew :turingfix-observability:runDemo            # generate traffic (optional)
+#   ./gradlew :flashfix-observability:runDemo            # generate traffic (optional)
 #
 #   Grafana        http://localhost:3000   (admin / admin)
 #   Kibana         http://localhost:5601
@@ -12,7 +12,7 @@
 # The engine runs on the host; Prometheus scrapes it at host.docker.internal:9464 and Filebeat
 # reads its NDJSON logs from ./logs.
 
-name: turingfix-observability
+name: flashfix-observability
 
 x-elastic-version: &elastic-version 8.15.3
 
@@ -96,7 +96,7 @@ services:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/turingfix-overview.json
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/flashfix-overview.json
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro

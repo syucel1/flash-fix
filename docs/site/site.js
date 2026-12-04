@@ -5,7 +5,7 @@
   if (tbtn) tbtn.addEventListener("click", function () {
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);
-    try { localStorage.setItem("tfx-theme", next); } catch (e) {}
+    try { localStorage.setItem("ffx-theme", next); } catch (e) {}
   });
   // Mobile navigation.
   var nbtn = document.querySelector(".navtoggle");

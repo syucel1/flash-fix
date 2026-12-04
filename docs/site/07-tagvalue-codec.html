@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tagvalue Codec · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Tagvalue Codec · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Protocol</span><span class="crumb-sep">/</span>Tagvalue Codec</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -112,9 +112,9 @@ budget</a></li>
 <strong>Satisfies:</strong> FR-COD-01..10, NFR-LAT-01, NFR-DET-01,
 NFR-SEC-01, NFR-REL-02</p>
 </blockquote>
-<p>The tagvalue codec (<code>turingfix-tagvalue</code>) turns bytes into
+<p>The tagvalue codec (<code>flashfix-tagvalue</code>) turns bytes into
 validated, zero-copy message views and builds outbound messages directly
-into the send buffer. It is the most latency-critical code in TuringFix.
+into the send buffer. It is the most latency-critical code in FlashFix.
 The budget is <strong>≤ 250 ns</strong> to decode and validate a
 ~200-byte ExecutionReport on C2-compiled code, with <strong>zero
 allocation</strong> (NFR-LAT-01, NFR-DET-01).</p>
@@ -205,7 +205,7 @@ spans; build the top-level lookup index</td>
 arrays</strong> per connection decode context. There are no objects per
 field:</p>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.tagvalue.internal.FieldIndex — allocated once per connection</span></span>
+class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.flashfix.tagvalue.internal.FieldIndex — allocated once per connection</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="dt">final</span> <span class="dt">int</span><span class="op">[]</span> tag<span class="op">;</span>          <span class="co">// tag number</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="dt">final</span> <span class="dt">int</span><span class="op">[]</span> valueOffset<span class="op">;</span>  <span class="co">// from message start</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="dt">final</span> <span class="dt">int</span><span class="op">[]</span> valueLength<span class="op">;</span></span>
@@ -234,7 +234,7 @@ common 1–4 digit tags.</li>
 follows, jump the cursor by the declared length, ignoring delimiters
 inside the payload, and resume scanning.</li>
 <li>An optional <strong>Vector API</strong> scanner
-(<code>turingfix-simd</code>, <code>jdk.incubator.vector</code>)
+(<code>flashfix-simd</code>, <code>jdk.incubator.vector</code>)
 processes 32 or 64 bytes per step with
 <code>ByteVector.compare(EQ, …).toLong()</code> masks. It is chosen at
 start-up when the module is present and the CPU supports it; the SWAR
@@ -245,7 +245,7 @@ path is the default and the reference.</li>
 non-data field, and so on), which the session maps to a Reject with the
 right SessionRejectReason (see <a
 href="#validation">Validation</a>).</p>
-<p>The arrays are sized from <code>TFX.MaxFieldsPerMessage</code>
+<p>The arrays are sized from <code>FFX.MaxFieldsPerMessage</code>
 (default 2,048) when the connection is created, so even large
 market-data snapshots fit without growth.</p>
 <h3 id="structure-and-lookup">Structure and lookup</h3>
@@ -275,7 +275,7 @@ behaviour.</li>
 </ul>
 <h3 id="message-view">Message view</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode java"><code class="sourceCode java"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.turingfix.tagvalue.MessageView — one reusable instance per connection</span></span>
+class="sourceCode java"><code class="sourceCode java"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">// io.flashfix.tagvalue.MessageView — one reusable instance per connection</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="dt">final</span> <span class="kw">class</span> MessageView <span class="op">{</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> Bytes <span class="fu">buffer</span><span class="op">();</span>                              <span class="co">// underlying off-heap bytes</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">int</span> <span class="fu">offset</span><span class="op">();</span>  <span class="kw">public</span> <span class="dt">int</span> <span class="fu">length</span><span class="op">();</span>          <span class="co">// whole message</span></span>
@@ -402,8 +402,8 @@ over ASCII bytes for string enums).</li>
 structuring, then compare against the message's required mask.</li>
 <li>Type checks are <strong>lazy where safe</strong>. Fields the session
 does not read are type-checked during validation only if
-<code>TFX.ValidateTypes=full</code> (the default for QuickFIX parity).
-<code>TFX.ValidateTypes=accessed</code> defers checks to first access,
+<code>FFX.ValidateTypes=full</code> (the default for QuickFIX parity).
+<code>FFX.ValidateTypes=accessed</code> defers checks to first access,
 which is useful for pass-through routers.</li>
 <li>The first violation stops validation, matching the single reason a
 Reject can carry. In diagnostic mode all violations are collected for
@@ -448,7 +448,7 @@ precomputed checksum contributions) interleaved with formatted slots.
 Generated <code>…Template</code> classes expose typed setters for slots.
 Target: <strong>≤ 120 ns</strong> for a NewOrderSingle (FR-COD-06, see
 <a href="01-vision-and-goals.html#success-metrics">Vision</a>).</p>
-<p>Fixed-width slot mode (<code>TFX.FixedWidthSlots=Y</code>, off by
+<p>Fixed-width slot mode (<code>FFX.FixedWidthSlots=Y</code>, off by
 default) zero-pads integer slots (for example MsgSeqNum) so the message
 can be patched in place without re-rendering. Leading zeros are valid
 for FIX <code>int</code>, but some counterparties reject them, hence

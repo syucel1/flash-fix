@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Configuration · TuringFix Design</title>
-<script>try{var t=localStorage.getItem("tfx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<title>Configuration · FlashFix Design</title>
+<script>try{var t=localStorage.getItem("ffx-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
   <button class="iconbtn navtoggle" aria-label="Toggle navigation">☰</button>
-  <a class="brand" href="index.html"><span class="logo">TF</span><span>TuringFix</span><span class="tag">design</span></a>
+  <a class="brand" href="index.html"><span class="logo">TF</span><span>FlashFix</span><span class="tag">design</span></a>
   <span class="crumb"><span class="crumb-section">Platform</span><span class="crumb-sep">/</span>Configuration</span>
   <div class="topbar-actions">
-    <a class="iconbtn" href="../pdf/TuringFix-Design.pdf" title="Download PDF">PDF</a>
+    <a class="iconbtn" href="../pdf/FlashFix-Design.pdf" title="Download PDF">PDF</a>
     <button class="iconbtn themetoggle" title="Toggle light / dark" aria-label="Toggle light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
   </div>
 </header>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="navsearch"><input type="search" placeholder="Filter pages…" aria-label="Filter pages"></div>
     <nav class="navtree"><div class="navgroup"><h4>Overview</h4><ul>
-<li><a href="00-index.html">TuringFix Design</a></li>
+<li><a href="00-index.html">FlashFix Design</a></li>
 <li><a href="01-vision-and-goals.html">Vision and Goals</a></li>
 <li><a href="02-requirements.html">Requirements</a></li>
 <li><a href="03-fix-standards-support.html">FIX Standards Support Matrix</a></li>
@@ -55,13 +55,13 @@
 <div class="navgroup"><h4>Delivery</h4><ul>
 <li><a href="roadmap/implementation-roadmap.html">Implementation Roadmap</a></li>
 <li><a href="adr/README.html">Architecture Decision Records</a></li>
-<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement TuringFix in C++20</a></li>
+<li><a href="adr/0001-language-cpp20.html">ADR-0001: Implement FlashFix in C++20</a></li>
 <li><a href="adr/0002-shard-per-core-threading.html">ADR-0002: Shard-per-core, run-to-completion threading</a></li>
 <li><a href="adr/0003-one-schema-two-wire-stacks.html">ADR-0003: One schema IR, two wire stacks</a></li>
 <li><a href="adr/0004-error-handling.html">ADR-0004: Error handling without exceptions on the hot path</a></li>
 <li><a href="adr/0005-licence.html">ADR-0005: Licence</a></li>
 <li><a href="adr/0006-dependencies.html">ADR-0006: Minimal, pinned third-party dependencies</a></li>
-<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement TuringFix in Java 21+ with a zero-GC design</a></li>
+<li><a href="adr/0007-language-java-zero-gc.html">ADR-0007: Implement FlashFix in Java 21+ with a zero-GC design</a></li>
 <li><a href="adr/0008-zero-gc-programming-model.html">ADR-0008: Zero-GC programming model and error handling</a></li>
 <li><a href="adr/0009-off-heap-memory-and-dependencies.html">ADR-0009: Off-heap memory through standard JDK APIs; minimal dependencies</a></li>
 </ul></div>
@@ -82,9 +82,9 @@
 <li><a href="#format" id="toc-format">Format</a></li>
 <li><a href="#quickfixj-compatible-keys"
 id="toc-quickfixj-compatible-keys">QuickFIX/J-compatible keys</a></li>
-<li><a href="#turingfix-extensions-tfx-namespace"
-id="toc-turingfix-extensions-tfx-namespace">TuringFix extensions
-(<code>TFX.</code> namespace)</a></li>
+<li><a href="#flashfix-extensions-ffx-namespace"
+id="toc-flashfix-extensions-ffx-namespace">FlashFix extensions
+(<code>FFX.</code> namespace)</a></li>
 <li><a href="#validation" id="toc-validation">Validation</a></li>
 <li><a href="#programmatic-configuration-fr-cfg-03"
 id="toc-programmatic-configuration-fr-cfg-03">Programmatic configuration
@@ -105,15 +105,15 @@ changes</a></li>
 <strong>Satisfies:</strong> FR-CFG-01..04, G7</p>
 </blockquote>
 <h2 id="format">Format</h2>
-<p>TuringFix reads the <strong>QuickFIX/J settings format</strong>
+<p>FlashFix reads the <strong>QuickFIX/J settings format</strong>
 unchanged (FR-CFG-01): INI-style text with one <code>[DEFAULT]</code>
 section and any number of <code>[SESSION]</code> sections. Session
 values override defaults. Comments start with <code>#</code>.</p>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[DEFAULT]</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">ConnectionType</span><span class="ot">=</span><span class="st">initiator</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="dt">FileStorePath</span><span class="ot">=</span><span class="st">/var/lib/tfx/store</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="dt">FileLogPath</span><span class="ot">=</span><span class="st">/var/log/tfx</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="dt">FileStorePath</span><span class="ot">=</span><span class="st">/var/lib/ffx/store</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="dt">FileLogPath</span><span class="ot">=</span><span class="st">/var/log/ffx</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">StartTime</span><span class="ot">=</span><span class="st">00:00:00</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">EndTime</span><span class="ot">=</span><span class="st">23:59:59</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">TimeZone</span><span class="ot">=</span><span class="st">Europe/London</span></span>
@@ -122,11 +122,11 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">UseDataDictionary</span><span class="ot">=</span><span class="st">Y</span></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dt">ValidateUserDefinedFields</span><span class="ot">=</span><span class="st">N</span></span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">TimeStampPrecision</span><span class="ot">=</span><span class="st">MICROS</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># TuringFix extensions use the TFX. prefix and are ignored by QuickFIX/J</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Shards</span><span class="ot">=</span><span class="dv">2</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.ShardCpuAffinity</span><span class="ot">=</span><span class="st">2,3</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.IdleStrategy</span><span class="ot">=</span><span class="st">busy-spin</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.PersistMode</span><span class="ot">=</span><span class="st">async</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># FlashFix extensions use the FFX. prefix and are ignored by QuickFIX/J</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.Shards</span><span class="ot">=</span><span class="dv">2</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.ShardCpuAffinity</span><span class="ot">=</span><span class="st">2,3</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.IdleStrategy</span><span class="ot">=</span><span class="st">busy-spin</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.PersistMode</span><span class="ot">=</span><span class="st">async</span></span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="kw">[SESSION]</span></span>
 <span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="dt">BeginString</span><span class="ot">=</span><span class="st">FIX.4.4</span></span>
@@ -137,7 +137,7 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="dt">SocketConnectHost1</span><span class="ot">=</span><span class="st">10.0.1.10</span></span>
 <span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="dt">SocketConnectPort1</span><span class="ot">=</span><span class="dv">9876</span></span>
 <span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="dt">DataDictionary</span><span class="ot">=</span><span class="st">spec/quickfix/FIX44.xml</span></span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Shard</span><span class="ot">=</span><span class="dv">0</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.Shard</span><span class="ot">=</span><span class="dv">0</span></span>
 <span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="kw">[SESSION]</span></span>
 <span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="dt">BeginString</span><span class="ot">=</span><span class="st">FIXT.1.1</span></span>
@@ -148,8 +148,8 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb1-1"><a href="#c
 <span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="dt">AppDataDictionary</span><span class="ot">=</span><span class="st">spec/quickfix/FIX50SP2.xml</span></span>
 <span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="dt">SocketConnectHost</span><span class="ot">=</span><span class="st">10.0.0.20</span></span>
 <span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="dt">SocketConnectPort</span><span class="ot">=</span><span class="dv">7001</span></span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Protocol</span><span class="ot">=</span><span class="st">FIX</span></span>
-<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Shard</span><span class="ot">=</span><span class="dv">1</span></span></code></pre></div>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.Protocol</span><span class="ot">=</span><span class="st">FIX</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.Shard</span><span class="ot">=</span><span class="dv">1</span></span></code></pre></div>
 <h2 id="quickfixj-compatible-keys">QuickFIX/J-compatible keys</h2>
 <p>Keys are grouped as QuickFIX/J documents them. All keys below have
 QuickFIX/J semantics and defaults unless marked otherwise.</p>
@@ -245,11 +245,11 @@ with a clear message rather than ignoring them</td>
 </tbody>
 </table>
 <p><strong>Compatibility rule:</strong> a key QuickFIX/J accepts but
-TuringFix does not implement is a <strong>start-up error</strong> with
-an explanation, never silently ignored. A known QuickFIX/J key with
+FlashFix does not implement is a <strong>start-up error</strong> with an
+explanation, never silently ignored. A known QuickFIX/J key with
 identical semantics is never renamed.</p>
-<h2 id="turingfix-extensions-tfx-namespace">TuringFix extensions
-(<code>TFX.</code> namespace)</h2>
+<h2 id="flashfix-extensions-ffx-namespace">FlashFix extensions
+(<code>FFX.</code> namespace)</h2>
 <table>
 <thead>
 <tr class="header">
@@ -260,159 +260,159 @@ identical semantics is never renamed.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>TFX.Shards</code></td>
+<td><code>FFX.Shards</code></td>
 <td>1</td>
 <td>Number of shard threads</td>
 </tr>
 <tr class="even">
-<td><code>TFX.Shard</code> (session)</td>
+<td><code>FFX.Shard</code> (session)</td>
 <td>round-robin</td>
 <td>Shard owning this session</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.ShardCpuAffinity</code></td>
+<td><code>FFX.ShardCpuAffinity</code></td>
 <td>none</td>
 <td>CPU per shard (list)</td>
 </tr>
 <tr class="even">
-<td><code>TFX.ServiceCpuAffinity</code></td>
+<td><code>FFX.ServiceCpuAffinity</code></td>
 <td>none</td>
 <td>CPU for the service thread</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.IdleStrategy</code></td>
+<td><code>FFX.IdleStrategy</code></td>
 <td><code>backoff</code></td>
 <td><code>busy-spin</code>, <code>yield</code>, <code>backoff</code>,
 <code>blocking</code></td>
 </tr>
 <tr class="even">
-<td><code>TFX.Poller</code></td>
+<td><code>FFX.Poller</code></td>
 <td><code>selector</code></td>
 <td><code>selector</code>, <code>busy-poll</code>, <code>blocking</code>
 (native pollers post-1.0)</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.Protocol</code></td>
+<td><code>FFX.Protocol</code></td>
 <td><code>FIX</code></td>
 <td><code>FIX</code> (tagvalue + FIX session) or
 <code>FIXP-SBE</code></td>
 </tr>
 <tr class="even">
-<td><code>TFX.FixpProfile</code></td>
+<td><code>FFX.FixpProfile</code></td>
 <td><code>fixp-generic</code></td>
 <td>Venue profile for FIXP sessions</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.SbeSchema</code></td>
+<td><code>FFX.SbeSchema</code></td>
 <td>generated</td>
 <td>SBE schema file for FIXP-SBE sessions</td>
 </tr>
 <tr class="even">
-<td><code>TFX.FixpFlowOutbound</code> /
-<code>TFX.FixpFlowInbound</code></td>
+<td><code>FFX.FixpFlowOutbound</code> /
+<code>FFX.FixpFlowInbound</code></td>
 <td><code>Idempotent</code> / <code>Recoverable</code></td>
 <td>FIXP flow types</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.PersistMode</code></td>
+<td><code>FFX.PersistMode</code></td>
 <td><code>async</code></td>
 <td><code>none</code>, <code>async</code>, <code>sync</code>,
 <code>group</code></td>
 </tr>
 <tr class="even">
-<td><code>TFX.SyncIntervalMs</code></td>
+<td><code>FFX.SyncIntervalMs</code></td>
 <td>10</td>
 <td>Service-thread <code>force()</code> interval in async mode</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.CheckpointInterval</code></td>
+<td><code>FFX.CheckpointInterval</code></td>
 <td>10000</td>
 <td>Journal checkpoint frequency (messages)</td>
 </tr>
 <tr class="even">
-<td><code>TFX.JournalSegmentSize</code></td>
+<td><code>FFX.JournalSegmentSize</code></td>
 <td>64 MiB</td>
 <td>Journal segment file size</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.RecvBufferSize</code> /
-<code>TFX.SendBufferSize</code></td>
+<td><code>FFX.RecvBufferSize</code> /
+<code>FFX.SendBufferSize</code></td>
 <td>256 KiB</td>
 <td>Per-connection off-heap buffers</td>
 </tr>
 <tr class="even">
-<td><code>MaxMessageSize</code> (TuringFix-defined)</td>
+<td><code>MaxMessageSize</code> (FlashFix-defined)</td>
 <td>64 KiB</td>
 <td>Maximum accepted inbound message</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.ValidateTypes</code></td>
+<td><code>FFX.ValidateTypes</code></td>
 <td><code>full</code></td>
 <td><code>full</code> or <code>accessed</code></td>
 </tr>
 <tr class="even">
-<td><code>TFX.HoldQueueMessages</code></td>
+<td><code>FFX.HoldQueueMessages</code></td>
 <td>1024</td>
 <td>Out-of-order hold queue during gaps</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.WriteCoalescing</code></td>
+<td><code>FFX.WriteCoalescing</code></td>
 <td><code>loop</code></td>
 <td><code>loop</code> or <code>immediate</code></td>
 </tr>
 <tr class="even">
-<td><code>TFX.WarmUp</code></td>
+<td><code>FFX.WarmUp</code></td>
 <td><code>auto</code></td>
 <td><code>auto</code> (warm up before sessions start), <code>off</code>,
 or an iteration count</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.OnCallbackException</code></td>
+<td><code>FFX.OnCallbackException</code></td>
 <td><code>disconnect</code></td>
 <td><code>disconnect</code> the session or <code>halt</code> the
 process</td>
 </tr>
 <tr class="even">
-<td><code>TFX.AppDispatch</code></td>
+<td><code>FFX.AppDispatch</code></td>
 <td><code>inline</code></td>
 <td><code>inline</code> (shard thread) or <code>queue</code>
 (application thread)</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.ReconnectBackoffMax</code></td>
+<td><code>FFX.ReconnectBackoffMax</code></td>
 <td>= ReconnectInterval</td>
 <td>Upper bound of exponential back-off</td>
 </tr>
 <tr class="even">
-<td><code>TFX.SlowConsumerTimeoutMs</code>,
-<code>TFX.SlowConsumerPolicy</code></td>
+<td><code>FFX.SlowConsumerTimeoutMs</code>,
+<code>FFX.SlowConsumerPolicy</code></td>
 <td>1000, <code>flag</code></td>
 <td>Back-pressure policy</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.Tls*</code>, <code>TFX.AllowedRemoteAddresses</code>,
-<code>TFX.Max*</code></td>
+<td><code>FFX.Tls*</code>, <code>FFX.AllowedRemoteAddresses</code>,
+<code>FFX.Max*</code></td>
 <td>see <a href="12-security.html">Security</a></td>
 <td>Security limits</td>
 </tr>
 <tr class="even">
-<td><code>TFX.Admin.Listen</code></td>
+<td><code>FFX.Admin.Listen</code></td>
 <td><code>127.0.0.1:7091</code></td>
 <td>Admin endpoint (<a
 href="15-observability-and-metrics.html#admin-interface">Observability</a>)</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.Metrics.Listen</code></td>
+<td><code>FFX.Metrics.Listen</code></td>
 <td>disabled</td>
 <td>Prometheus endpoint</td>
 </tr>
 <tr class="even">
-<td><code>TFX.Jmx</code></td>
+<td><code>FFX.Jmx</code></td>
 <td><code>Y</code></td>
 <td>Register session and engine MBeans</td>
 </tr>
 <tr class="odd">
-<td><code>TFX.Jfr</code></td>
+<td><code>FFX.Jfr</code></td>
 <td><code>Y</code></td>
 <td>Emit JFR events for session lifecycle (never per message)</td>
 </tr>
@@ -426,7 +426,7 @@ href="15-observability-and-metrics.html#admin-interface">Observability</a>)</td>
 starts (FR-CFG-02):</p>
 <ul>
 <li><strong>Unknown keys</strong> produce an error with a "did you mean
-…?" suggestion (edit distance). <code>TFX.AllowUnknownKeys=Y</code>
+…?" suggestion (edit distance). <code>FFX.AllowUnknownKeys=Y</code>
 downgrades this to a warning, for files shared with other engines.</li>
 <li><strong>Types and ranges</strong>: times parse as
 <code>HH:MM:SS</code>, ports are in range, multipliers are positive,
@@ -436,12 +436,12 @@ start-up).</li>
 <li><strong>Cross-field rules</strong>: an initiator needs
 <code>SocketConnectHost/Port</code>; an acceptor needs
 <code>SocketAcceptPort</code>; FIXT needs <code>DefaultApplVerID</code>
-and a transport dictionary; <code>TFX.Protocol=FIXP-SBE</code> needs an
+and a transport dictionary; <code>FFX.Protocol=FIXP-SBE</code> needs an
 SBE schema; no duplicate SessionIDs; shards in range; CPU affinities do
 not overlap.</li>
 <li>Errors report the file, line, section and key:
 <code>sessions.cfg:42 [SESSION CLIENT1-&gt;VENUE] HeartBtInt: must be &gt; 0 (got "0")</code>.</li>
-<li><code>tfxadmin config check sessions.cfg</code> runs the same
+<li><code>ffxadmin config check sessions.cfg</code> runs the same
 validation offline (CI-friendly).</li>
 </ul>
 <h2 id="programmatic-configuration-fr-cfg-03">Programmatic configuration
@@ -450,7 +450,7 @@ validation offline (CI-friendly).</li>
 class="sourceCode java"><code class="sourceCode java"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>Settings settings <span class="op">=</span> Settings<span class="op">.</span><span class="fu">builder</span><span class="op">()</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">defaults</span><span class="op">(</span>d <span class="op">-&gt;</span> d</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">heartbeatInterval</span><span class="op">(</span><span class="bu">Duration</span><span class="op">.</span><span class="fu">ofSeconds</span><span class="op">(</span><span class="dv">30</span><span class="op">))</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">storePath</span><span class="op">(</span>Path<span class="op">.</span><span class="fu">of</span><span class="op">(</span><span class="st">&quot;/var/lib/tfx&quot;</span><span class="op">))</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">storePath</span><span class="op">(</span>Path<span class="op">.</span><span class="fu">of</span><span class="op">(</span><span class="st">&quot;/var/lib/ffx&quot;</span><span class="op">))</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">persistMode</span><span class="op">(</span>PersistMode<span class="op">.</span><span class="fu">ASYNC</span><span class="op">))</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span><span class="fu">session</span><span class="op">(</span><span class="st">&quot;FIX.4.4&quot;</span><span class="op">,</span> <span class="st">&quot;CLIENT1&quot;</span><span class="op">,</span> <span class="st">&quot;BROKER&quot;</span><span class="op">,</span> s <span class="op">-&gt;</span> s</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">.</span><span class="fu">initiator</span><span class="op">()</span></span>
@@ -472,12 +472,12 @@ class="sourceCode ini"><code class="sourceCode ini"><span id="cb3-1"><a href="#c
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="dt">BeginString</span><span class="ot">=</span><span class="st">FIX.4.4</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="dt">SenderCompID</span><span class="ot">=</span><span class="st">VENUE</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="dt">TargetCompID</span><span class="ot">=</span><span class="st">*           # any counterparty</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.DynamicSession</span><span class="ot">=</span><span class="st">Y</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.DynamicAllowList</span><span class="ot">=</span><span class="st">/etc/tfx/allowed-compids.txt</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="dt">TFX.Shard</span><span class="ot">=</span><span class="st">auto           # least-loaded shard</span></span></code></pre></div>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.DynamicSession</span><span class="ot">=</span><span class="st">Y</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.DynamicAllowList</span><span class="ot">=</span><span class="st">/etc/ffx/allowed-compids.txt</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="dt">FFX.Shard</span><span class="ot">=</span><span class="st">auto           # least-loaded shard</span></span></code></pre></div>
 <p>Dynamically created sessions get their own journal directories and
 appear in the admin interface like static ones. Their memory comes from
-a pre-reserved per-shard budget (<code>TFX.DynamicSessionsMax</code>),
+a pre-reserved per-shard budget (<code>FFX.DynamicSessionsMax</code>),
 preserving the no-allocation rule after warm-up.</p>
 <h2 id="runtime-changes">Runtime changes</h2>
 <p>Settings are immutable while a session is running. The admin

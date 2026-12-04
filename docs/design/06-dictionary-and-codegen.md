@@ -3,7 +3,7 @@
 > **Status:** draft v2 (Java rework, design commit 13)\
 > **Satisfies:** FR-DIC-01..07, FR-API-05, ADR-0003
 
-Everything TuringFix knows about FIX messages comes from machine-readable metadata. This page describes how that metadata is loaded, normalised into one **Internal Representation (IR)**, and turned into both generated Java code and runtime dictionaries.
+Everything FlashFix knows about FIX messages comes from machine-readable metadata. This page describes how that metadata is loaded, normalised into one **Internal Representation (IR)**, and turned into both generated Java code and runtime dictionaries.
 
 ```mermaid
 flowchart LR
@@ -13,17 +13,17 @@ flowchart LR
     L1 --> M["Merge + normalise"]
     L2 --> M
     M --> IR[("IR")]
-    IR --> G1["tfxgen: Java fields, enums, flyweights, builders, dispatch"]
-    IR --> G2["tfxgen: SBE schema (+ layout overlay)"]
-    IR --> RD["Runtime dictionary (binary .tfxd)"]
-    G2 --> G3["tfxgen: SBE flyweight codecs"]
+    IR --> G1["ffxgen: Java fields, enums, flyweights, builders, dispatch"]
+    IR --> G2["ffxgen: SBE schema (+ layout overlay)"]
+    IR --> RD["Runtime dictionary (binary .ffxd)"]
+    G2 --> G3["ffxgen: SBE flyweight codecs"]
 ```
 
 ## Inputs
 
 ### QuickFIX XML dictionaries (FR-DIC-01)
 
-The de-facto format, with elements `<fix major minor servicepack type>`, `<header>`, `<trailer>`, `<messages>`, `<components>`, `<fields>`. TuringFix accepts the same files QuickFIX ships (`FIX40.xml` … `FIX50SP2.xml`, `FIXT11.xml`) without modification. Rules carried over:
+The de-facto format, with elements `<fix major minor servicepack type>`, `<header>`, `<trailer>`, `<messages>`, `<components>`, `<fields>`. FlashFix accepts the same files QuickFIX ships (`FIX40.xml` … `FIX50SP2.xml`, `FIXT11.xml`) without modification. Rules carried over:
 
 - `required="Y"` on fields, components and groups.
 - A `<group>`'s **first child is the delimiter field**. Its order is significant.
@@ -32,7 +32,7 @@ The de-facto format, with elements `<fix major minor servicepack type>`, `<heade
 
 ### FIX Orchestra (FR-DIC-02)
 
-Orchestra 1.0 repositories (for example the FIX Latest file published by the FIX Trading Community) provide richer metadata. TuringFix imports:
+Orchestra 1.0 repositories (for example the FIX Latest file published by the FIX Trading Community) provide richer metadata. FlashFix imports:
 
 | Orchestra element | IR mapping |
 |---|---|
@@ -71,7 +71,7 @@ Counterparty specifics are expressed as an **overlay** applied on top of a base 
 The IR is a compact, immutable, indexed model, built once at start-up or at code-generation time.
 
 ```java
-// io.turingfix.dict — immutable after loading; held in flat primitive arrays for cache locality
+// io.flashfix.dict — immutable after loading; held in flat primitive arrays for cache locality
 public final class Dictionary {
     final VersionInfo version;        // BeginString, ApplVerID, EP, provenance
     final int[]  fieldTags;           // sorted
@@ -101,11 +101,11 @@ Header and trailer are modelled as components shared by every message. Component
 
 ### Validation of the IR itself
 
-Loaders reject inconsistent dictionaries with a precise error and location. Checks include: duplicate tags or names; groups without a delimiter; a field used in a group before the delimiter; unknown type names; enum values that do not match the field type; and conflicting overlays. These checks run in `tfxgen` at build time, so a bad dialect fails the build rather than production.
+Loaders reject inconsistent dictionaries with a precise error and location. Checks include: duplicate tags or names; groups without a delimiter; a field used in a group before the delimiter; unknown type names; enum values that do not match the field type; and conflicting overlays. These checks run in `ffxgen` at build time, so a bad dialect fails the build rather than production.
 
 ## Generated artefacts
 
-The code generator emits one Java module per dictionary (for example `turingfix-fix44`, package `io.turingfix.fix44`) into the build tree.
+The code generator emits one Java module per dictionary (for example `flashfix-fix44`, package `io.flashfix.fix44`) into the build tree.
 
 | Artefact | Example | Purpose |
 |---|---|---|
@@ -122,7 +122,7 @@ The code generator emits one Java module per dictionary (for example `turingfix-
 ### Generated flyweight example
 
 ```java
-// Generated (abridged): io/turingfix/fix44/NewOrderSingleDecoder.java
+// Generated (abridged): io/flashfix/fix44/NewOrderSingleDecoder.java
 public final class NewOrderSingleDecoder {
     private MessageView m;                                   // re-pointed per message, never reallocated
     private final PartiesDecoder parties = new PartiesDecoder();
@@ -143,14 +143,14 @@ Required fields need no `hasX()` check, because validation has already guarantee
 
 ### Generator design
 
-- Implemented in Java in `turingfix-codegen`, reusing the IR loaders. One code path means generation and runtime can never disagree.
+- Implemented in Java in `flashfix-codegen`, reusing the IR loaders. One code path means generation and runtime can never disagree.
 - Output is written with a small in-house Java source writer (no template-engine dependency).
 - Output is **deterministic** (sorted, stable formatting), so generated code diffs are reviewable and builds are reproducible.
 - **Gradle plugin:**
 
 ```kotlin
-plugins { id("io.turingfix.codegen") }
-turingfix {
+plugins { id("io.flashfix.codegen") }
+flashfix {
     dictionary("acme") {
         source.set(file("spec/quickfix/FIX44.xml"))
         overlays.from("spec/dialects/acme.overlay.xml")
@@ -160,11 +160,11 @@ turingfix {
 }
 ```
 
-- Build-time cost control: the `tfx.fixVersions` property restricts which standard dictionaries are generated.
+- Build-time cost control: the `ffx.fixVersions` property restricts which standard dictionaries are generated.
 
 ## Runtime dictionaries (FR-DIC-07)
 
-Generic tools (log decoder, simulator, admin console) and dynamically configured sessions need validation without generated code. The IR is serialised to a compact binary `.tfxd` file: a memory-mappable, position-independent image of the IR plus indices. It loads in microseconds and is checked by version and hash. Validation runs from the same table layout the generated code uses, so generated and runtime validation are **behaviourally identical**. A jqwik property test compares them on random messages.
+Generic tools (log decoder, simulator, admin console) and dynamically configured sessions need validation without generated code. The IR is serialised to a compact binary `.ffxd` file: a memory-mappable, position-independent image of the IR plus indices. It loads in microseconds and is checked by version and hash. Validation runs from the same table layout the generated code uses, so generated and runtime validation are **behaviourally identical**. A jqwik property test compares them on random messages.
 
 ## Custom dialects
 

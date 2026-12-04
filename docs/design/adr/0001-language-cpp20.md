@@ -1,4 +1,4 @@
-# ADR-0001: Implement TuringFix in C++20
+# ADR-0001: Implement FlashFix in C++20
 
 - **Status:** Superseded by [ADR-0007](0007-language-java-zero-gc.md)
 - **Date:** 2026-12-01
@@ -6,7 +6,7 @@
 
 ## Context
 
-TuringFix must reach sub-microsecond, allocation-free hot paths and still be a complete, QuickFIX-class product that trading firms can adopt. The language choice fixes the latency ceiling, the contributor pool, the integration story with existing trading stacks, and how quickly a ~40K-line codebase can be built.
+FlashFix must reach sub-microsecond, allocation-free hot paths and still be a complete, QuickFIX-class product that trading firms can adopt. The language choice fixes the latency ceiling, the contributor pool, the integration story with existing trading stacks, and how quickly a ~40K-line codebase can be built.
 
 ## Options considered
 
@@ -30,5 +30,5 @@ Use **C++20** as the language baseline, with CMake. C++23 features (`std::expect
 ## Consequences
 
 - Safety comes from discipline and tooling: ASan, UBSan and TSan in CI, continuous fuzzing of every decoder, span-based bounds-checked APIs, and no raw owning pointers.
-- A C ABI (`tfx_c.h`) is planned post-1.0 to enable Python, Java, .NET and Rust bindings.
+- A C ABI (`ffx_c.h`) is planned post-1.0 to enable Python, Java, .NET and Rust bindings.
 - The baseline is revisited (new ADR) when C++23 is uniformly available on the supported compilers.

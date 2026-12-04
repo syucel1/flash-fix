@@ -29,7 +29,7 @@ flowchart TB
 | Conformance | Scenario runner over sans-I/O state machines | Every commit | 15% |
 | Integration | Real sockets on loopback, temp directories, fault injection | Every commit | 12% |
 | Interop | QuickFIX/J peers in the same test JVM; Artio peer | Every commit (core set), nightly (full) | 3% |
-| Soak / chaos | `tfxsim` swarms with random faults | Nightly (1 h), weekly (72 h) | 5% |
+| Soak / chaos | `ffxsim` swarms with random faults | Nightly (1 h), weekly (72 h) | 5% |
 
 ## Unit tests
 
@@ -83,12 +83,12 @@ requirements: [FR-SES-04]
 ```
 
 - Every mandatory case is implemented. Optional cases are implemented when the feature exists, and are otherwise listed as "not applicable" with the reason.
-- The same scripts run in **live mode** too: the runner drives a real `Engine` over loopback sockets through `tfxsim`, verifying that the transport and journal integration preserve the behaviour.
-- A generated **conformance report** (HTML, published with each release) lists every case, its result and the TuringFix version.
+- The same scripts run in **live mode** too: the runner drives a real `Engine` over loopback sockets through `ffxsim`, verifying that the transport and journal integration preserve the behaviour.
+- A generated **conformance report** (HTML, published with each release) lists every case, its result and the FlashFix version.
 
 ### QuickFIX acceptance suite
 
-QuickFIX ships a large set of `.def` acceptance scenarios (shared by its C++, Java, .NET and Go implementations) that exercise session behaviour per FIX version. TuringFix includes a **`.def` runner** that replays them against TuringFix as the server-under-test, with the same pass/fail semantics. This is the most direct evidence of QuickFIX parity (G1). Scenarios that encode QuickFIX-specific (non-normative) behaviour are tagged and documented where TuringFix intentionally differs.
+QuickFIX ships a large set of `.def` acceptance scenarios (shared by its C++, Java, .NET and Go implementations) that exercise session behaviour per FIX version. FlashFix includes a **`.def` runner** that replays them against FlashFix as the server-under-test, with the same pass/fail semantics. This is the most direct evidence of QuickFIX parity (G1). Scenarios that encode QuickFIX-specific (non-normative) behaviour are tagged and documented where FlashFix intentionally differs.
 
 ### FIXP and SBE scenarios
 
@@ -131,7 +131,7 @@ QuickFIX/J is a Java library, so interop peers run **in the same test JVM** over
 |---|---|---|
 | QuickFIX/J (latest release) | FIX 4.2, 4.4, FIXT/5.0 SP2 | Logon, order flow, gaps both ways, resend with PossDup, reset, TLS |
 | QuickFIX/J (previous major) | FIX 4.4 | Logon, order flow, resend |
-| TuringFix ↔ TuringFix | FIXP-SBE | Full FIXP scenario set |
+| FlashFix ↔ FlashFix | FIXP-SBE | Full FIXP scenario set |
 | Artio | FIX 4.4, FIXP generic | Cross-implementation sanity (nightly) |
 
 ## Coverage policy (NFR-TST-01)

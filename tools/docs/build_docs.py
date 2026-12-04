@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the TuringFix design documentation.
+"""Build the FlashFix design documentation.
 
 Inputs
   docs/design/toc.txt          ordered list of Markdown pages (one path per line,
@@ -9,7 +9,7 @@ Inputs
 
 Outputs
   docs/site/                   multi-page HTML site (open docs/site/index.html)
-  docs/pdf/TuringFix-Design.pdf  single PDF of all pages, in toc order
+  docs/pdf/FlashFix-Design.pdf  single PDF of all pages, in toc order
 
 Requirements
   pandoc >= 3.0, Node + @mermaid-js/mermaid-cli (mmdc), Google Chrome or Chromium.
@@ -255,10 +255,10 @@ def build_pdf(pages: list[Page], mmdc: str, chrome: str) -> None:
         combined = tdp / "combined.html"
         run(["pandoc", "-f", "gfm+attributes+footnotes", "-t", "html5", "--standalone",
              "--file-scope", "--toc", "--toc-depth=2",
-             "--metadata", "title=TuringFix — Design Documentation", "--metadata", "toc-title=Contents",
+             "--metadata", "title=FlashFix — Design Documentation", "--metadata", "toc-title=Contents",
              "--css", str(ASSETS / "print.css"), "--css", str(ASSETS / "components.css"), "--embed-resources",
              "-o", str(combined)] + files, cwd=td)
-        pdf = PDF_DIR / "TuringFix-Design.pdf"
+        pdf = PDF_DIR / "FlashFix-Design.pdf"
         run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu",
              "--no-pdf-header-footer", f"--print-to-pdf={pdf}", combined.as_uri()])
     print(f"PDF: {pdf.relative_to(ROOT)}")

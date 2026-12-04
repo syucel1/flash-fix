@@ -24,7 +24,7 @@ Garbage collection pauses are the dominant source of latency outliers in Java tr
 **Error handling:**
 
 - Protocol errors (bad checksum, missing required field, sequence too low) are **values** passed to the session state machine, which applies the FIX-specified response (Reject with SessionRejectReason(373), BusinessMessageReject, Logout or disconnect).
-- Status codes are `int` constants in `io.turingfix.core.Status` (16-bit category, 16-bit code), plus an optional offending tag stored in a per-thread `ErrorInfo`.
+- Status codes are `int` constants in `io.flashfix.core.Status` (16-bit category, 16-bit code), plus an optional offending tag stored in a per-thread `ErrorInfo`.
 - The QuickFIX/J compatibility layer translates status codes into QuickFIX/J's checked exceptions (`FieldNotFound`, `IncorrectTagValue`, `RejectLogon`, `DoNotSend`, …). Only that layer pays the cost.
 
 **Verification (mandatory, in CI):**

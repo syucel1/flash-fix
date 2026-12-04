@@ -6,7 +6,7 @@
 
 ## Context
 
-The licence decides who can adopt TuringFix and whether a commercial path (support, enterprise features) remains open. Trading firms' legal teams usually approve permissive licences quickly and often reject copyleft for linked libraries.
+The licence decides who can adopt FlashFix and whether a commercial path (support, enterprise features) remains open. Trading firms' legal teams usually approve permissive licences quickly and often reject copyleft for linked libraries.
 
 ## Options considered
 

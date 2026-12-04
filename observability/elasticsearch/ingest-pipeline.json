@@ -1,5 +1,5 @@
 {
-  "description": "TuringFix: stamp ingest time, derive a few handy fields, tidy what Filebeat adds",
+  "description": "FlashFix: stamp ingest time, derive a few handy fields, tidy what Filebeat adds",
   "processors": [
     {
       "set": {
